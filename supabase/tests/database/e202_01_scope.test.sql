@@ -362,7 +362,8 @@ SELECT cmp_ok(pg_temp.val(16, 'SELECT members_without_leader::text FROM public.d
 SELECT is(pg_temp.val(3, 'SELECT members_total::text FROM public.dashboard_summary()'), '7', 'RN-02: Pedro conta 7 membros no dashboard');
 SELECT is(pg_temp.val(3, 'SELECT members_inactive::text FROM public.dashboard_summary()'), '1', 'RN-02: 1 inativo (Fábio)');
 SELECT is(pg_temp.val(3, 'SELECT members_active::text FROM public.dashboard_summary()'), '6', 'RN-02: 6 ativos');
-SELECT is(pg_temp.val(3, 'SELECT sum(total)::text FROM public.dashboard_cells_by_type()'), '2', 'RN-02: as células contam C1 e C2');
+SELECT is(pg_temp.val(3, 'SELECT (cells_evangelistic + cells_discipleship + cells_macrocell)::text FROM public.dashboard_summary()'), '2',
+  'RN-02: as células contam C1 e C2 (os tipos do dashboard_summary, E2.14; as duas ativas)');
 
 -- RN-07: conta X (sem cadastro) e Hugo (sem função).
 SELECT is(pg_temp.code(19, 'SELECT * FROM public.dashboard_summary()'), '42501', 'RN-07: a conta X não acessa o dashboard (42501)');

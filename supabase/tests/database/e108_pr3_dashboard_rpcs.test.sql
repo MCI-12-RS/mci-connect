@@ -1,4 +1,5 @@
--- E1.08 (PR 3): dashboard_summary, dashboard_cells_by_type e dashboard_g12_ranking.
+-- E1.08 (PR 3): dashboard_summary e dashboard_g12_ranking (a dashboard_cells_by_type saiu no
+-- E2.14 PR 4, DT-05; os tipos vêm das colunas cells_* do dashboard_summary, só as ativas).
 -- Spec: docs/specs/e1-08-paginacao-servidor.md (repositório apps-mci).
 --
 -- Cobre:
@@ -27,7 +28,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(209);
+SELECT plan(199);
 
 -- ---------------------------------------------------------------------------
 -- Ids fixos da massa: a(uth), b (roles), c (membros), d (células), e (relatórios).
@@ -331,10 +332,15 @@ END $$;
 -- RN-05: tipos de célula e ranking G12 = contagens nas tabelas sob RLS.
 CREATE FUNCTION pg_temp.lists_parity(_who text) RETURNS SETOF text LANGUAGE plpgsql AS $$
 BEGIN
-  RETURN NEXT set_eq(
-    'SELECT cell_type, total FROM public.dashboard_cells_by_type()',
-    'SELECT type, count(*) FROM public.cells GROUP BY type',
-    _who || ': células por tipo = cells sob RLS, ativas e inativas (RN-05)');
+  -- E2.14 (RN-10 de lá): os tipos saíram da dashboard_cells_by_type para o dashboard_summary,
+  -- e só as células ativas contam.
+  RETURN NEXT results_eq(
+    'SELECT cells_evangelistic, cells_discipleship, cells_macrocell FROM public.dashboard_summary()',
+    $q$ SELECT count(*) FILTER (WHERE type = 'Evangelística' AND is_active),
+               count(*) FILTER (WHERE type = 'Discipulado' AND is_active),
+               count(*) FILTER (WHERE type = 'Macrocélula' AND is_active)
+          FROM public.cells $q$,
+    _who || ': células ativas por tipo = cells ativas sob RLS (RN-05; RN-10 do E2.14)');
 
   RETURN NEXT set_eq(
     $q$ SELECT k::uuid
@@ -360,12 +366,10 @@ END $$;
 --   dom 2026-03-01 · seg 02 · ter 03 · qua 04 · qui 05 · sex 06 · sáb 07 · dom 08
 
 -- ===========================================================================
--- 1. Grants, propriedades e contrato das funções — 30 verificações
+-- 1. Grants, propriedades e contrato das funções — 24 verificações
 -- ===========================================================================
 SELECT ok(NOT has_function_privilege('anon', 'public.dashboard_summary(timestamptz)', 'EXECUTE'),
   'dashboard_summary: anon sem EXECUTE');
-SELECT ok(NOT has_function_privilege('anon', 'public.dashboard_cells_by_type()', 'EXECUTE'),
-  'dashboard_cells_by_type: anon sem EXECUTE');
 SELECT ok(NOT has_function_privilege('anon', 'public.dashboard_g12_ranking()', 'EXECUTE'),
   'dashboard_g12_ranking: anon sem EXECUTE');
 SELECT ok(NOT has_function_privilege('anon', 'public._dashboard_assert_access()', 'EXECUTE'),
@@ -373,8 +377,6 @@ SELECT ok(NOT has_function_privilege('anon', 'public._dashboard_assert_access()'
 
 SELECT ok(has_function_privilege('authenticated', 'public.dashboard_summary(timestamptz)', 'EXECUTE'),
   'dashboard_summary: authenticated com EXECUTE');
-SELECT ok(has_function_privilege('authenticated', 'public.dashboard_cells_by_type()', 'EXECUTE'),
-  'dashboard_cells_by_type: authenticated com EXECUTE');
 SELECT ok(has_function_privilege('authenticated', 'public.dashboard_g12_ranking()', 'EXECUTE'),
   'dashboard_g12_ranking: authenticated com EXECUTE');
 SELECT ok(has_function_privilege('authenticated', 'public._dashboard_assert_access()', 'EXECUTE'),
@@ -383,9 +385,6 @@ SELECT ok(has_function_privilege('authenticated', 'public._dashboard_assert_acce
 SELECT is_empty($$ SELECT 1 FROM pg_proc, aclexplode(proacl) a
                     WHERE oid = 'public.dashboard_summary(timestamptz)'::regprocedure AND a.grantee = 0 $$,
   'dashboard_summary: nada concedido a PUBLIC');
-SELECT is_empty($$ SELECT 1 FROM pg_proc, aclexplode(proacl) a
-                    WHERE oid = 'public.dashboard_cells_by_type()'::regprocedure AND a.grantee = 0 $$,
-  'dashboard_cells_by_type: nada concedido a PUBLIC');
 SELECT is_empty($$ SELECT 1 FROM pg_proc, aclexplode(proacl) a
                     WHERE oid = 'public.dashboard_g12_ranking()'::regprocedure AND a.grantee = 0 $$,
   'dashboard_g12_ranking: nada concedido a PUBLIC');
@@ -398,15 +397,17 @@ SELECT results_eq(
             proconfig::text COLLATE "default"
        FROM pg_proc
       WHERE oid IN ('public.dashboard_summary(timestamptz)'::regprocedure,
-                    'public.dashboard_cells_by_type()'::regprocedure,
                     'public.dashboard_g12_ranking()'::regprocedure,
                     'public._dashboard_assert_access()'::regprocedure)
       ORDER BY proname $$,
   $$ VALUES ('_dashboard_assert_access', false, 's', '{search_path=public}'),
-            ('dashboard_cells_by_type',  false, 's', '{search_path=public}'),
             ('dashboard_g12_ranking',    false, 's', '{search_path=public}'),
             ('dashboard_summary',        false, 's', '{search_path=public}') $$,
-  'as quatro funções: SECURITY INVOKER (prosecdef = false), STABLE e search_path=public');
+  'as três funções: SECURITY INVOKER (prosecdef = false), STABLE e search_path=public');
+
+-- E2.14 PR 4 (DT-05): a dashboard_cells_by_type saiu.
+SELECT ok(to_regprocedure('public.dashboard_cells_by_type()') IS NULL,
+  'dashboard_cells_by_type: removida no E2.14 (os tipos vêm do dashboard_summary)');
 
 SELECT is(pg_get_function_result('public.dashboard_summary(timestamptz)'::regprocedure),
   'TABLE(week_start date, week_end date, reports_sent bigint, cells_pending bigint, visitors bigint, '
@@ -415,9 +416,6 @@ SELECT is(pg_get_function_result('public.dashboard_summary(timestamptz)'::regpro
   || 'members_without_cell_link bigint, reports_held bigint, members_new bigint, cells_new bigint, '
   || 'cells_evangelistic bigint, cells_discipleship bigint, cells_macrocell bigint)',
   'dashboard_summary: colunas na ordem do contrato do spec');
-SELECT is(pg_get_function_result('public.dashboard_cells_by_type()'::regprocedure),
-  'TABLE(cell_type text, total bigint)',
-  'dashboard_cells_by_type: colunas do contrato');
 SELECT is(pg_get_function_result('public.dashboard_g12_ranking()'::regprocedure),
   'TABLE(couple_key text, name text, spouse_name text, male_cells bigint, female_cells bigint, total_cells bigint, '
   || 'g12_ids uuid[])',
@@ -431,27 +429,19 @@ SELECT ok(prosrc !~ 'public\.(members|cells|cell_reports|cell_report_participant
   'dashboard_summary: não lê as tabelas diretamente, só as views')
   FROM pg_proc WHERE oid = 'public.dashboard_summary(timestamptz)'::regprocedure;
 SELECT ok(prosrc !~ 'public\.(members|cells|cell_reports|cell_report_participants)\y',
-  'dashboard_cells_by_type: não lê as tabelas diretamente, só as views')
-  FROM pg_proc WHERE oid = 'public.dashboard_cells_by_type()'::regprocedure;
-SELECT ok(prosrc !~ 'public\.(members|cells|cell_reports|cell_report_participants)\y',
   'dashboard_g12_ranking: não lê as tabelas diretamente, só as views')
   FROM pg_proc WHERE oid = 'public.dashboard_g12_ranking()'::regprocedure;
 SELECT ok(prosrc ~ 'public\._dashboard_assert_access\(\)',
   'dashboard_summary: começa pela checagem de acesso (RN-09)')
   FROM pg_proc WHERE oid = 'public.dashboard_summary(timestamptz)'::regprocedure;
 SELECT ok(prosrc ~ 'public\._dashboard_assert_access\(\)',
-  'dashboard_cells_by_type: começa pela checagem de acesso (RN-09)')
-  FROM pg_proc WHERE oid = 'public.dashboard_cells_by_type()'::regprocedure;
-SELECT ok(prosrc ~ 'public\._dashboard_assert_access\(\)',
   'dashboard_g12_ranking: começa pela checagem de acesso (RN-09)')
   FROM pg_proc WHERE oid = 'public.dashboard_g12_ranking()'::regprocedure;
 
--- Comportamento: anon não executa nenhuma das quatro.
+-- Comportamento: anon não executa nenhuma das três.
 SET LOCAL ROLE anon;
 SELECT throws_ok('SELECT * FROM public.dashboard_summary()', '42501', NULL,
   'anon: dashboard_summary é negado');
-SELECT throws_ok('SELECT * FROM public.dashboard_cells_by_type()', '42501', NULL,
-  'anon: dashboard_cells_by_type é negado');
 SELECT throws_ok('SELECT * FROM public.dashboard_g12_ranking()', '42501', NULL,
   'anon: dashboard_g12_ranking é negado');
 SELECT throws_ok('SELECT public._dashboard_assert_access()', '42501', NULL,
@@ -620,16 +610,19 @@ SELECT is_empty(format('SELECT 1 FROM public.cell_reports WHERE id = %L', pg_tem
 RESET ROLE;
 
 -- ===========================================================================
--- 4. dashboard_cells_by_type (P3) — 2 verificações
+-- 4. Células por tipo (P3) — 2 verificações
 -- ===========================================================================
+-- E2.14 (DT-05, RN-10 de lá): os tipos vêm do dashboard_summary, só com as células ativas.
+-- P3 vê as células 01 a 15: Evangelística 9, Discipulado 4 (a 10 inativa) e Macrocélula 2.
 SELECT pg_temp.login(3);
 SET LOCAL ROLE authenticated;
 SELECT results_eq(
-  'SELECT cell_type, total FROM public.dashboard_cells_by_type()',
-  $$ VALUES ('Discipulado'::text, 4::bigint), ('Evangelística'::text, 9::bigint), ('Macrocélula'::text, 2::bigint) $$,
-  'dashboard_cells_by_type/P3: 15 células visíveis por tipo, em ordem de tipo, inclusive a inativa e a vista pela anfitriã');
-SELECT is((SELECT sum(total) FROM public.dashboard_cells_by_type()), (SELECT count(*) FROM public.cells_view)::numeric,
-  'dashboard_cells_by_type/P3: a soma é o total de células visíveis (ativas e inativas)');
+  'SELECT cells_evangelistic, cells_discipleship, cells_macrocell FROM public.dashboard_summary()',
+  $$ VALUES (9::bigint, 3::bigint, 2::bigint) $$,
+  'dashboard_summary/P3: 14 células ativas visíveis por tipo; a inativa fica fora, a vista pela anfitriã entra');
+SELECT is((SELECT cells_evangelistic + cells_discipleship + cells_macrocell FROM public.dashboard_summary()),
+  (SELECT count(*) FROM public.cells_view WHERE is_active),
+  'dashboard_summary/P3: a soma dos tipos é o total de células ativas visíveis');
 RESET ROLE;
 
 -- ===========================================================================
@@ -713,7 +706,7 @@ SELECT results_eq(
 RESET ROLE;
 
 -- ===========================================================================
--- 6. RN-09: acesso — 14 verificações
+-- 6. RN-09: acesso — 10 verificações
 -- ===========================================================================
 
 -- view_members sem view_dashboard (Eduardo): vê membros, mas não o dashboard.
@@ -721,8 +714,6 @@ SELECT pg_temp.login(7);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok('SELECT * FROM public.dashboard_summary()', '42501',
   'Você não tem permissão para ver o dashboard.', 'RN-09: sem permissão de dashboard, dashboard_summary → 42501');
-SELECT throws_ok('SELECT * FROM public.dashboard_cells_by_type()', '42501',
-  'Você não tem permissão para ver o dashboard.', 'RN-09: sem permissão de dashboard, dashboard_cells_by_type → 42501');
 SELECT throws_ok('SELECT * FROM public.dashboard_g12_ranking()', '42501',
   'Você não tem permissão para ver o dashboard.', 'RN-09: sem permissão de dashboard, dashboard_g12_ranking → 42501');
 SELECT throws_ok($$ SELECT * FROM public.dashboard_summary('2026-03-04 12:00-03') $$, '42501',
@@ -734,8 +725,6 @@ SELECT pg_temp.login(8);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok('SELECT * FROM public.dashboard_summary()', '42501', NULL,
   'RN-09: sem cadastro de membro, dashboard_summary → 42501');
-SELECT throws_ok('SELECT * FROM public.dashboard_cells_by_type()', '42501', NULL,
-  'RN-09: sem cadastro de membro, dashboard_cells_by_type → 42501');
 SELECT throws_ok('SELECT * FROM public.dashboard_g12_ranking()', '42501', NULL,
   'RN-09: sem cadastro de membro, dashboard_g12_ranking → 42501');
 RESET ROLE;
@@ -745,8 +734,6 @@ SELECT pg_temp.login(9);
 SET LOCAL ROLE authenticated;
 SELECT throws_ok('SELECT * FROM public.dashboard_summary()', '42501', NULL,
   'RN-09: membro sem função, dashboard_summary → 42501');
-SELECT throws_ok('SELECT * FROM public.dashboard_cells_by_type()', '42501', NULL,
-  'RN-09: membro sem função, dashboard_cells_by_type → 42501');
 SELECT throws_ok('SELECT * FROM public.dashboard_g12_ranking()', '42501', NULL,
   'RN-09: membro sem função, dashboard_g12_ranking → 42501');
 RESET ROLE;
@@ -758,8 +745,6 @@ SELECT lives_ok('SELECT * FROM public.dashboard_summary()',
   'RN-09: só com view_own_ministry_dashboard, dashboard_summary responde');
 SELECT is((SELECT members_total FROM public.dashboard_summary()), 1::bigint,
   'RN-09: só com view_own_ministry_dashboard, os números seguem o escopo dele (só o próprio cadastro)');
-SELECT lives_ok('SELECT * FROM public.dashboard_cells_by_type()',
-  'RN-09: só com view_own_ministry_dashboard, dashboard_cells_by_type responde');
 SELECT is_empty('SELECT * FROM public.dashboard_g12_ranking()',
   'RN-09: só com view_own_ministry_dashboard, dashboard_g12_ranking responde (vazio: não vê nenhum G12)');
 RESET ROLE;
@@ -830,15 +815,16 @@ CREATE TEMP TABLE p1_before (
   week_start date, week_end date, reports_sent bigint, cells_pending bigint, visitors bigint,
   cells_not_held bigint, members_total bigint, members_active bigint, members_inactive bigint,
   members_baptized bigint, members_not_baptized bigint, members_without_leader bigint,
-  members_without_cell_link bigint);
+  members_without_cell_link bigint,
+  -- E2.14 PR 1: as seis colunas no fim do dashboard_summary.
+  reports_held bigint, members_new bigint, cells_new bigint,
+  cells_evangelistic bigint, cells_discipleship bigint, cells_macrocell bigint);
 CREATE TEMP TABLE p1_after (LIKE pg_temp.p1_before);
-CREATE TEMP TABLE p1_types_before (total numeric);
-GRANT SELECT, INSERT ON pg_temp.p1_before, pg_temp.p1_after, pg_temp.p1_types_before TO authenticated;
+GRANT SELECT, INSERT ON pg_temp.p1_before, pg_temp.p1_after TO authenticated;
 
 SELECT pg_temp.login(1);
 SET LOCAL ROLE authenticated;
 INSERT INTO pg_temp.p1_before SELECT * FROM public.dashboard_summary('2026-03-04 12:00-03');
-INSERT INTO pg_temp.p1_types_before SELECT coalesce(sum(total), 0) FROM public.dashboard_cells_by_type();
 RESET ROLE;
 
 -- Sem líder: um pastor ativo, um não pastor ativo e um não pastor inativo.
@@ -902,10 +888,14 @@ SELECT is(
      FROM pg_temp.p1_after a, pg_temp.p1_before b),
   ARRAY[1100, 1100, 0]::bigint[],
   'RN-02/P1: relatórios da semana +1.100 e visitantes +1.100; as 1.100 células com relatório não ficam pendentes');
-SELECT is((SELECT coalesce(sum(total), 0) FROM public.dashboard_cells_by_type()) - (SELECT total FROM pg_temp.p1_types_before),
-  1100::numeric, 'RN-02/P1: células por tipo +1.100');
-SELECT is((SELECT sum(total) FROM public.dashboard_cells_by_type()), (SELECT count(*) FROM public.cells)::numeric,
-  'RN-02/P1: a soma das células por tipo é o total de células, acima de 1000');
+SELECT is(
+  (SELECT ARRAY[a.cells_evangelistic - b.cells_evangelistic, a.cells_discipleship - b.cells_discipleship,
+                a.cells_macrocell - b.cells_macrocell]
+     FROM pg_temp.p1_after a, pg_temp.p1_before b),
+  ARRAY[1100, 0, 0]::bigint[], 'RN-02/P1: células por tipo +1.100 (as 1.100 evangelísticas ativas)');
+SELECT is((SELECT cells_evangelistic + cells_discipleship + cells_macrocell FROM pg_temp.p1_after),
+  (SELECT count(*) FROM public.cells WHERE is_active),
+  'RN-02/P1: a soma das células por tipo é o total de células ativas, acima de 1000');
 SELECT cmp_ok((SELECT members_total FROM public.dashboard_summary()), '>', 1000::bigint,
   'RN-02/P1: o total de membros passa de 1000');
 RESET ROLE;
