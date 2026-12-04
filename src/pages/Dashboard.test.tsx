@@ -96,8 +96,8 @@ const ranking = [
 
 const denied = { error: { code: PERMISSION_DENIED, message: "Você não tem permissão para ver o dashboard." } };
 const failure = { error: { code: "08006", message: "connection failure" } };
-// A leitura do resumo repete 3 vezes antes de falhar (`retryUnlessPermissionDenied`): cada tentativa consome uma resposta da fila.
-const failed = (rounds = 1) => Array.from({ length: 4 * rounds }, () => failure);
+// A leitura do resumo tenta 2 vezes antes de falhar (`retryDashboard`: uma nova tentativa, E2.16): cada tentativa consome uma resposta da fila.
+const failed = (rounds = 1) => Array.from({ length: 2 * rounds }, () => failure);
 
 function renderDashboard(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const view = render(

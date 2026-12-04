@@ -336,8 +336,8 @@ const CellReports = () => {
     <AppLayout>
       <div className="space-y-6 animate-fade-in">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <h1 ref={headingRef} tabIndex={-1} className="break-words text-2xl font-bold outline-none md:text-3xl">
                 {TEXTS.title}
               </h1>

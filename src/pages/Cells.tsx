@@ -288,8 +288,8 @@ const Cells = () => {
     <AppLayout>
       <div className="space-y-6 animate-fade-in">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <h1 ref={headingRef} tabIndex={-1} className="text-2xl md:text-3xl font-bold break-words outline-none">
                 Células
               </h1>
