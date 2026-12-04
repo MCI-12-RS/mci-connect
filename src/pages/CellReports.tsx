@@ -60,6 +60,9 @@ import type { SelectOption } from "@/lib/selectors";
 
 const FILTERS_PANEL_ID = "cell-reports-filters-panel";
 
+/** Ações da tabela: 44×44 abaixo de 1280 px (UX-27) e o tamanho compacto a partir dela, a largura da tabela. */
+const DESKTOP_ICON_BUTTON = "h-11 w-11 xl:h-8 xl:w-8";
+
 /** Primeira carga nos cartões (T9): 5 `Skeleton` no formato deles; a tabela tem os seus. */
 function LoadingCards() {
   return (
@@ -249,13 +252,13 @@ const CellReports = () => {
     ));
 
   const renderDesktopActions = (row: CellReportListRow, view: ReportRowView) => (
-    <div className="flex items-center justify-end gap-1">
-      {renderEditButton(row, view, "h-8 w-8")}
+    <div className="flex items-center justify-end gap-2 xl:gap-1">
+      {renderEditButton(row, view, DESKTOP_ICON_BUTTON)}
       {canDeleteReport && (
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8"
+          className={DESKTOP_ICON_BUTTON}
           aria-label={CELL_REPORT_DELETION_TEXTS.deleteLabel(...rowLabel(row))}
           onClick={(event) => startDeletion(deletionTarget(row), event.currentTarget, false)}
         >

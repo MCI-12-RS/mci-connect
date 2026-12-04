@@ -12,6 +12,14 @@ export type { DashboardG12Couple, DashboardSummary } from "@/lib/dashboard/cards
 export const DASHBOARD_SUMMARY_KEY = ["dashboard", "summary"] as const;
 export const DASHBOARD_G12_RANKING_KEY = ["dashboard", "g12-ranking"] as const;
 
+/**
+ * Uma nova tentativa só (E2.16): o erro da seção, com "Tentar de novo", aparece
+ * em segundos, e não depois de ~25 s. O 42501 (inclusive o do portão) não se repete.
+ */
+function retryDashboard(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && retryUnlessPermissionDenied(failureCount, error);
+}
+
 /** `enabled`: falso para quem o acesso já diz que não tem o Dashboard (RN-07, T9): nenhuma consulta. */
 export interface DashboardQueryOptions {
   enabled?: boolean;
@@ -22,7 +30,7 @@ export function useDashboardSummary({ enabled = true }: DashboardQueryOptions = 
   return useQuery({
     enabled,
     queryKey: DASHBOARD_SUMMARY_KEY,
-    retry: retryUnlessPermissionDenied,
+    retry: retryDashboard,
     queryFn: async (): Promise<DashboardSummary> => {
       const { data, error } = await supabase.rpc("dashboard_summary").single();
       if (error) throw error;
@@ -36,7 +44,7 @@ export function useDashboardG12Ranking({ enabled = true }: DashboardQueryOptions
   return useQuery({
     enabled,
     queryKey: DASHBOARD_G12_RANKING_KEY,
-    retry: retryUnlessPermissionDenied,
+    retry: retryDashboard,
     queryFn: async (): Promise<DashboardG12Couple[]> => {
       const { data, error } = await supabase.rpc("dashboard_g12_ranking");
       if (error) throw error;

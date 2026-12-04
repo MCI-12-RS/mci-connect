@@ -22,10 +22,13 @@ const TEXTS = CELL_DETAIL_TEXTS.reports;
 
 /** O botão da consulta na tabela: o primeiro dado da linha (P91). */
 const TABLE_OPEN_BUTTON =
-  "rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "inline-flex min-h-11 min-w-[9.5rem] items-center rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 /** No cartão, esticado sobre ele: o foco desenha o anel no cartão inteiro (P91). */
 const CARD_OPEN_BUTTON =
-  "break-words rounded-sm text-left font-semibold outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background";
+  "inline-flex min-h-11 items-center break-words rounded-sm text-left font-semibold outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background";
+
+/** Na tabela (a partir de 1024 px), 44×44 até 1279 px e o tamanho compacto só a partir de 1280 px (UX-27 do E2.12). */
+const COMPACT_ICON_BUTTON = "h-11 w-11 xl:h-8 xl:w-8";
 
 const TREND_ICONS: Readonly<Record<Trend, LucideIcon>> = { up: ArrowUp, down: ArrowDown, same: Equal };
 
@@ -220,13 +223,13 @@ export const CellRecentReports = forwardRef<HTMLHeadingElement, CellRecentReport
                   </TableCell>
                   {showActions && (
                     <TableCell className="align-top">
-                      <div className="flex items-center justify-end gap-1">
-                        {editButton(r, "h-8 w-8")}
+                      <div className="flex items-center justify-end gap-2 xl:gap-1">
+                        {editButton(r, COMPACT_ICON_BUTTON)}
                         {canDelete && (
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8"
+                            className={COMPACT_ICON_BUTTON}
                             aria-label={CELL_REPORT_DELETION_TEXTS.deleteLabel(dateOf(r), leaderName)}
                             onClick={(e) => onDelete(r, e.currentTarget)}
                           >
@@ -251,7 +254,7 @@ export const CellRecentReports = forwardRef<HTMLHeadingElement, CellRecentReport
               <li key={r.id}>
                 <article className="relative space-y-2 rounded-lg border p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="min-w-0 pt-2 font-body text-sm font-semibold">{openButton(r, CARD_OPEN_BUTTON)}</h3>
+                    <h3 className="min-w-0 font-body text-sm font-semibold">{openButton(r, CARD_OPEN_BUTTON)}</h3>
                     {showActions && (
                       <AboveCardLink>
                         <div className="flex shrink-0 items-center gap-2">
