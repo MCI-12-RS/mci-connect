@@ -302,8 +302,8 @@ SELECT is((SELECT is_system FROM public.roles WHERE name = 'Administrador'), tru
 SELECT is((SELECT is_default FROM public.roles WHERE name = 'Membro'), true, 'RN-16: a Membro é a padrão');
 SELECT is((SELECT is_default FROM public.roles WHERE name = 'Líder'), false, 'RN-16: a Líder não é a padrão');
 SELECT is((SELECT string_agg(permission::text, ',' ORDER BY permission::text) FROM public.role_permissions rp JOIN public.roles r ON r.id = rp.role_id WHERE r.name = 'Líder'),
-  'change_member_password,create_cell,create_member,delete_cell,delete_cell_report,delete_member,edit_cell,edit_cell_report,edit_member,edit_own_data,submit_own_cell_report,view_dashboard,view_own_ministry',
-  'RN-16: a Líder tem exatamente as 13 permissões da tabela (12 do E2.02 + Redefinir Senha de Membros, RN-01 do E2.03)');
+  'change_member_password,create_cell,create_member,delete_cell,delete_cell_report,delete_member,edit_cell,edit_cell_report,edit_member,edit_own_data,export_cell_reports,submit_own_cell_report,view_dashboard,view_own_ministry',
+  'RN-16: a Líder tem exatamente as 14 permissões da tabela (12 do E2.02 + Redefinir Senha de Membros, RN-01 do E2.03 + Exportar Relatórios de Células, RN-01 do E2.13)');
 SELECT is((SELECT string_agg(permission::text, ',' ORDER BY permission::text) FROM public.role_permissions rp JOIN public.roles r ON r.id = rp.role_id WHERE r.name = 'Membro'),
   'edit_own_data,submit_own_cell_report,view_dashboard,view_own_ministry',
   'RN-16: a Membro tem exatamente as 4 permissões da tabela');
@@ -382,7 +382,7 @@ SELECT is(v[17], 'admin_role_protected', 'RN-17: e o DELETE') FROM sb WHERE k = 
 SELECT is(v[18], 'admin_role_protected', 'RN-17: e tirar uma permissão dela') FROM sb WHERE k = 'adm';
 SELECT is(v[19], 'admin_role_protected', 'RN-17: e dar uma permissão a ela') FROM sb WHERE k = 'adm';
 SELECT ok(v[20] IN ('admin_role_protected', '23514'), 'RN-17: e marcá-la como padrão (' || v[20] || ')') FROM sb WHERE k = 'adm';
-SELECT is(v[11], '122', 'RN-17: e nada mudou: continua a Administrador, não padrão, com as 22 linhas') FROM sb WHERE k = 'adm';
+SELECT is(v[11], '123', 'RN-17: e nada mudou: continua a Administrador, não padrão, com as 23 linhas (+ export_cell_reports, E2.13)') FROM sb WHERE k = 'adm';
 SELECT is(v[12], '00000', 'RN-17: Rita edita Ester (fora de qualquer ministério)') FROM sb WHERE k = 'adm';
 SELECT is(v[13], '00000', 'RN-17: edita Débora') FROM sb WHERE k = 'adm';
 SELECT is(v[14], '00000', 'RN-17: e a célula C3') FROM sb WHERE k = 'adm';

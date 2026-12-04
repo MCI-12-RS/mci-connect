@@ -29,7 +29,9 @@ test.afterAll(async () => {
 test.beforeEach(() => H.resetThrottle(env));
 
 const menu = (page: Page, label: string) => page.getByRole("button", { name: label, exact: true });
-const rankingTotal = (page: Page, couple: string) => page.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name: couple }) }).locator("td").last();
+// O nome acessível do casal lê "e" no lugar do "&" (E2.14, T5): "Pedro Alves e Paula Alves, 2 células, ver na lista de Células".
+const rankingTotal = (page: Page, couple: string) =>
+  page.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name: couple.replace(" & ", " e ") }) }).locator("td").last();
 const leaderOfFabio = () => sql(env, `SELECT leader_id FROM public.members WHERE id = ${lit(H.memberId(H.FABIO))}`);
 
 test("UX-13: Rita define Tiago como líder de Fábio e as outras telas mostram o valor novo, sem recarregar a página", async ({ page }) => {

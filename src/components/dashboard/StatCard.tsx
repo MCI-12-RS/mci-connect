@@ -48,12 +48,14 @@ const StatCard = ({ title, value, icon, tone, list, href, returnKey, onOpen }: S
   const styles = TONES[tone];
   const content: ReactNode = (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <span className={cn("min-w-0 break-words text-sm font-medium leading-snug", styles.title)}>
+      {/* O ícone flutua à direita: só a 1ª linha do título divide a largura com ele, e as
+          outras usam o card inteiro. O título quebra só entre palavras (UX-16). */}
+      <div className="flow-root">
+        {icon && <DashboardIcon icon={icon} className={cn("float-right ml-2", styles.icon)} />}
+        <span className={cn("hyphens-none break-normal text-sm font-medium leading-snug", styles.title)}>
           {title}
           {value !== undefined && <span className="sr-only">{DASHBOARD_PAGE_TEXTS.numberSeparator}</span>}
         </span>
-        {icon && <DashboardIcon icon={icon} className={styles.icon} />}
       </div>
       <div className="mt-auto flex items-end justify-between gap-2">
         {value === undefined ? (

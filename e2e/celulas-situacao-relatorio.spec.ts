@@ -302,20 +302,25 @@ const seenText = (el: Locator) =>
   });
 
 /** O número do card de pendentes do Dashboard. */
-const pendingCard = (page: Page) =>
-  page.locator("div.rounded-lg", { has: page.getByRole("heading", { name: "Células com relatório pendente", exact: true }) }).locator("div.text-3xl");
+// O card é um item de lista com o título e o número (E2.14, P110): o número fica no `span.text-3xl`.
+const pendingItem = (page: Page) => page.locator("li", { hasText: "Células com relatório pendente" }).first();
+const pendingCard = (page: Page) => pendingItem(page).locator("span.text-3xl");
 
 /** Guarda, desde agora, todo texto que o elemento escolhido mostrar (inclusive o que aparecer só por um instante). */
-async function watchTexts(page: Page, key: string, selector: string) {
+async function watchTexts(page: Page, key: string, selector: string, within?: { closest: string; hasText: string }) {
   await page.evaluate(
-    ({ key, selector }) => {
+    ({ key, selector, within }) => {
       const store = window as unknown as Record<string, string[]>;
       store[key] = [];
-      const record = () => document.querySelectorAll(selector).forEach((el) => store[key].push(el.textContent ?? ""));
+      const record = () =>
+        document.querySelectorAll(selector).forEach((el) => {
+          if (within && !(el.closest(within.closest)?.textContent ?? "").includes(within.hasText)) return;
+          store[key].push(el.textContent ?? "");
+        });
       new MutationObserver(record).observe(document.body, { subtree: true, childList: true, characterData: true });
       record();
     },
-    { key, selector },
+    { key, selector, within },
   );
 }
 const watched = (page: Page, key: string) => page.evaluate((k) => (window as unknown as Record<string, string[]>)[k] ?? [], key);
@@ -528,7 +533,7 @@ test("UX-11 e UX-13: Rita exclui e restaura o relatório de C4; a lista de Célu
   await expect(pendingCard(page)).toHaveText(/^\d+$/);
   const before = Number(await pendingCard(page).textContent());
   expect(before).toBe(await pendingInList());
-  await expect(page.getByRole("heading", { name: "Células com relatório pendente" }).locator("xpath=..").locator("svg.lucide-triangle-alert")).toHaveAttribute(
+  await expect(pendingItem(page).locator("svg.lucide-triangle-alert")).toHaveAttribute(
     "aria-hidden",
     "true",
   );
@@ -552,7 +557,7 @@ test("UX-11 e UX-13: Rita exclui e restaura o relatório de C4; a lista de Célu
 
   // Dashboard: de N para N + 1, sem mostrar N.
   // O card de pendentes é o 2º de "Esta Semana" (T4): o número dele, a cada mudança.
-  await watchTexts(page, "card", "main div.grid > div.rounded-lg:nth-child(2) div.text-3xl");
+  await watchTexts(page, "card", "main li span.text-3xl", { closest: "li", hasText: "Células com relatório pendente" });
   await menu("Dashboard").click();
   await expect(pendingCard(page)).toHaveText(String(before + 1));
   expect(await pendingInList()).toBe(before + 1);
@@ -576,7 +581,7 @@ test("UX-11 e UX-13: Rita exclui e restaura o relatório de C4; a lista de Célu
 test("UX-13: o card de Pedro é o número de 'Pendente' na lista dele (C1 e C2, sem C8 de fora do ministério)", async ({ browser }) => {
   const pedro = await sessionOf(browser, PEDRO, { viewport: { width: 360, height: 800 } });
   try {
-    await expect(pedro.page.getByRole("heading", { name: "Células com relatório pendente" })).toBeVisible();
+    await expect(pendingItem(pedro.page)).toBeVisible();
     await expect(pendingCard(pedro.page)).toHaveText("2");
     await expect(pedro.page.getByText("Células sem Relatório")).toHaveCount(0);
     await openCells(pedro.page);

@@ -163,6 +163,7 @@ const SummarySection = ({ section, view, summary, access, remember, onRetry }: S
           onRetry={onRetry}
           retrying={view.retrying}
           announce={view.announce}
+          headingId={SECTION_HEADINGS[section]}
         />
       ) : (
         <div className={cn("space-y-4 transition-opacity motion-reduce:transition-none", busy && shown && "opacity-60")}>
@@ -206,6 +207,7 @@ const RankingSection = ({ view, rows, access, remember, onRetry }: RankingSectio
           onRetry={onRetry}
           retrying={view.retrying}
           announce={view.announce}
+          headingId={SECTION_HEADINGS.ranking}
         />
       ) : (
         <div className={cn("transition-opacity motion-reduce:transition-none", updating && "opacity-60")}>

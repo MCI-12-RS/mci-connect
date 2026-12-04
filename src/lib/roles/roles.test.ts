@@ -246,6 +246,6 @@ describe("catálogo", () => {
   it("orderPermissions descarta valores fora do catálogo", () => {
     expect(orderPermissions(["nao_existe", "view_dashboard"])).toEqual(["view_dashboard"]);
     expect(orderPermissions(null)).toEqual([]);
-    expect(PERMISSION_CATALOG).toHaveLength(22);
+    expect(PERMISSION_CATALOG).toHaveLength(23);
   });
 });

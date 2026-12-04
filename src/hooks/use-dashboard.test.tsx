@@ -110,23 +110,24 @@ describe("Acesso ao dashboard (RN-09)", () => {
   );
 
   it.each(hooks)(
-    "Dado outro erro, quando $fn falha, então tenta de novo como o padrão (3 novas tentativas)",
+    "Dado outro erro, quando $fn falha, então tenta de novo uma vez só (E2.16)",
     async ({ fn, useHook }) => {
       vi.useFakeTimers();
       const failure = { error: { code: "08006", message: "connection failure" } };
-      respondWith(failure, failure, failure, failure);
+      respondWith(failure, failure);
 
       const { result } = renderHook(() => useHook(), { wrapper: createQueryWrapper() });
       await act(() => vi.advanceTimersByTimeAsync(60_000));
 
       expect(result.current.isError).toBe(true);
-      expect(fakeRpcs().map((call) => call.fn)).toEqual([fn, fn, fn, fn]);
+      expect(fakeRpcs().map((call) => call.fn)).toEqual([fn, fn]);
     },
   );
 });
 
 describe("useInvalidatedByWrite (E2.14, DT-07, DA-3)", () => {
   beforeEach(() => resetFakeSupabase());
+  afterEach(() => vi.useRealTimers());
 
   function wrapperWith(client: QueryClient) {
     return function Wrapper({ children }: { children: ReactNode }) {
@@ -136,34 +137,40 @@ describe("useInvalidatedByWrite (E2.14, DT-07, DA-3)", () => {
 
   it("Dado o resumo carregado, quando uma gravação o invalida e a busca seguinte falha, então a marca continua", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    respondWith({ data: [summaryRow] }, { error: { code: "08006", message: "connection failure" } });
+    // A busca repete 3 vezes antes de falhar (DEFAULT_QUERY_RETRIES): são 4 respostas, com o relógio falso.
+    vi.useFakeTimers();
+    respondWith({ data: [summaryRow] }, ...Array.from({ length: 4 }, () => ({ error: { code: "08006", message: "connection failure" } })));
 
     const { result } = renderHook(
       () => ({ query: useDashboardSummary(), invalidated: useInvalidatedByWrite(DASHBOARD_SUMMARY_KEY) }),
       { wrapper: wrapperWith(client) },
     );
-    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(result.current.query.isSuccess).toBe(true);
     expect(result.current.invalidated).toBe(false);
 
-    await act(() => client.invalidateQueries({ queryKey: ["dashboard"], refetchType: "active" }));
-    await waitFor(() => expect(result.current.query.isError).toBe(true));
+    act(() => void client.invalidateQueries({ queryKey: ["dashboard"], refetchType: "active" }));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(result.current.query.isError).toBe(true);
     expect(result.current.invalidated).toBe(true);
   });
 
   it("Dado o resumo carregado, quando uma busca sem gravação falha (voltar para a aba), então não há marca", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    respondWith({ data: [summaryRow] }, { error: { code: "08006", message: "connection failure" } });
+    // A busca repete 3 vezes antes de falhar (DEFAULT_QUERY_RETRIES): são 4 respostas, com o relógio falso.
+    vi.useFakeTimers();
+    respondWith({ data: [summaryRow] }, ...Array.from({ length: 4 }, () => ({ error: { code: "08006", message: "connection failure" } })));
 
     const { result } = renderHook(
       () => ({ query: useDashboardSummary(), invalidated: useInvalidatedByWrite(DASHBOARD_SUMMARY_KEY) }),
       { wrapper: wrapperWith(client) },
     );
-    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(result.current.query.isSuccess).toBe(true);
 
-    await act(async () => {
-      await result.current.query.refetch();
-    });
-    await waitFor(() => expect(result.current.query.isError).toBe(true));
+    act(() => void result.current.query.refetch());
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(result.current.query.isError).toBe(true);
     expect(result.current.invalidated).toBe(false);
   });
 });
