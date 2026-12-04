@@ -110,17 +110,17 @@ describe("Acesso ao dashboard (RN-09)", () => {
   );
 
   it.each(hooks)(
-    "Dado outro erro, quando $fn falha, então tenta de novo como o padrão (3 novas tentativas)",
+    "Dado outro erro, quando $fn falha, então tenta de novo uma vez só (E2.16)",
     async ({ fn, useHook }) => {
       vi.useFakeTimers();
       const failure = { error: { code: "08006", message: "connection failure" } };
-      respondWith(failure, failure, failure, failure);
+      respondWith(failure, failure);
 
       const { result } = renderHook(() => useHook(), { wrapper: createQueryWrapper() });
       await act(() => vi.advanceTimersByTimeAsync(60_000));
 
       expect(result.current.isError).toBe(true);
-      expect(fakeRpcs().map((call) => call.fn)).toEqual([fn, fn, fn, fn]);
+      expect(fakeRpcs().map((call) => call.fn)).toEqual([fn, fn]);
     },
   );
 });
