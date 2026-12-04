@@ -2172,13 +2172,6 @@ export type Database = {
         }
         Returns: string
       }
-      dashboard_cells_by_type: {
-        Args: never
-        Returns: {
-          cell_type: string
-          total: number
-        }[]
-      }
       dashboard_first_access: {
         Args: never
         Returns: {

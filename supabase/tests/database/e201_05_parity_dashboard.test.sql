@@ -468,18 +468,20 @@ SELECT is(pg_temp.val(17, format('SELECT count(*) FROM %s', v)), '0', 'RN-14: X�
 -- ===========================================================================
 -- 6. RN-08: os números do critério — 22
 -- ===========================================================================
+-- E2.14 (DT-05): as evangelísticas vêm de dashboard_summary.cells_evangelistic (só as ativas;
+-- as 20 células do ministério V são todas ativas).
 CREATE TEMP TABLE v0 AS SELECT
   pg_temp.val(20, 'SELECT count(*) FROM public.members_view')::int AS members,
   pg_temp.val(20, 'SELECT count(*) FROM public.cells_view')::int AS cells,
   pg_temp.val(20, 'SELECT members_active FROM public.dashboard_summary()')::int AS active,
   pg_temp.val(20, 'SELECT members_inactive FROM public.dashboard_summary()')::int AS inactive,
-  pg_temp.val(20, $$SELECT total FROM public.dashboard_cells_by_type() WHERE cell_type = 'Evangelística'$$)::int AS evang;
+  pg_temp.val(20, 'SELECT cells_evangelistic FROM public.dashboard_summary()')::int AS evang;
 CREATE TEMP TABLE p1_0 AS SELECT
   pg_temp.val(1, 'SELECT count(*) FROM public.members_view')::int AS members,
   pg_temp.val(1, 'SELECT count(*) FROM public.cells_view')::int AS cells,
   pg_temp.val(1, 'SELECT members_active FROM public.dashboard_summary()')::int AS active,
   pg_temp.val(1, 'SELECT members_inactive FROM public.dashboard_summary()')::int AS inactive,
-  pg_temp.val(1, $$SELECT total FROM public.dashboard_cells_by_type() WHERE cell_type = 'Evangelística'$$)::int AS evang;
+  pg_temp.val(1, 'SELECT cells_evangelistic FROM public.dashboard_summary()')::int AS evang;
 
 SELECT is((SELECT ARRAY[members, cells, active, inactive, evang] FROM v0), ARRAY[100, 20, 90, 10, 12],
   'RN-08 (antes): o ministério V tem 100 membros (90 ativos, 10 inativos) e 20 células (12 evangelísticas)');
@@ -495,7 +497,7 @@ SELECT is(pg_temp.val(20, 'SELECT members_active FROM public.dashboard_summary()
 SELECT is(pg_temp.val(20, 'SELECT members_inactive FROM public.dashboard_summary()')::int, 9,
   'RN-08: o de inativos mostra 9 (excluído não é inativo)');
 SELECT is(pg_temp.val(20, 'SELECT members_total FROM public.dashboard_summary()')::int, 98, 'RN-08: o total de membros do dashboard, 98');
-SELECT is(pg_temp.val(20, $$SELECT total FROM public.dashboard_cells_by_type() WHERE cell_type = 'Evangelística'$$)::int, 11,
+SELECT is(pg_temp.val(20, 'SELECT cells_evangelistic FROM public.dashboard_summary()')::int, 11,
   'RN-08: o de células evangelísticas diminui 1');
 SELECT is(pg_temp.val(1, 'SELECT count(*) FROM public.members_view')::int, (SELECT members - 2 FROM p1_0),
   'RN-08: quem vê a igreja toda (P1) vê 2 membros a menos');
@@ -504,7 +506,7 @@ SELECT is(pg_temp.val(1, 'SELECT members_active FROM public.dashboard_summary()'
   'RN-08: P1, ativos -1');
 SELECT is(pg_temp.val(1, 'SELECT members_inactive FROM public.dashboard_summary()')::int, (SELECT inactive - 1 FROM p1_0),
   'RN-08: P1, inativos -1');
-SELECT is(pg_temp.val(1, $$SELECT total FROM public.dashboard_cells_by_type() WHERE cell_type = 'Evangelística'$$)::int,
+SELECT is(pg_temp.val(1, 'SELECT cells_evangelistic FROM public.dashboard_summary()')::int,
   (SELECT evang - 1 FROM p1_0), 'RN-08: P1, evangelísticas -1');
 SELECT is(pg_temp.val(20, 'SELECT reports_sent FROM public.dashboard_summary()')::int, 1,
   'RN-08/RN-12: o relatório excluído da semana não conta em relatórios enviados');
@@ -536,9 +538,9 @@ SELECT is(pg_temp.val(n, 'SELECT members_without_leader FROM public.dashboard_su
           pg_temp.val(n, 'SELECT count(*) FROM public.members WHERE is_active AND NOT is_pastor AND leader_id IS NULL'),
           who || ': "sem liderança" = members sob RLS (Xuxa, excluída, fora)')
   FROM (VALUES (1, 'P1'), (3, 'P3')) AS t(n, who);
-SELECT is(pg_temp.val(n, 'SELECT sum(total) FROM public.dashboard_cells_by_type()'),
-          pg_temp.val(n, 'SELECT count(*) FROM public.cells'),
-          who || ': células por tipo = cells sob RLS (sem excluídas)')
+SELECT is(pg_temp.val(n, 'SELECT cells_evangelistic + cells_discipleship + cells_macrocell FROM public.dashboard_summary()'),
+          pg_temp.val(n, 'SELECT count(*) FROM public.cells WHERE is_active'),
+          who || ': células por tipo = cells ativas sob RLS (sem excluídas; E2.14, RN-10: só as ativas)')
   FROM (VALUES (1, 'P1'), (3, 'P3'), (20, 'P3 do ministério V')) AS t(n, who);
 SELECT is(pg_temp.val(n, format('SELECT reports_sent FROM public.dashboard_summary()')),
           pg_temp.val(n, format('SELECT count(*) FROM public.cell_reports WHERE date BETWEEN %L AND %L', pg_temp.ws(), pg_temp.ws() + 6)),

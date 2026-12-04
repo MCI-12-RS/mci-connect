@@ -50,7 +50,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(129);
+SELECT plan(128);
 
 -- ---------------------------------------------------------------------------
 -- Ids fixos da massa: a(uth), b (roles), c (membros), d (células), e (relatórios).
@@ -531,7 +531,7 @@ SELECT ok(EXISTS (SELECT 1 FROM public.events
   'Cadastro: a auditoria registra o autor (actor_user_id e o nome)');
 
 -- ===========================================================================
--- 6. Regressões que dependem de leitura interna da tabela — 28 verificações
+-- 6. Regressões que dependem de leitura interna da tabela — 27 verificações
 -- ===========================================================================
 -- Regra 6 (RN-12): edit_member sem view_sensitive_data troca o nome e não o CPF.
 SELECT pg_temp.login(2);
@@ -616,8 +616,6 @@ SELECT is((SELECT member_name FROM public.cell_report_participants_view WHERE re
   'P1: cell_report_participants_view responde, com o nome do participante');
 SELECT is((SELECT count(*)::int FROM public.dashboard_summary()), 1,
   'P1: dashboard_summary responde');
-SELECT lives_ok('SELECT * FROM public.dashboard_cells_by_type()',
-  'P1: dashboard_cells_by_type responde');
 SELECT lives_ok('SELECT * FROM public.dashboard_g12_ranking()',
   'P1: dashboard_g12_ranking responde');
 SELECT set_eq(
