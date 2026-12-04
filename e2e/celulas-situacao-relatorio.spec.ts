@@ -302,8 +302,9 @@ const seenText = (el: Locator) =>
   });
 
 /** O número do card de pendentes do Dashboard. */
-const pendingCard = (page: Page) =>
-  page.locator("div.rounded-lg", { has: page.getByRole("heading", { name: "Células com relatório pendente", exact: true }) }).locator("div.text-3xl");
+// O card é um item de lista com o título e o número (E2.14, P110): o número fica no `span.text-3xl`.
+const pendingItem = (page: Page) => page.locator("li", { hasText: "Células com relatório pendente" }).first();
+const pendingCard = (page: Page) => pendingItem(page).locator("span.text-3xl");
 
 /** Guarda, desde agora, todo texto que o elemento escolhido mostrar (inclusive o que aparecer só por um instante). */
 async function watchTexts(page: Page, key: string, selector: string) {
@@ -528,7 +529,7 @@ test("UX-11 e UX-13: Rita exclui e restaura o relatório de C4; a lista de Célu
   await expect(pendingCard(page)).toHaveText(/^\d+$/);
   const before = Number(await pendingCard(page).textContent());
   expect(before).toBe(await pendingInList());
-  await expect(page.getByRole("heading", { name: "Células com relatório pendente" }).locator("xpath=..").locator("svg.lucide-triangle-alert")).toHaveAttribute(
+  await expect(pendingItem(page).locator("svg.lucide-triangle-alert")).toHaveAttribute(
     "aria-hidden",
     "true",
   );

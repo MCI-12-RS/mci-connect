@@ -231,16 +231,16 @@ test.describe("E2.03 PR 4: o portão no banco", () => {
     await expect(page.locator("li[role='status']")).toHaveCount(0);
   });
 
-  test("UX-32: em Funções, a Líder tem 'Redefinir Senha de Membros' e mostra 13 permissões", async ({ page }) => {
+  test("UX-32: em Funções, a Líder tem 'Redefinir Senha de Membros' e mostra 14 permissões", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await signIn(page, env.admin.email, env.admin.password);
     await expect(page).toHaveURL(/\/$/);
     await page.goto("/roles");
     const leader = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Editar a função Líder" }) });
-    await expect(leader.getByRole("cell").nth(2).locator("span, div > *")).toHaveCount(13);
+    await expect(leader.getByRole("cell").nth(2).locator("span, div > *")).toHaveCount(14);
     await expect(leader).toContainText("Redefinir Senha de Membros");
     // No celular, o cartão traz a contagem.
     await page.setViewportSize({ width: 360, height: 800 });
-    await expect(page.getByText(/^13 permissões/).first()).toBeVisible();
+    await expect(page.getByText(/^14 permissões/).first()).toBeVisible();
   });
 });

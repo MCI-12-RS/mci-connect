@@ -355,7 +355,7 @@ test.describe("Dashboard (UX-13, UX-14)", () => {
     await page.goto("/");
     await expect(page.getByText("Você não tem acesso ao dashboard.")).toBeVisible();
     await expect(page.getByText("Sua conta ainda não tem uma função. Fale com um administrador.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Esta Semana/ })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Esta semana/ })).toHaveCount(0);
     await expect(page.getByText("Total de Membros")).toHaveCount(0);
     await expect(page.locator(".animate-pulse")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Novo relatório" })).toHaveCount(0);
@@ -366,7 +366,7 @@ test.describe("Dashboard (UX-13, UX-14)", () => {
       const session = await sessionOf(browser, w);
       try {
         await session.page.goto("/");
-        await expect(session.page.getByRole("heading", { name: /Esta Semana/ })).toBeVisible();
+        await expect(session.page.getByRole("heading", { name: /Esta semana/ })).toBeVisible();
         await expect(session.page.getByRole("button", { name: "Novo relatório" }), w.name).toHaveCount(expected ? 1 : 0);
       } finally {
         await session.close();
@@ -379,7 +379,7 @@ test.describe("Dashboard (UX-13, UX-14)", () => {
     const page = session.page;
     try {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: /Esta Semana/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Esta semana/ })).toBeVisible();
       const button = page.getByRole("button", { name: "Novo relatório" });
       const box = await button.boundingBox();
       expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
@@ -957,7 +957,7 @@ test.describe("Capturas da revisão de UI (E2E_CAPTURE_DIR)", () => {
       who: PEDRO,
       open: async (page) => {
         await page.goto("/");
-        await expect(page.getByRole("heading", { name: /Esta Semana/ })).toBeVisible();
+        await expect(page.getByRole("heading", { name: /Esta semana/ })).toBeVisible();
         await expect(page.getByText("Meu Ministério")).toBeVisible();
         await expect(page.locator(".animate-pulse")).toHaveCount(0);
       },

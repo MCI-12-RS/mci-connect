@@ -53,7 +53,7 @@ const PANEL_ACCESS: Access = {
  * texto com ou sem espaço antes de ":" e ",".
  */
 function spaced(text: string): RegExp {
-  const escaped = text.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`^${escaped.replace(/\s*([:,])\s*/g, "\\s*$1\\s*")}$`);
 }
 
