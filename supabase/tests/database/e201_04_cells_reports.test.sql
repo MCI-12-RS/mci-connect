@@ -296,7 +296,7 @@ SELECT is((pg_temp.rep(73)).theme, 'Excluído antes', 'RN-07: nada mudou no rela
 -- ===========================================================================
 CREATE TEMP TABLE yara0 AS SELECT
   pg_temp.dash(4, 'reports_sent') AS sent, pg_temp.dash(4, 'visitors') AS visitors,
-  pg_temp.val(4, $$SELECT total FROM public.dashboard_cells_by_type() WHERE cell_type = 'Evangelística'$$)::int AS evang,
+  pg_temp.dash(4, 'cells_evangelistic') AS evang,   -- E2.14 (DT-05, RN-10): só as ativas
   pg_temp.dash(4, 'cells_pending', pg_temp.sat2350()) AS pending;
 SELECT is(pg_temp.val(4, format('SELECT count(*) FROM public.cells_view WHERE id = %L', pg_temp.c(4))), '1',
   'RN-11 (antes): a célula de Tiago, sem relatório na semana, é visível para o ministério');
@@ -319,8 +319,8 @@ SELECT is(pg_temp.val(4, format('SELECT count(*) FROM public.cell_reports_view W
 SELECT is(pg_temp.dash(4, 'reports_sent'), (SELECT sent FROM yara0),
   'RN-11: os relatórios enviados da semana continuam contando o relatório da célula excluída');
 SELECT is(pg_temp.dash(4, 'visitors'), (SELECT visitors FROM yara0), 'RN-11: e os 6 visitantes');
-SELECT is(pg_temp.val(4, $$SELECT total FROM public.dashboard_cells_by_type() WHERE cell_type = 'Evangelística'$$)::int,
-  (SELECT evang - 1 FROM yara0), 'RN-11: a célula excluída sai da contagem por tipo');
+SELECT is(pg_temp.dash(4, 'cells_evangelistic'),
+  (SELECT evang - 1 FROM yara0), 'RN-11: a célula excluída sai da contagem por tipo (cells_evangelistic, E2.14)');
 SELECT is(pg_temp.code(pg_temp.try(1, format('SELECT public.delete_cell(%L)', pg_temp.c(4)))), '00000',
   'RN-11: AD exclui a célula de Tiago, que estava pendente');
 SELECT is(pg_temp.dash(4, 'cells_pending', pg_temp.sat2350()), (SELECT pending - 1 FROM yara0),

@@ -582,7 +582,8 @@ SELECT is(v[2], (SELECT count(*)::text FROM public.members WHERE deleted_at IS N
 SELECT pg_temp.run('dash',
   format($s$UPDATE public.members SET role_id = pg_temp.mkrole('T Só dashboard', ARRAY['view_dashboard']) WHERE id = %L$s$, pg_temp.m(15)),
   ARRAY[pg_temp.pv(15, 'SELECT members_total::text FROM public.dashboard_summary()'),
-        pg_temp.pv(15, 'SELECT sum(total)::text FROM public.dashboard_cells_by_type()')]);
+        -- E2.14 (DT-05): os tipos vêm do dashboard_summary, só as células ativas.
+        pg_temp.pv(15, 'SELECT (cells_evangelistic + cells_discipleship + cells_macrocell)::text FROM public.dashboard_summary()')]);
 SELECT is(v[1], '1', 'RN-22/DSH-01: só Visualizar Dashboard: os números vêm do que a pessoa vê (ela mesma)') FROM sb WHERE k = 'dash';
 SELECT is(v[2], '1', 'RN-22: e a única célula que ela vê (C2, é timóteo)') FROM sb WHERE k = 'dash';
 

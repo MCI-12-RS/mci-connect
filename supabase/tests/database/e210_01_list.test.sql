@@ -435,8 +435,15 @@ SELECT is(pg_temp.run_as(15, 'SELECT to_jsonb(count(*)) FROM public.cell_filter_
 SELECT is(pg_temp.run_as(n, 'SELECT to_jsonb((SELECT cells_pending FROM public.dashboard_summary()) = public.cells_list_count(_report_statuses => ''{pending}''))'),
   'true'::jsonb, 'RN-21: ' || nm || ': "Células com relatório pendente" = a lista com Pendente')
   FROM (VALUES (15, 'Rita'), (3, 'Pedro'), (7, 'André')) p(n, nm);
-SELECT is(pg_temp.run_as(n, 'SELECT to_jsonb(bool_and(d.total = public.cells_list_count(_types => ARRAY[d.cell_type])) AND count(*) > 0) FROM public.dashboard_cells_by_type() d'),
-  'true'::jsonb, 'RN-21: ' || nm || ': cada tipo de "Células por tipo" = a lista com o Tipo')
+-- E2.14 (DT-05, RN-10): os tipos vêm das colunas do dashboard_summary, só as ativas: a lista com o
+-- Tipo e Ativa (a C4, inativa, fica fora dos dois lados).
+SELECT is(pg_temp.run_as(n, $q$SELECT to_jsonb(
+      s.cells_evangelistic = public.cells_list_count(_types => '{Evangelística}', _is_active => true)
+      AND s.cells_discipleship = public.cells_list_count(_types => '{Discipulado}', _is_active => true)
+      AND s.cells_macrocell = public.cells_list_count(_types => '{Macrocélula}', _is_active => true)
+      AND s.cells_evangelistic + s.cells_discipleship + s.cells_macrocell > 0)
+    FROM public.dashboard_summary() s$q$),
+  'true'::jsonb, 'RN-21: ' || nm || ': cada tipo de "Células por tipo" = a lista com o Tipo e Ativa')
   FROM (VALUES (15, 'Rita'), (3, 'Pedro'), (7, 'André')) p(n, nm);
 SELECT is(pg_temp.run_as(n, $q$SELECT to_jsonb(bool_and(d.total_cells = public.cells_list_count(
       _g12_ids => d.g12_ids, _is_active => true)) AND count(*) > 0)
