@@ -19,6 +19,7 @@ import { FiltersPanel } from "@/components/filters/FiltersPanel";
 import { FiltersSheet } from "@/components/filters/FiltersSheet";
 import { RecordFilterChip } from "@/components/filters/RecordFilterChip";
 import { WeekShortcuts } from "@/components/filters/WeekShortcuts";
+import { CellReportsExport } from "@/components/cell-reports/export/CellReportsExport";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -53,7 +54,9 @@ import { toReportRowView, type ReportRowView } from "@/lib/cell-reports/report-r
 import { activeWeekShortcut, toWeekShortcuts, WEEK_SHORTCUT_LABELS } from "@/lib/cell-reports/weeks";
 import { toCellReportDeletionTarget, type CellReportDeletionTarget } from "@/lib/deletion/targets";
 import { CELL_REPORT_DELETION_TEXTS, DELETED_LIST_TEXTS } from "@/lib/deletion/texts";
-import { listSubtitle } from "@/lib/access/access";
+import { canExportReports, listSubtitle } from "@/lib/access/access";
+import { exportFilterTexts } from "@/lib/cell-reports/export";
+import { recordFilterChipText } from "@/lib/filters/record-chip";
 import { FILTER_TEXTS } from "@/lib/filters/texts";
 import { formatCount } from "@/lib/format";
 import type { SelectOption } from "@/lib/selectors";
@@ -132,6 +135,12 @@ const CellReports = () => {
   const appliedUnavailable =
     leaderNames.field(filters.leaderIds).unavailableCount + g12Names.field(filters.g12Ids).unavailableCount;
   const truncated = reportFilters.leadersTruncated || reportFilters.g12Truncated;
+  // "Outros filtros" do aviso da exportação (RN-03): os chips aplicados, sem "De" e "Até", e a busca aplicada.
+  const exportFilters = exportFilterTexts({
+    cellChip: filters.cellId !== null ? recordFilterChipText(cellChip, TEXTS.cell) : null,
+    chips,
+    search: list.params.search,
+  });
 
   const clearAll = () => {
     reportFilters.clearAll();
@@ -428,9 +437,25 @@ const CellReports = () => {
               </p>
             )}
             {showChips && truncated && <p className="text-sm text-muted-foreground">{TEXTS.leaders.limit}</p>}
-            <p role="status" aria-busy={refreshing} className={`text-sm text-muted-foreground ${refreshing ? "opacity-60" : ""}`}>
-              {data ? `${formatCount(total)} ${total === 1 ? TEXTS.count[0] : TEXTS.count[1]}` : ""}
-            </p>
+            {/* A linha do total, com "Exportar para Excel" (E2.13, T1, T2; P120). */}
+            <CellReportsExport
+              canExport={canExportReports(access)}
+              filters={filters}
+              search={list.params.search}
+              filterTexts={exportFilters}
+              headingRef={headingRef}
+            >
+              <p role="status" aria-busy={refreshing} className={`text-sm text-muted-foreground ${refreshing ? "opacity-60" : ""}`}>
+                {data ? (
+                  `${formatCount(total)} ${total === 1 ? TEXTS.count[0] : TEXTS.count[1]}`
+                ) : isPending ? (
+                  // Primeira carga: o lugar do total, para o botão não descer quando ele chegar (T1).
+                  <span aria-hidden="true" className="block h-5 w-28 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+                ) : (
+                  ""
+                )}
+              </p>
+            </CellReportsExport>
           </CardHeader>
 
           {!showTable ? (

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, Info } from "lucide-react";
+import { AlertCircle, Info, TriangleAlert } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useReloadRoles, useSaveRole } from "@/hooks/use-roles";
 import { PERMISSION_CATALOG, PERMISSION_GROUPS, type ActivePermission, type PermissionGroupId } from "@/lib/access/permissions";
 import { ACCESS_TEXTS, ROLE_TEXTS } from "@/lib/access/texts";
+import { exportNeedsReportsList } from "@/lib/access/access";
 import {
   buildSaveRoleArgs,
   classifyRoleWriteError,
@@ -46,14 +47,22 @@ interface PermissionRowProps {
   checked: boolean;
   disabled: boolean;
   onChange: (permission: ActivePermission, checked: boolean) => void;
+  /**
+   * O aviso de permissão que depende de outra (P121): `undefined` na linha sem aviso possível; `null`
+   * quando ele não vale agora (a região `role="status"` fica no DOM, vazia).
+   */
+  warning?: string | null;
 }
 
 /** Uma permissão (P14): a linha inteira é clicável, com 44 px no celular e a dica ligada ao checkbox. */
-const PermissionRow = ({ idPrefix, permission, checked, disabled, onChange }: PermissionRowProps) => {
+const PermissionRow = ({ idPrefix, permission, checked, disabled, onChange, warning }: PermissionRowProps) => {
   const info = PERMISSION_INFO.get(permission);
   if (!info) return null;
   const id = `${idPrefix}-${permission}`;
   const hintId = `${id}-hint`;
+  const warningId = `${id}-warning`;
+  // O aviso antes da dica (P121, ordem do P21).
+  const describedBy = [warning ? warningId : null, info.hint ? hintId : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className="relative flex min-h-11 items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/50 md:min-h-0">
       <Checkbox
@@ -61,7 +70,7 @@ const PermissionRow = ({ idPrefix, permission, checked, disabled, onChange }: Pe
         checked={checked}
         disabled={disabled}
         onCheckedChange={(value) => onChange(permission, value === true)}
-        aria-describedby={info.hint ? hintId : undefined}
+        aria-describedby={describedBy}
         className="mt-0.5"
       />
       <div className="min-w-0 flex-1">
@@ -73,6 +82,16 @@ const PermissionRow = ({ idPrefix, permission, checked, disabled, onChange }: Pe
           <p id={hintId} className="mt-0.5 break-words text-xs text-muted-foreground">
             {info.hint}
           </p>
+        )}
+        {warning !== undefined && (
+          <div role="status">
+            {warning && (
+              <p id={warningId} className="mt-1 flex items-start gap-1.5 break-words text-sm text-foreground">
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{warning}</span>
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -202,6 +221,9 @@ const RoleForm = ({ role, roles, onClose, onCloseAutoFocus }: RoleFormProps) => 
           checked={marked.has(permission)}
           disabled={saving}
           onChange={setPermission}
+          {...(permission === "export_cell_reports"
+            ? { warning: exportNeedsReportsList(values.permissions) ? ROLE_TEXTS.exportNeedsReportsList : null }
+            : {})}
         />
       ))}
     </fieldset>

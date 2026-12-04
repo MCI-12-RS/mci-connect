@@ -4,6 +4,7 @@
 
 import type { Enums, Json, Tables } from "@/integrations/supabase/types";
 import { AUTH_ACTION_LABELS, authEventSecondLine, isAuthEvent } from "@/lib/audit/auth-events";
+import { exportEventSecondLine, isExportEvent } from "@/lib/audit/export-events";
 import { auditField, formatAuditValue, isAuditFieldEntity, type AuditFieldEntity } from "@/lib/audit/fields";
 import { AUDIT_TEXTS, AUTHORSHIP_TEXTS } from "@/lib/audit/texts";
 import { formatSpDateTime } from "@/lib/dates/sao-paulo";
@@ -262,10 +263,12 @@ const LINE = AUDIT_TEXTS.secondLine;
  * - envio de relatório: "{N} participantes";
  * - função criada ou excluída: "{N} permissões"; alterada: os campos e as permissões incluídas e retiradas;
  * - login e senha: a do E1.04 e do E2.03;
+ * - exportação: os filtros, até 3, ou "Sem filtros" (E2.13);
  * - o resto: nada.
  */
 export function eventSecondLine(event: AuditEvent): string | null {
   if (isAuthEvent(event)) return authEventSecondLine(event);
+  if (isExportEvent(event)) return exportEventSecondLine(event);
   const changes = readChanges(event.changes);
   if (event.entity === "role") {
     const all = changes.permissions?.all;
