@@ -111,6 +111,14 @@ export const AUDIT_TEXTS = {
     participantsAdded: (count: number) => (count === 1 ? "1 participante incluído" : `${count} participantes incluídos`),
     participantsRemoved: (count: number) => (count === 1 ? "1 participante retirado" : `${count} participantes retirados`),
   },
+  /** A exportação dos relatórios (E2.13, T10). */
+  exportEvent: {
+    noFilters: "Sem filtros",
+    weeks: "Semanas",
+    filters: "Filtros",
+    none: "Nenhum",
+    rows: "Linhas",
+  },
   sheet: {
     title: "Detalhes do evento",
     actor: "Autor",

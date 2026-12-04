@@ -210,6 +210,8 @@ export const ROLE_TEXTS = {
   descriptionLabel: "Descrição",
   permissionsLabel: "Permissões",
   checkedCount: (count: number) => (count === 1 ? "1 marcada" : `${count} marcadas`),
+  /** O aviso do P121 (E2.13, RN-01): a exportação sem a lista de Relatórios. */
+  exportNeedsReportsList: "Para valer, a função também precisa de uma permissão que mostre Relatórios.",
   scopeNote: "Fora a Auditoria, todas as permissões valem só para o que a pessoa vê.",
   defaultLabel: "Função padrão",
   defaultHint: "Novos membros recebem esta função quando quem cadastra não escolhe outra.",

@@ -60,6 +60,20 @@ export interface MenuItem {
 
 const SEES_PEOPLE: readonly PermissionAction[] = ["view_all_church", "view_own_ministry"];
 
+/**
+ * As permissões que dão a lista de Relatórios (RN-22 do E2.02): quem vê relatórios e quem pode
+ * enviar algum (PO-UX-10, P-PER-26). A mesma regra do item do menu, do botão "Exportar para Excel"
+ * e do aviso da tela de Funções (E2.13, AQ-6, P121), e a de `private.viewer_sees_reports_list()`.
+ */
+export const REPORTS_LIST_PERMISSIONS: readonly PermissionAction[] = [
+  ...SEES_PEOPLE,
+  "view_all_reports",
+  "view_own_reports",
+  "submit_own_cell_report",
+  "submit_any_visible_report",
+  "edit_cell",
+];
+
 /** O que libera cada item do menu (e a rota dele), na ordem do menu. */
 const MENU_RULES: readonly (MenuItem & { anyOf: readonly PermissionAction[] })[] = [
   { key: "dashboard", label: MENU_TEXTS.dashboard, path: "/", anyOf: ["view_dashboard"] },
@@ -69,15 +83,7 @@ const MENU_RULES: readonly (MenuItem & { anyOf: readonly PermissionAction[] })[]
     key: "reports",
     label: MENU_TEXTS.reports,
     path: "/cell-reports",
-    // Quem vê relatórios e quem pode enviar algum (PO-UX-10, P-PER-26).
-    anyOf: [
-      ...SEES_PEOPLE,
-      "view_all_reports",
-      "view_own_reports",
-      "submit_own_cell_report",
-      "submit_any_visible_report",
-      "edit_cell",
-    ],
+    anyOf: REPORTS_LIST_PERMISSIONS,
   },
   { key: "ministries", label: MENU_TEXTS.ministries, path: "/ministries", anyOf: SEES_PEOPLE },
   { key: "roles", label: MENU_TEXTS.roles, path: "/roles", anyOf: ["view_roles", "manage_roles"] },
@@ -91,6 +97,34 @@ export function menuItems(access: Access | null | undefined): MenuItem[] {
     label,
     path,
   }));
+}
+
+// --- Relatórios: a lista e a exportação (E2.13, RN-01, AQ-6) ---
+
+/** Um conjunto de permissões (o de quem está logado ou o de uma função em edição) dá a lista de Relatórios? */
+export function permissionsGrantReportsList(permissions: readonly string[]): boolean {
+  return REPORTS_LIST_PERMISSIONS.some((permission) => permissions.includes(permission));
+}
+
+/** Quem está logado vê a lista de Relatórios. Sem acesso lido, `false`. */
+export function canSeeReportsList(access: Access | null | undefined): boolean {
+  return !!access && permissionsGrantReportsList(access.permissions);
+}
+
+/**
+ * "Exportar para Excel" aparece (RN-01): a permissão de exportar e a lista de Relatórios, a mesma
+ * regra que o servidor confere na `cell_reports_export`.
+ */
+export function canExportReports(access: Access | null | undefined): boolean {
+  return hasPermission(access, "export_cell_reports") && canSeeReportsList(access);
+}
+
+/**
+ * O aviso do P121 na tela de Funções: a exportação marcada sem nenhuma permissão que dê a lista de
+ * Relatórios. Não impede salvar.
+ */
+export function exportNeedsReportsList(permissions: readonly string[]): boolean {
+  return permissions.includes("export_cell_reports") && !permissionsGrantReportsList(permissions);
 }
 
 /** Sufixo das listas de excluídos do E2.01 (`/members/deleted`…). */

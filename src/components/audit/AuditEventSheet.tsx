@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { authEventDetailFields, isAuthEvent } from "@/lib/audit/auth-events";
+import { exportEventDetails, isExportEvent } from "@/lib/audit/export-events";
 import {
   actionLabel,
   actorText,
@@ -19,6 +20,7 @@ import { ChangeList } from "./ChangeList";
 import { HistoryLink } from "./HistoryLink";
 
 const TEXTS = AUDIT_TEXTS.sheet;
+const EXPORT = AUDIT_TEXTS.exportEvent;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -37,6 +39,8 @@ interface EventDetailsProps {
 
 function EventDetails({ event, historyRecord, onClose }: EventDetailsProps) {
   const auth = isAuthEvent(event);
+  // A exportação (E2.13, T10): "Semanas", "Filtros" e "Linhas", sem "Registro" e sem "Ver histórico".
+  const exported = isExportEvent(event) ? exportEventDetails(event) : null;
   const changes = changeItems(event);
   const lists = eventNameLists(event);
   const record = eventRecord(event);
@@ -60,6 +64,25 @@ function EventDetails({ event, historyRecord, onClose }: EventDetailsProps) {
               {field.value}
             </Field>
           ))}
+        {exported && (
+          <>
+            {exported.weeks && <Field label={EXPORT.weeks}>{exported.weeks}</Field>}
+            <Field label={EXPORT.filters}>
+              {exported.filters.length === 0 ? (
+                EXPORT.none
+              ) : (
+                <ul className="list-disc space-y-1 pl-5">
+                  {exported.filters.map((filter, index) => (
+                    <li key={index} className="break-words">
+                      {filter}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Field>
+            {exported.rows && <Field label={EXPORT.rows}>{exported.rows}</Field>}
+          </>
+        )}
         {changes.length > 0 && (
           <Field label={TEXTS.changedFields}>
             <ChangeList items={changes} />
