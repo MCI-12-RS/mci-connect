@@ -10,10 +10,10 @@ import {
 const ALL = Constants.public.Enums.permission_action;
 
 describe("PERMISSION_CATALOG (RN-22, T3, UX-01)", () => {
-  it("tem as 22 permissões ativas, cada uma uma vez, sem as aposentadas", () => {
+  it("tem as 23 permissões ativas, cada uma uma vez, sem as aposentadas", () => {
     const values = PERMISSION_CATALOG.map((p) => p.value);
-    expect(values).toHaveLength(22);
-    expect(new Set(values).size).toBe(22);
+    expect(values).toHaveLength(23);
+    expect(new Set(values).size).toBe(23);
     const active = ALL.filter((p) => !isRetiredPermission(p));
     expect([...values].sort()).toEqual([...active].sort());
     for (const retired of RETIRED_PERMISSIONS) expect(values).not.toContain(retired);

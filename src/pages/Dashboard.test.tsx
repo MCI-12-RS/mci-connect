@@ -48,6 +48,15 @@ const PANEL_ACCESS: Access = {
   permissions: ["view_dashboard", "view_own_reports"],
 };
 
+/**
+ * O nome acessível calculado no jsdom 20 põe espaço ao redor dos `span` (o navegador não): aceita o
+ * texto com ou sem espaço antes de ":" e ",".
+ */
+function spaced(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+  return new RegExp(`^${escaped.replace(/\s*([:,])\s*/g, "\\s*$1\\s*")}$`);
+}
+
 const summaryRow = {
   week_start: "2026-11-22",
   week_end: "2026-11-28",
@@ -87,6 +96,8 @@ const ranking = [
 
 const denied = { error: { code: PERMISSION_DENIED, message: "Você não tem permissão para ver o dashboard." } };
 const failure = { error: { code: "08006", message: "connection failure" } };
+// A leitura do resumo repete 3 vezes antes de falhar (`retryUnlessPermissionDenied`): cada tentativa consome uma resposta da fila.
+const failed = (rounds = 1) => Array.from({ length: 4 * rounds }, () => failure);
 
 function renderDashboard(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const view = render(
@@ -152,7 +163,7 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
     await settle();
 
     const week = section(/Esta semana/);
-    expect(screen.getByRole("heading", { level: 2, name: "Esta semana, de 22/11 a 28/11" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: spaced("Esta semana, de 22/11 a 28/11") })).toBeInTheDocument();
     expect(within(week).getByText("Relatórios enviados")).toBeInTheDocument();
     expect(within(week).getByText("Novos membros")).toBeInTheDocument();
     expect(within(week).queryByText("Células não realizadas")).not.toBeInTheDocument();
@@ -168,10 +179,10 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
     renderDashboard();
     await settle();
 
-    const pending = screen.getByRole("link", { name: "Células com relatório pendente: 1, ver na lista de Células" });
+    const pending = screen.getByRole("link", { name: spaced("Células com relatório pendente: 1, ver na lista de Células") });
     expect(pending).toHaveAttribute("href", "/cells?report_status=pending");
-    expect(screen.getByRole("link", { name: "Total de membros: 1.530, ver na lista de Membros" })).toHaveAttribute("href", "/members");
-    expect(screen.getByRole("link", { name: "Célula realizada: 2, ver na lista de Relatórios" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: spaced("Total de membros: 1.530, ver na lista de Membros") })).toHaveAttribute("href", "/members");
+    expect(screen.getByRole("link", { name: spaced("Célula realizada: 2, ver na lista de Relatórios") })).toHaveAttribute(
       "href",
       "/cell-reports?from=2026-11-22&to=2026-11-28&held=yes",
     );
@@ -187,7 +198,7 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
 
     expect(screen.queryByRole("link", { name: /Total de membros/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Células com relatório pendente/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Relatórios enviados: 2/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Relatórios enviados\s*:\s*2/ })).toBeInTheDocument();
   });
 
   it("Dado o card de pendentes, então tem o tom de aviso acima de zero e o de sucesso com zero (RN-15)", async () => {
@@ -207,14 +218,14 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
     renderDashboard();
     await settle();
 
-    const link = screen.getByRole("link", { name: "Pedro e Paula: 2 células, ver na lista de Células" });
+    const link = screen.getByRole("link", { name: spaced("Pedro e Paula: 2 células, ver na lista de Células") });
     expect(link.getAttribute("href")).toContain("status=active");
     expect(screen.queryByRole("link", { name: /^Tiago/ })).not.toBeInTheDocument();
     expect(document.querySelector(".bg-blue-100, .bg-pink-100")).toBeNull();
   });
 
   it("Dado o resumo falhando, então as duas seções mostram a mensagem com 'Tentar de novo', que refaz só o resumo", async () => {
-    respondToRpc("dashboard_summary", failure, { data: [summaryRow] });
+    respondToRpc("dashboard_summary", ...failed(), { data: [summaryRow] });
     respondToRpc("dashboard_g12_ranking", { data: ranking });
     renderDashboard();
     await settle();
@@ -233,7 +244,7 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
   });
 
   it("Dado 'Tentar de novo' que falha de novo, então o erro passa a ser anunciado (role=alert)", async () => {
-    respondToRpc("dashboard_summary", failure, failure);
+    respondToRpc("dashboard_summary", ...failed(2));
     respondToRpc("dashboard_g12_ranking", { data: ranking });
     renderDashboard();
     await settle();
@@ -245,7 +256,7 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
 
   it("Dado o ranking falhando, então a seção aparece com o h2 e a mensagem dela", async () => {
     respondToRpc("dashboard_summary", { data: [summaryRow] });
-    respondToRpc("dashboard_g12_ranking", failure);
+    respondToRpc("dashboard_g12_ranking", ...failed());
     renderDashboard();
     await settle();
 
@@ -253,13 +264,14 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
   });
 
   it("Dada uma gravação com o Dashboard aberto, quando a busca seguinte falha, então a seção mostra o erro, e não o número de antes (RN-17)", async () => {
-    respondToRpc("dashboard_summary", { data: [summaryRow] }, failure);
+    respondToRpc("dashboard_summary", { data: [summaryRow] }, ...failed());
     respondToRpc("dashboard_g12_ranking", { data: ranking }, { data: ranking });
     const { client } = renderDashboard();
     await settle();
     expect(screen.getByText("1.530")).toBeInTheDocument();
 
-    await act(() => refreshAfterReportWrite(client));
+    // Sem aguardar: a busca repete 3 vezes com espera, e o relógio é o falso (o `settle` o avança).
+    act(() => void refreshAfterReportWrite(client));
     await settle();
 
     expect(screen.queryByText("1.530")).not.toBeInTheDocument();
@@ -267,12 +279,12 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
   });
 
   it("Dada uma busca sem gravação que falha (voltar para a aba), então os números ficam", async () => {
-    respondToRpc("dashboard_summary", { data: [summaryRow] }, failure);
+    respondToRpc("dashboard_summary", { data: [summaryRow] }, ...failed());
     respondToRpc("dashboard_g12_ranking", { data: ranking });
     const { client } = renderDashboard();
     await settle();
 
-    await act(() => client.refetchQueries({ queryKey: ["dashboard", "summary"] }));
+    act(() => void client.refetchQueries({ queryKey: ["dashboard", "summary"] }));
     await settle();
 
     expect(screen.getByText("1.530")).toBeInTheDocument();
