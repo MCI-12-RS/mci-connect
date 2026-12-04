@@ -589,10 +589,10 @@ test("UX-13 (AD): 'Excluídos'/'Excluídas' no cabeçalho das três listas; em 3
     expect(primary.width, `${list.path}: a ação principal ocupa a largura`).toBeGreaterThanOrEqual(360 - 2 * 16 - 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${list.path}: sem rolagem lateral`).toBeLessThanOrEqual(360);
   }
-  // Relatórios: o título quebra em duas linhas, e o botão continua na primeira.
+  // Relatórios (título "Relatórios" desde o E2.12): o título cabe numa linha, com o botão nela.
   const reportsTitle = await page.getByRole("heading", { level: 1 }).boundingBox();
   const reportsButton = await page.getByRole("link", { name: "Ver relatórios excluídos" }).boundingBox();
-  expect(reportsTitle?.height ?? 0, "Relatórios de Células em duas linhas").toBeGreaterThan(50);
+  expect(reportsTitle?.height ?? 999, "Relatórios numa linha").toBeLessThan(50);
   expect(reportsButton?.y ?? 999).toBeLessThan((reportsTitle?.y ?? 0) + 40);
 
   await page.setViewportSize({ width: 1280, height: 800 });
