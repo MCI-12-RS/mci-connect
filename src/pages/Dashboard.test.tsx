@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fakeQueries, fakeRpcs, resetFakeSupabase, respondToRpc } from "@/test/fake-supabase";
-import { refreshAfterReportWrite } from "@/lib/query-refresh";
+import { refreshAfterMemberWrite, refreshAfterReportWrite } from "@/lib/query-refresh";
 import { PERMISSION_DENIED } from "@/lib/errors";
 import { NO_ACCESS, type Access } from "@/lib/access/access";
 import Dashboard from "./Dashboard";
@@ -139,7 +139,8 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
     await settle();
 
     expect(fakeQueries()).toHaveLength(0);
-    expect(fakeRpcs().map((call) => call.fn).sort()).toEqual(["dashboard_g12_ranking", "dashboard_summary"]);
+    // A terceira é a do card "Primeiro acesso" (spec E3), porque Rita vê a igreja toda.
+    expect(fakeRpcs().map((call) => call.fn).sort()).toEqual(["dashboard_first_access", "dashboard_g12_ranking", "dashboard_summary"]);
   });
 
   it("Dado o carregamento, então só os cinco cards sempre à vista aparecem, com dois anúncios de carregando (P112)", async () => {
@@ -299,5 +300,201 @@ describe("Dashboard (E2.14, T1 a T7)", () => {
 
     expect(screen.getByText("Você não tem acesso ao dashboard.")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+});
+
+describe("Dashboard: card 'Primeiro acesso' (spec E3, RN-14, T-LG1, UX-01 a UX-07)", () => {
+  beforeEach(() => {
+    resetFakeSupabase();
+    auth.access = null;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const firstAccess = (pending: number, total: number) => ({ data: [{ pending, total }] });
+  const h2Names = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent ?? "");
+
+  it("UX-01, UX-02: Rita, com 208 de 1.240, vê a seção entre 'Esta semana' e 'Geral', só com números, sem link nem botão", async () => {
+    respondAll();
+    respondToRpc("dashboard_first_access", firstAccess(208, 1240));
+    renderDashboard();
+    await settle();
+
+    const names = h2Names();
+    expect(names.findIndex((name) => name.startsWith("Esta semana"))).toBe(names.indexOf("Primeiro acesso") - 1);
+    expect(names[names.indexOf("Primeiro acesso") + 1]).toBe("Geral");
+
+    const region = section("Primeiro acesso");
+    expect(region.textContent).toBe(
+      "Primeiro acessoContas sem primeiro acesso: 208, de 1.240 contas com a senha do sistema antigo.83% já fizeram o primeiro acesso.",
+    );
+    expect(within(region).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(region).queryByRole("button")).not.toBeInTheDocument();
+    expect(region.querySelector("[tabindex]:not(h2)")).toBeNull();
+    // UX-05: tom neutro, sem as cores dos outros tons.
+    const card = within(region).getByText("Contas sem primeiro acesso").closest("div.rounded-lg");
+    expect(card?.className).toContain("bg-card");
+    expect(region.innerHTML).not.toMatch(/border-l-4|bg-warning|bg-success|destructive/);
+    // UX-04: a barra é aria-hidden, com no mínimo 4 px.
+    const bar = within(region).getByTestId("first-access-bar");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    const fill = bar.firstElementChild;
+    expect(fill instanceof HTMLElement && fill.style.width).toBe("83.2258064516129%");
+    expect(fill?.className).toContain("min-w-1");
+  });
+
+  it("UX-01: com 1 pendente de 1, o apoio fica no singular, com 0% e sem preenchimento na barra", async () => {
+    respondAll();
+    respondToRpc("dashboard_first_access", firstAccess(1, 1));
+    renderDashboard();
+    await settle();
+
+    const region = section("Primeiro acesso");
+    expect(within(region).getByText("de 1 conta com a senha do sistema antigo")).toBeInTheDocument();
+    expect(within(region).getByText("0% já fizeram o primeiro acesso")).toBeInTheDocument();
+    expect(within(region).getByTestId("first-access-bar").childElementCount).toBe(0);
+  });
+
+  it("UX-03: sem 'Ver toda a igreja', não há a seção nem a consulta", async () => {
+    auth.access = PANEL_ACCESS;
+    respondAll();
+    respondToRpc("dashboard_first_access", firstAccess(208, 1240));
+    renderDashboard();
+    await settle();
+
+    expect(fakeRpcs().map((call) => call.fn)).not.toContain("dashboard_first_access");
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+    expect(screen.queryByText("Contas sem primeiro acesso")).not.toBeInTheDocument();
+  });
+
+  it("UX-03, RN-14 f: com 0 pendentes (antes da carga ou depois do último), a seção não existe, sem texto de vazio", async () => {
+    respondAll();
+    respondToRpc("dashboard_first_access", firstAccess(0, 0));
+    renderDashboard();
+    await settle();
+
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+    expect(h2Names()).toEqual([expect.stringMatching(/^Esta semana/), "Geral", "Células por G12"]);
+  });
+
+  it("DT-09: a recusa do banco vale como 'sem pendentes', sem o acesso negado do Dashboard", async () => {
+    respondAll();
+    respondToRpc("dashboard_first_access", denied);
+    renderDashboard();
+    await settle();
+
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+    expect(screen.getByText("1.530")).toBeInTheDocument();
+    expect(fakeRpcs().filter((call) => call.fn === "dashboard_first_access")).toHaveLength(1);
+  });
+
+  it("UX-06: na primeira carga, a seção não tem Skeleton nem 'Carregando…' e entra junto com os cards de 'Geral'", async () => {
+    let release = () => {};
+    const until = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    respondAll();
+    respondToRpc("dashboard_first_access", { ...firstAccess(208, 1240), until });
+    renderDashboard();
+    await settle();
+
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+    // "Esta semana" já mostra os números; "Geral" espera o card.
+    expect(within(section(/Esta semana/)).getByText("Relatórios enviados")).toBeInTheDocument();
+    expect(within(section("Geral")).queryByText("1.530")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toEqual(["Carregando…"]);
+
+    release();
+    await settle();
+    expect(within(section("Primeiro acesso")).getByText("208")).toBeInTheDocument();
+    expect(within(section("Geral")).getByText("1.530")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("UX-06: depois de excluir um membro, o número de antes fica com opacity-60 e aria-busy até a resposta, que traz N−1 e T−1", async () => {
+    let release = () => {};
+    const until = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    respondAll();
+    respondToRpc("dashboard_summary", { data: [summaryRow] });
+    respondToRpc("dashboard_g12_ranking", { data: ranking });
+    respondToRpc("dashboard_first_access", firstAccess(208, 1240), { ...firstAccess(207, 1239), until });
+    const { client } = renderDashboard();
+    await settle();
+
+    act(() => void refreshAfterMemberWrite(client));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    const region = section("Primeiro acesso");
+    expect(region).toHaveAttribute("aria-busy", "true");
+    expect(within(region).getByText("208").closest(".opacity-60")).not.toBeNull();
+
+    release();
+    await settle();
+    expect(section("Primeiro acesso")).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByText("207")).toBeInTheDocument();
+    expect(screen.getByText("de 1.239 contas com a senha do sistema antigo")).toBeInTheDocument();
+  });
+
+  it("RN-14 f: quando o último pendente sai, a seção some só quando a resposta chega", async () => {
+    respondAll();
+    respondToRpc("dashboard_summary", { data: [summaryRow] });
+    respondToRpc("dashboard_g12_ranking", { data: ranking });
+    respondToRpc("dashboard_first_access", firstAccess(1, 1240), firstAccess(0, 1240));
+    const { client } = renderDashboard();
+    await settle();
+    expect(section("Primeiro acesso")).toBeInTheDocument();
+
+    act(() => void refreshAfterMemberWrite(client));
+    await settle();
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+  });
+
+  it("UX-06: com a permissão chegando no meio da sessão, 'Geral' não volta a carregar enquanto o card chega", async () => {
+    auth.access = PANEL_ACCESS;
+    let release = () => {};
+    const until = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    respondAll();
+    respondToRpc("dashboard_first_access", { ...firstAccess(208, 1240), until });
+    const { client, rerender } = renderDashboard();
+    await settle();
+    expect(within(section("Geral")).getByText("1.530")).toBeInTheDocument();
+
+    auth.access = null;
+    rerender(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Dashboard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(within(section("Geral")).getByText("1.530")).toBeInTheDocument();
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+
+    release();
+    await settle();
+    expect(within(section("Primeiro acesso")).getByText("208")).toBeInTheDocument();
+  });
+
+  it("UX-07: com a consulta falhando, a seção mostra o h2, o erro e 'Tentar de novo', sem número; o toque refaz só ela", async () => {
+    respondAll();
+    respondToRpc("dashboard_first_access", ...failed(2));
+    renderDashboard();
+    await settle();
+
+    const region = section("Primeiro acesso");
+    expect(within(region).getByText(/Não foi possível carregar o primeiro acesso/)).toBeInTheDocument();
+    expect(within(region).queryByText(/sistema antigo/)).not.toBeInTheDocument();
+    expect(within(region).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(section("Geral")).getByText("1.530")).toBeInTheDocument();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Tentar de novo" }));
+    await settle();
+    expect(within(section("Primeiro acesso")).getByRole("alert")).toBeInTheDocument();
+    expect(fakeRpcs().filter((call) => call.fn === "dashboard_summary")).toHaveLength(1);
+    expect(fakeRpcs().filter((call) => call.fn === "dashboard_first_access")).toHaveLength(4);
   });
 });

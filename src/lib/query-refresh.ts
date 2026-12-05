@@ -14,7 +14,8 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
  * - `["cell_reports"]`: a lista, os excluídos, o relatório aberto e os
  *   participantes, que mostram os dados da célula e das pessoas (DA-6);
  * - `["dashboard"]`: os números (inclusive o card de pendentes, E2.09, e os
- *   tipos de célula, E2.14) e o ranking por G12.
+ *   tipos de célula, E2.14), o ranking por G12 e o card "Primeiro acesso"
+ *   (E3, RN-14 d: a exclusão e a restauração mudam os dois números).
  *
  * Nunca `resetQueries` (E2.14, AQ-7, DT-08): com a tela aberta, ele traria de
  * volta o `Skeleton` e esconderia os cards condicionais do Dashboard.

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { DASHBOARD_FIRST_ACCESS_KEY } from "@/hooks/use-first-access";
 import { RESET_SERVER_ERROR, parseResetResult, type ResetResult } from "@/lib/auth/password-results";
 
 /** Tempo-limite da redefinição (AQ-1), o mesmo do login. */
@@ -33,8 +34,12 @@ export function usePasswordReset() {
     mutationFn: resetPassword,
     gcTime: 0,
     onSuccess: (result) => {
-      // A lista e o cadastro releem a linha (a `password_reset_status` pode ter mudado).
-      if (result.result !== "server_error") void queryClient.invalidateQueries({ queryKey: ["members"] });
+      // A lista e o cadastro releem a linha (a `password_reset_status` pode ter mudado), e o card
+      // "Primeiro acesso" do Dashboard também: a redefinição apaga a senha do sistema antigo (E3, RN-14 e).
+      if (result.result !== "server_error") {
+        void queryClient.invalidateQueries({ queryKey: ["members"] });
+        void queryClient.invalidateQueries({ queryKey: DASHBOARD_FIRST_ACCESS_KEY });
+      }
     },
   });
 

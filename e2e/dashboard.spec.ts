@@ -15,6 +15,7 @@ const DASHBOARD_RPCS = ["dashboard_g12_ranking", "dashboard_summary"];
 
 // O que o AuthContext lê depois do login, além do dashboard (o login em si é a função sign-in, que não passa pelo /rest/v1/; E1.04).
 const AUTH_PATHS = ["/rest/v1/members_view", "/rest/v1/rpc/my_access"];
+const FIRST_ACCESS_PATH = "/rest/v1/rpc/dashboard_first_access";
 
 const WEEK_CARDS: Record<string, string> = {
   "Relatórios enviados": "reports_sent",
@@ -104,7 +105,8 @@ test.describe("Dashboard (RN-08, RN-09)", () => {
     await page.waitForLoadState("networkidle");
 
     // Só as duas RPCs, uma vez cada; o resto é do login (a dos tipos saiu, AQ-3).
-    const dashboardCalls = restCalls.filter((path) => !AUTH_PATHS.includes(path));
+    // O card "Primeiro acesso" (E3) só consulta para quem vê a igreja toda: fica fora da conta.
+    const dashboardCalls = restCalls.filter((path) => !AUTH_PATHS.includes(path) && path !== FIRST_ACCESS_PATH);
     expect(dashboardCalls.sort()).toEqual(DASHBOARD_RPCS.map((name) => `/rest/v1/rpc/${name}`));
 
     // Os números exibidos são os das RPCs, sem nenhuma conta no cliente.

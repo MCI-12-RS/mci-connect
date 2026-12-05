@@ -4,6 +4,10 @@
 // `block_scope`, `block_minutes`, `change_type`, `valid_until`); a tela só
 // traduz o que vem. A identificação já chega mascarada (na inválida, só
 // "***"), e a origem e a senha nunca são gravadas (RN-15 d, RN-17).
+// Desde o E3 (RN-13 do spec E3), o login com a senha do legado grava
+// `credential: 'legacy'` no "Login realizado" e no "Senha incorreta", e há os
+// motivos `no_password` ("Sem senha definida") e `legacy_weak` (a marca de
+// troca da senha antiga fora das regras).
 
 import { IDENTIFIER_TYPE_LABELS, minutesLabel, type IdentifierType } from "@/lib/auth/session";
 import { formatValidUntil } from "@/lib/auth/temporary-password";
@@ -41,6 +45,7 @@ export type PasswordEventReason =
   | "role_not_covered"
   | "current_password_invalid"
   | "weak_password"
+  | "legacy_weak"
   | "initial_password";
 
 export type LoginFailureReason =
@@ -50,6 +55,7 @@ export type LoginFailureReason =
   | "member_deleted"
   | "no_account"
   | "account_unavailable"
+  | "no_password"
   | "wrong_password"
   | "temp_password_expired";
 
@@ -61,6 +67,7 @@ export const LOGIN_FAILURE_REASON_LABELS: Record<LoginFailureReason, string> = {
   member_deleted: "Cadastro excluído",
   no_account: "Sem conta de acesso",
   account_unavailable: "Conta de acesso indisponível",
+  no_password: "Sem senha definida",
   wrong_password: "Senha incorreta",
   temp_password_expired: "Senha temporária vencida",
 };
@@ -74,6 +81,8 @@ export const PASSWORD_EVENT_REASON_LABELS: Record<PasswordEventReason, string> =
   role_not_covered: "Função não coberta",
   current_password_invalid: "Senha atual incorreta",
   weak_password: "Senha fora das regras",
+  /** A senha do sistema antigo fora das regras (E3, RN-05, RN-13 b): o mesmo texto da `weak_password`. */
+  legacy_weak: "Senha fora das regras",
   initial_password: "Senha inicial",
 };
 
@@ -96,6 +105,12 @@ export const BLOCK_SCOPE_LABELS: Record<BlockScope, string> = {
   origin: "Por origem",
 };
 
+/** Com que senha a pessoa entrou ou tentou entrar (E3, RN-13 a e c). Ausente: a senha do novo. */
+export type LoginCredential = "account" | "legacy";
+
+/** A informação do login com a senha do legado (RN-13 a e c do E3); a do novo não aparece. */
+export const LEGACY_CREDENTIAL_LABEL = "Senha do sistema antigo";
+
 /** Nomes dos campos do painel de detalhes de um evento de autenticação (UXD-8). */
 export const AUTH_EVENT_FIELD_LABELS = {
   member: "Cadastro",
@@ -106,6 +121,7 @@ export const AUTH_EVENT_FIELD_LABELS = {
   duration: "Duração",
   changeType: "Tipo de troca",
   validUntil: "Validade",
+  credential: "Senha usada",
 } as const;
 
 /** As chaves conhecidas do `metadata`; o que não tem o tipo esperado fica de fora. */
@@ -118,6 +134,8 @@ export interface AuthEventMetadata {
   change_type?: ChangeType;
   /** A validade da senha temporária, em UTC. */
   valid_until?: string;
+  /** E3: `legacy` quando a senha conferida foi a do sistema antigo. */
+  credential?: LoginCredential;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -140,6 +158,10 @@ function isIdentifierType(value: unknown): value is IdentifierType {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(IDENTIFIER_TYPE_LABELS, value);
 }
 
+function isLoginCredential(value: unknown): value is LoginCredential {
+  return value === "account" || value === "legacy";
+}
+
 function isBlockScope(value: unknown): value is BlockScope {
   return value === "identifier" || value === "origin";
 }
@@ -158,7 +180,8 @@ export function isAuthEventMetadata(value: unknown): value is AuthEventMetadata 
     (value.block_scope === undefined || isBlockScope(value.block_scope)) &&
     (value.block_minutes === undefined || isPositiveInteger(value.block_minutes)) &&
     (value.change_type === undefined || isChangeType(value.change_type)) &&
-    (value.valid_until === undefined || isInstant(value.valid_until))
+    (value.valid_until === undefined || isInstant(value.valid_until)) &&
+    (value.credential === undefined || isLoginCredential(value.credential))
   );
 }
 
@@ -175,6 +198,7 @@ export function readAuthEventMetadata(value: unknown): AuthEventMetadata {
   if (isPositiveInteger(value.block_minutes)) metadata.block_minutes = value.block_minutes;
   if (isChangeType(value.change_type)) metadata.change_type = value.change_type;
   if (isInstant(value.valid_until)) metadata.valid_until = value.valid_until;
+  if (isLoginCredential(value.credential)) metadata.credential = value.credential;
   return metadata;
 }
 
@@ -220,6 +244,11 @@ function passwordEventSecondLine(event: AuthEventLike, metadata: AuthEventMetada
   }
 }
 
+/** "Senha do sistema antigo" só no login e na falha conferidos pela senha do legado (E3, RN-13 a e c). */
+function credentialLine(metadata: AuthEventMetadata): string | null {
+  return metadata.credential === "legacy" ? LEGACY_CREDENTIAL_LABEL : null;
+}
+
 function joinParts(parts: Array<string | null | undefined>): string | null {
   const present = parts.filter((part): part is string => typeof part === "string" && part !== "");
   return present.length > 0 ? present.join(" · ") : null;
@@ -227,7 +256,9 @@ function joinParts(parts: Array<string | null | undefined>): string | null {
 
 /**
  * A segunda linha da descrição na tabela (UX-16):
- * - falha: "{Motivo} · {Cadastro}", o cadastro só quando ligado;
+ * - login com a senha do sistema antigo: "Senha do sistema antigo" (E3);
+ * - falha: "{Motivo} · {Cadastro}", o cadastro só quando ligado; com a senha
+ *   do sistema antigo, "{Motivo} · Senha do sistema antigo · {Cadastro}" (E3);
  * - bloqueio: "{Tipo de bloqueio} · {N} minutos · {Cadastro}", o cadastro só quando ligado;
  * - os eventos de senha (E2.03, T8): o cadastro, a validade, o motivo, o tipo de troca ou a duração;
  * - os outros eventos: nada.
@@ -236,8 +267,9 @@ export function authEventSecondLine(event: AuthEventLike): string | null {
   if (!isAuthEvent(event)) return null;
   const metadata = readAuthEventMetadata(event.metadata);
   if (PASSWORD_ACTIONS.has(event.action)) return passwordEventSecondLine(event, metadata);
+  if (event.action === "login") return joinParts([credentialLine(metadata)]);
   if (event.action === "login_failed") {
-    return joinParts([failureReasonLabel(event, metadata), event.entity_label]);
+    return joinParts([failureReasonLabel(event, metadata), credentialLine(metadata), event.entity_label]);
   }
   if (event.action === "login_blocked") {
     return joinParts([
@@ -259,7 +291,9 @@ export interface AuthEventField {
  * Os campos do painel de um evento de autenticação (UX-17), só os que têm
  * valor. Substituem o "Identificação" (`entity_label`, que vira "Cadastro"), o
  * "Erro" (que vira "Motivo") e o JSON de "Metadados". Nos eventos de senha
- * (E2.03, UX-34): Cadastro, Motivo, Tipo de troca, Validade e Duração.
+ * (E2.03, UX-34): Cadastro, Motivo, Tipo de troca, Validade e Duração. No
+ * login e na falha com a senha do sistema antigo, "Senha: Senha do sistema
+ * antigo" depois do Motivo (E3, RN-13).
  */
 export function authEventDetailFields(event: AuthEventLike): AuthEventField[] {
   const metadata = readAuthEventMetadata(event.metadata);
@@ -275,6 +309,7 @@ export function authEventDetailFields(event: AuthEventLike): AuthEventField[] {
         ["blockScope", metadata.block_scope ? BLOCK_SCOPE_LABELS[metadata.block_scope] : null],
         ["duration", metadata.block_minutes ? minutesLabel(metadata.block_minutes) : null],
         ["reason", failureReasonLabel(event, metadata)],
+        ["credential", credentialLine(metadata)],
         ["member", event.entity_label],
         ["identifierType", metadata.identifier_type ? IDENTIFIER_TYPE_LABELS[metadata.identifier_type] : null],
         ["identifier", metadata.identifier_masked],
