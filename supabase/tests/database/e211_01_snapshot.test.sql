@@ -17,8 +17,8 @@
 --     líder registrado, is_snapshot_person, member_is_active e member_gender só para quem é visível;
 --   - política de UPDATE e viewer_can_insert_cell_report_participant pelo retrato;
 --   - invariantes: nenhum relatório sem retrato; nenhuma célula com dois relatórios na mesma semana.
--- O preenchimento dos relatórios existentes (RN-21), a reexecução e a guarda da migration ficam em
--- supabase/tests/concurrency/e211_migrations.sh (precisam rodar o arquivo da migration).
+-- O preenchimento dos relatórios existentes (RN-21), a reexecução e a guarda da migration foram
+-- conferidos no PR pelo e211_migrations.sh (roda o arquivo da migration), aposentado no E2.16.
 --
 -- Autocontido: cria a própria massa (dados fictícios) e termina com ROLLBACK.
 -- Rodar com: supabase test db
