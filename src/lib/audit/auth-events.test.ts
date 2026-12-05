@@ -176,3 +176,58 @@ describe("eventos de senha (E2.03, T8, UX-33, UX-34)", () => {
     expect(authEventSecondLine(event("login_failed", { reason: "temp_password_expired" }))).toBe("Senha temporária vencida · Caio Lima");
   });
 });
+
+describe("login com a senha do sistema antigo (E3, tarefa 8; RN-08, RN-13)", () => {
+  const legacy = (over: Partial<AuthEventLike>): AuthEventLike => event({ entity_label: "Ana Souza", ...over });
+
+  it("o type guard aceita credential 'legacy' e 'account', e recusa outro valor", () => {
+    expect(isAuthEventMetadata({ identifier_type: "mobile", credential: "legacy" })).toBe(true);
+    expect(isAuthEventMetadata({ credential: "account" })).toBe(true);
+    expect(isAuthEventMetadata({ credential: "md5" })).toBe(false);
+    expect(isAuthEventMetadata({ credential: true })).toBe(false);
+    expect(isAuthEventMetadata({ reason: "no_password" })).toBe(true);
+    expect(isAuthEventMetadata({ reason: "legacy_weak" })).toBe(true);
+    expect(readAuthEventMetadata({ credential: "md5", reason: "no_password" })).toEqual({ reason: "no_password" });
+  });
+
+  it("RN-13 a: o Login realizado com a senha antiga tem a linha 'Senha do sistema antigo'; sem ela, nada", () => {
+    expect(authEventSecondLine(legacy({ action: "login", metadata: { identifier_type: "mobile", credential: "legacy" } }))).toBe(
+      "Senha do sistema antigo",
+    );
+    expect(authEventSecondLine(legacy({ action: "login", metadata: { credential: "account" } }))).toBeNull();
+    const fields = authEventDetailFields(
+      legacy({ action: "login", metadata: { identifier_type: "mobile", identifier_masked: "***0002", credential: "legacy" } }),
+    );
+    expect(fields.map((f) => [f.label, f.value])).toEqual([
+      ["Senha", "Senha do sistema antigo"],
+      ["Cadastro", "Ana Souza"],
+      ["Tipo de identificação", "Celular"],
+      ["Identificação", "***0002"],
+    ]);
+  });
+
+  it("RN-13 c: 'Senha incorreta' com a senha antiga traz a mesma linha, entre o motivo e o cadastro", () => {
+    const failed = legacy({ metadata: { reason: "wrong_password", credential: "legacy" } });
+    expect(authEventSecondLine(failed)).toBe("Senha incorreta · Senha do sistema antigo · Ana Souza");
+    expect(authEventDetailFields(failed).map((f) => [f.label, f.value])).toEqual([
+      ["Motivo", "Senha incorreta"],
+      ["Senha", "Senha do sistema antigo"],
+      ["Cadastro", "Ana Souza"],
+    ]);
+  });
+
+  it("RN-08, RN-13 d: 'Sem senha definida', sem a linha da senha antiga", () => {
+    const noPassword = legacy({ error_reason: "Sem senha definida", metadata: { reason: "no_password" } });
+    expect(authEventSecondLine(noPassword)).toBe("Sem senha definida · Ana Souza");
+    expect(authEventDetailFields(noPassword).map((f) => f.label)).toEqual(["Motivo", "Cadastro"]);
+  });
+
+  it("RN-05, RN-13 b: a marca legacy_weak é 'Senha fora das regras', como a weak_password", () => {
+    const required = legacy({ action: "password_change_required", metadata: { reason: "legacy_weak" } });
+    expect(authEventSecondLine(required)).toBe("Senha fora das regras · Ana Souza");
+    expect(authEventDetailFields(required).map((f) => [f.label, f.value])).toEqual([
+      ["Cadastro", "Ana Souza"],
+      ["Motivo", "Senha fora das regras"],
+    ]);
+  });
+});
