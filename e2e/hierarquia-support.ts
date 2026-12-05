@@ -127,6 +127,7 @@ export function cleanup(env: E2EEnv) {
      DELETE FROM public.cell_report_participants WHERE report_id IN (SELECT id FROM public.cell_reports WHERE cell_id::text LIKE '${PREFIX}%');
      DELETE FROM public.cell_reports WHERE cell_id::text LIKE '${PREFIX}%';
      DELETE FROM public.cells WHERE id::text LIKE '${PREFIX}%' OR leader_id::text LIKE '${PREFIX}%';
+     DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
      DELETE FROM private.member_access_suspensions WHERE member_id::text LIKE '${PREFIX}%';
      DELETE FROM public.members WHERE id::text LIKE '${PREFIX}%';
      DELETE FROM private.member_hierarchy h WHERE NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = h.member_id);

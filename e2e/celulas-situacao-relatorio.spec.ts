@@ -168,6 +168,7 @@ class SituationWorld {
        DELETE FROM public.cell_reports WHERE cell_id IN (${cells});
        DELETE FROM private.cell_active_periods WHERE cell_id IN (${cells});
        DELETE FROM public.cells WHERE id IN (${cells});
+       DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
        DELETE FROM public.members WHERE id::text LIKE '${PREFIX}%' OR name LIKE '${NAME}%';
        DELETE FROM private.member_hierarchy h WHERE NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = h.member_id);
        DELETE FROM private.sign_in_throttle;

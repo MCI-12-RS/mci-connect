@@ -110,7 +110,8 @@ export class CellsWorld {
     const cells = `SELECT id FROM public.cells WHERE id::text LIKE '${PREFIX}%' OR leader_id::text LIKE '${PREFIX}%'`;
     return `DELETE FROM public.cell_report_participants WHERE report_id IN (SELECT id FROM public.cell_reports WHERE cell_id IN (${cells}));
        DELETE FROM public.cell_reports WHERE cell_id IN (${cells});
-       DELETE FROM public.cells WHERE id IN (${cells});`;
+       DELETE FROM public.cells WHERE id IN (${cells});
+       DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);`;
   }
 
   async setUp() {

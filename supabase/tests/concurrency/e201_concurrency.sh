@@ -61,6 +61,7 @@ SET LOCAL session_replication_role = replica;
 DELETE FROM public.cell_report_participants WHERE report_id::text LIKE 'f201c0de%' OR member_id::text LIKE 'f201c0de%';
 DELETE FROM public.cell_reports WHERE id::text LIKE 'f201c0de%' OR cell_id::text LIKE 'f201c0de%';
 DELETE FROM public.cells WHERE id::text LIKE 'f201c0de%';
+DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
 DELETE FROM private.member_access_suspensions WHERE member_id::text LIKE 'f201c0de%';
 UPDATE public.members SET leader_id = NULL, has_leadership = false, spouse_id = NULL, deleted_by = NULL, deleted_by_kind = NULL WHERE id::text LIKE 'f201c0de%';  -- E2.04: CHECK de liderança
 DELETE FROM public.members WHERE id::text LIKE 'f201c0de%';
