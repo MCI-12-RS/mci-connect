@@ -28,8 +28,8 @@
 --     de gravação, e nenhuma política de outra tabela nem view security_invoker
 --     lê as duas tabelas ou a coluna.
 --
--- "A migration roda duas vezes sem erro" está em
--- supabase/tests/concurrency/e202_migrations.sh (passo 1), que roda o arquivo.
+-- "A migration roda duas vezes sem erro" foi conferido no PR pelo
+-- e202_migrations.sh (passo 1), aposentado no E2.16.
 -- Autocontido: cria a própria massa (dados fictícios) e termina com ROLLBACK.
 -- Rodar com: supabase test db
 BEGIN;

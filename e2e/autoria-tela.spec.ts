@@ -64,6 +64,7 @@ function cleanup() {
      DELETE FROM public.cell_reports WHERE cell_id = ${lit(CELL)};
      DELETE FROM private.cell_active_periods WHERE cell_id = ${lit(CELL)};
      DELETE FROM public.cells WHERE id = ${lit(CELL)};
+     DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
      UPDATE public.members SET updated_by = NULL, updated_by_kind = NULL, updated_at = NULL WHERE updated_by IN (SELECT id FROM public.members WHERE name LIKE '${NAME}%');
      DELETE FROM public.members WHERE name LIKE '${NAME}%';
      DELETE FROM private.member_hierarchy h WHERE NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = h.member_id);

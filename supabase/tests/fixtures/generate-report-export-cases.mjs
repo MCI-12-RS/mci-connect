@@ -14,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 export const CASES_PATH = join(here, 'report-export-cases.json')
 export const SQL_PATH = join(here, '..', 'database', 'e213_02_cases.test.sql')
 
+const arr = (a) => (a.length === 0 ? `'{}'::text[]` : `ARRAY[${a.map((v) => lit(v)).join(', ')}]::text[]`)
 const lit = (v) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`)
 
 export function generate(c) {
@@ -38,21 +39,25 @@ SELECT matches((SELECT pg_temp.detail($$SELECT ${call}$$)), ${lit(w.error)}, ${l
     ['pessoa que não volta é "' + L.person_unavailable + '"; célula que não volta é "' + L.cell_unavailable + '"',
       `ARRAY[${lit(L.cell_unavailable)}, ${lit(sub(L.leader, { name: L.person_unavailable }))}]`,
       `private.cell_report_export_labels('d2130002-0000-0000-0000-000000000000', ARRAY['c2130002-0000-0000-0000-000000000000']::uuid[], NULL, NULL, NULL, NULL, NULL)`],
-    ['sem o texto digitado, a busca usa os termos dos padrões',
-      `ARRAY[${lit(sub(L.search, { text: 'fe amizade' }))}]`,
-      `private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%fe%', '%amizade%'], NULL)`],
-    ['o texto digitado tem no máximo ' + L.search_max_length + ' caracteres',
-      `ARRAY[${lit(sub(L.search, { text: 'x'.repeat(L.search_max_length) }))}]`,
-      `private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%x%'], repeat('x', ${L.search_max_length + 50}))`],
+    ...c.search_labels.map((b) => {
+      const label = b.label_repeat ? `repeat(${lit(b.label_repeat[0])}, ${b.label_repeat[1]})` : lit(b.label)
+      const text = b.text_repeat ? b.text_repeat[0].repeat(b.text_repeat[1]) : b.text
+      return ['busca (E2.16): ' + b.name,
+        `ARRAY[${lit(sub(L.search, { text }))}]`,
+        `private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ${arr(b.patterns)}, ${label})`]
+    }),
     ['sem filtros, nenhum texto',
       `'{}'::text[]`,
       `private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, NULL, NULL)`],
   ]
   const labelSql = labelAsserts.map(([name, want, call]) => `SELECT is(${call}, ${want}, ${lit('DT-08: ' + name)});`)
-  const total = nWeek + labelAsserts.length
+  const patternSql = c.search_patterns.map((p) =>
+    `SELECT is(private.cell_report_export_search_patterns(${lit(p.input)}), ${arr(p.patterns)}, ${lit(`E2.16: os padrões de ${JSON.stringify(p.input)} são os da tela`)});`)
+  const total = nWeek + labelAsserts.length + patternSql.length
   return `-- GERADO por supabase/tests/fixtures/generate-report-export-cases.mjs a partir de report-export-cases.json.
 -- Não edite à mão: rode o gerador (o Vitest report-export-cases-sync confere).
--- E2.13 (DT-04, DT-08; RN-03, RN-09): as semanas e as recusas de período, e os textos dos filtros.
+-- E2.13 (DT-04, DT-08; RN-03, RN-09): as semanas e as recusas de período, e os textos dos filtros;
+-- E2.16: a busca do evento conferida com os padrões aplicados.
 -- Rodar com: supabase test db
 
 BEGIN;
@@ -100,6 +105,11 @@ ${weekCases.join('\n')}
 -- Textos dos filtros (a tabela "labels")
 -- ===========================================================================
 ${labelSql.join('\n')}
+
+-- ===========================================================================
+-- O espelho de toSearchPatterns (a tabela "search_patterns", E2.16)
+-- ===========================================================================
+${patternSql.join('\n')}
 
 SELECT * FROM finish();
 ROLLBACK;

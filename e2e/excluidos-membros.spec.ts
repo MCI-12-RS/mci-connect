@@ -74,6 +74,7 @@ function cleanup() {
          OR actor_user_id IN (SELECT id FROM auth.users WHERE email IN (${accounts}));
      DELETE FROM public.cell_report_participants WHERE member_id::text LIKE '${PREFIX}%';
      DELETE FROM public.cells WHERE id::text LIKE '${PREFIX}%';
+     DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
      DELETE FROM private.member_access_suspensions WHERE member_id::text LIKE '${PREFIX}%';
      UPDATE public.members SET leader_id = NULL, has_leadership = false, spouse_id = NULL, deleted_by = NULL, deleted_by_kind = NULL WHERE id::text LIKE '${PREFIX}%';
      DELETE FROM public.members WHERE id::text LIKE '${PREFIX}%';

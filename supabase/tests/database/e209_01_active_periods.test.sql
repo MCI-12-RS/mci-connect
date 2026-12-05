@@ -20,7 +20,7 @@
 --   - replica: a célula sem linha aparece como missing_row e o backfill corrige; período aberto em
 --     célula inativa = open_but_not_counting; ativa com período fechado = not_open;
 --   - invariante: cell_active_period_problems() vazia no fim.
--- (A reexecução da migration fica em supabase/tests/concurrency/e209_migrations.sh.)
+-- (A reexecução da migration foi conferida no PR, pelo e209_migrations.sh, aposentado no E2.16.)
 -- Autocontido: cria a própria massa (dados fictícios) e termina com ROLLBACK.
 -- Rodar com: supabase test db
 

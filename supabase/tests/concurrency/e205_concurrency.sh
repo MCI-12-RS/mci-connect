@@ -52,6 +52,7 @@ SET LOCAL session_replication_role = replica;
 DELETE FROM public.cell_report_participants WHERE report_id IN (SELECT id FROM public.cell_reports WHERE cell_id = '$C1') OR member_id::text LIKE 'f205c0de%';
 DELETE FROM public.cell_reports WHERE cell_id = '$C1';
 DELETE FROM public.cells WHERE id = '$C1';
+DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
 DELETE FROM private.member_access_suspensions WHERE member_id::text LIKE 'f205c0de%';
 UPDATE public.members SET leader_id = NULL, has_leadership = false, is_pastor = true, spouse_id = NULL, deleted_by = NULL,
        created_by = NULL, updated_by = NULL, created_by_kind = 'system', updated_at = NULL, updated_by_kind = NULL,

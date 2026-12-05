@@ -143,6 +143,7 @@ function cleanup() {
      DELETE FROM public.cell_report_participants WHERE report_id IN (SELECT id FROM public.cell_reports WHERE cell_id IN (SELECT id FROM public.cells WHERE leader_id::text LIKE '${PREFIX}%'));
      DELETE FROM public.cell_reports WHERE cell_id IN (SELECT id FROM public.cells WHERE leader_id::text LIKE '${PREFIX}%');
      DELETE FROM public.cells WHERE leader_id::text LIKE '${PREFIX}%' OR id::text LIKE '${PREFIX}%';
+     DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
      DELETE FROM public.members WHERE id::text LIKE '${PREFIX}%' OR name LIKE '${NAME}%';
      DELETE FROM private.member_hierarchy h WHERE NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = h.member_id);  -- em replica a FK em cascata não roda
      DELETE FROM public.role_permissions WHERE role_id::text LIKE '${PREFIX}%';
@@ -164,6 +165,7 @@ function resetWorld() {
      DELETE FROM public.cell_report_participants WHERE report_id IN (SELECT id FROM public.cell_reports WHERE cell_id IN (SELECT id FROM public.cells WHERE leader_id::text LIKE '${PREFIX}%'));
      DELETE FROM public.cell_reports WHERE cell_id IN (SELECT id FROM public.cells WHERE leader_id::text LIKE '${PREFIX}%');
      DELETE FROM public.cells WHERE leader_id::text LIKE '${PREFIX}%' OR id::text LIKE '${PREFIX}%';
+     DELETE FROM private.cell_active_periods p WHERE NOT EXISTS (SELECT 1 FROM public.cells c WHERE c.id = p.cell_id);  -- em replica a FK em cascata não roda
      ${CELLS.map(
        (c) => `INSERT INTO public.cells (id, leader_id, timothy_id, host_id, type, meeting_day, meeting_time, is_active)
        VALUES (${lit(cellId(c.n))}, ${lit(memberId(c.leader))}, ${lit(memberId(c.timothy))}, ${lit(memberId(c.host))}, 'Evangelística', ${WEEKDAY_SQL}, '00:00', true);`,
