@@ -12,7 +12,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(73);
+SELECT plan(76);
 
 CREATE FUNCTION pg_temp.u(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
 $$ SELECT ('a2130000-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
@@ -295,6 +295,18 @@ SELECT is((SELECT count(*)::int FROM public.events WHERE action = 'export'), 1, 
 SELECT is((SELECT pg_temp.run_as(7, $$SELECT public.cell_reports_export(_date_from => public.week_start(public.sp_today()), _date_to => public.sp_today())$$)) ->> 'result', 'ok',
   'RN-01, RN-04: Lia (relatórios da igreja + exportar) exporta');
 SELECT is((SELECT count(*)::int FROM public.events WHERE action = 'export'), 2, 'RN-11: a segunda exportação gravou o segundo evento');
+-- E2.16: o texto da busca no evento é o digitado só quando dá os padrões aplicados; senão, sai dos padrões.
+SELECT is((SELECT pg_temp.run_as(4,
+  $$SELECT public.cell_reports_export(_date_from => public.week_start(public.sp_today()), _date_to => public.week_start(public.sp_today()) + 6,
+                                      _search => ARRAY['%semana%'], _search_label => 'Outra coisa')$$)) -> 'filters',
+  '["Busca: “semana”"]'::jsonb, 'RN-11 (E2.16): o texto que não dá os padrões aplicados é trocado pelos padrões');
+SELECT ok((SELECT count(*) = 1 FROM public.events WHERE action = 'export' AND metadata -> 'filters' = '["Busca: “semana”"]'::jsonb)
+          AND NOT EXISTS (SELECT 1 FROM public.events WHERE action = 'export' AND metadata::text LIKE '%Outra coisa%'),
+  'RN-11 (E2.16): e o evento registra a busca que valeu, nunca o texto mandado');
+SELECT is((SELECT pg_temp.run_as(4,
+  $$SELECT public.cell_reports_export(_date_from => public.week_start(public.sp_today()), _date_to => public.week_start(public.sp_today()) + 6,
+                                      _search => ARRAY['%semana%'], _search_label => ' Semana ')$$)) -> 'filters',
+  '["Busca: “Semana”"]'::jsonb, 'RN-11 (E2.16): o texto digitado que dá os padrões aplicados vale, aparado');
 
 -- ===========================================================================
 -- 5. O número da célula e o trigger (RN-14, RN-15; DT-11)

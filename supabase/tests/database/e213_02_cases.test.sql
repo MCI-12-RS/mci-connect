@@ -1,13 +1,14 @@
 -- GERADO por supabase/tests/fixtures/generate-report-export-cases.mjs a partir de report-export-cases.json.
 -- Não edite à mão: rode o gerador (o Vitest report-export-cases-sync confere).
--- E2.13 (DT-04, DT-08; RN-03, RN-09): as semanas e as recusas de período, e os textos dos filtros.
+-- E2.13 (DT-04, DT-08; RN-03, RN-09): as semanas e as recusas de período, e os textos dos filtros;
+-- E2.16: a busca do evento conferida com os padrões aplicados.
 -- Rodar com: supabase test db
 
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(20);
+SELECT plan(29);
 
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
 $$ SELECT ('c2130002-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
@@ -63,9 +64,22 @@ SELECT matches((SELECT pg_temp.detail($$SELECT private.cell_report_export_weeks(
 SELECT is(private.cell_report_export_labels(pg_temp.c(1), ARRAY[pg_temp.m(3)], ARRAY[pg_temp.m(2)], ARRAY['Evangelística'], true, ARRAY['%fe%'], 'Fé'), ARRAY['Célula de André Teste · Quarta · 20:00', 'Líder: André Teste', 'G12: Pedro Teste', 'Tipo: Evangelística', 'Reunião: Célula realizada', 'Busca: “Fé”'], 'DT-08: Célula, Líder, G12, Tipo, Reunião e Busca, na ordem da tabela (cell, leader, g12, type, held, search)');
 SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, false, NULL, NULL), ARRAY['Reunião: Não houve célula'], 'DT-08: Reunião = não houve célula');
 SELECT is(private.cell_report_export_labels('d2130002-0000-0000-0000-000000000000', ARRAY['c2130002-0000-0000-0000-000000000000']::uuid[], NULL, NULL, NULL, NULL, NULL), ARRAY['Célula indisponível', 'Líder: Pessoa indisponível'], 'DT-08: pessoa que não volta é "Pessoa indisponível"; célula que não volta é "Célula indisponível"');
-SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%fe%', '%amizade%'], NULL), ARRAY['Busca: “fe amizade”'], 'DT-08: sem o texto digitado, a busca usa os termos dos padrões');
-SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%x%'], repeat('x', 150)), ARRAY['Busca: “xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx”'], 'DT-08: o texto digitado tem no máximo 100 caracteres');
+SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%fe%', '%amizade%']::text[], '  Fé Amizade '), ARRAY['Busca: “Fé Amizade”'], 'DT-08: busca (E2.16): o texto digitado que dá os padrões aplicados');
+SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%fe%']::text[], 'Outra busca'), ARRAY['Busca: “fe”'], 'DT-08: busca (E2.16): o texto digitado que não dá os padrões aplicados');
+SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%fe%', '%amizade%']::text[], NULL), ARRAY['Busca: “fe amizade”'], 'DT-08: busca (E2.16): sem o texto digitado');
+SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%50\%%', '%a\_b%']::text[], NULL), ARRAY['Busca: “50% a_b”'], 'DT-08: busca (E2.16): com os escapes dos padrões');
+SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, ARRAY['%xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx%']::text[], repeat('x', 150)), ARRAY['Busca: “xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx”'], 'DT-08: busca (E2.16): o texto digitado com mais de 100 caracteres');
 SELECT is(private.cell_report_export_labels(NULL, NULL, NULL, NULL, NULL, NULL, NULL), '{}'::text[], 'DT-08: sem filtros, nenhum texto');
+
+-- ===========================================================================
+-- O espelho de toSearchPatterns (a tabela "search_patterns", E2.16)
+-- ===========================================================================
+SELECT is(private.cell_report_export_search_patterns('Fé'), ARRAY['%fe%']::text[], 'E2.16: os padrões de "Fé" são os da tela');
+SELECT is(private.cell_report_export_search_patterns('  Fé  (Ana) ana 123.456-78 50% a_b '), ARRAY['%fe%', '%ana%', '%12345678%', '%50\%%', '%a\_b%']::text[], 'E2.16: os padrões de "  Fé  (Ana) ana 123.456-78 50% a_b " são os da tela');
+SELECT is(private.cell_report_export_search_patterns('João José MARIA ação Ünica Sexta'), ARRAY['%joao%', '%jose%', '%maria%', '%acao%', '%unica%']::text[], 'E2.16: os padrões de "João José MARIA ação Ünica Sexta" são os da tela');
+SELECT is(private.cell_report_export_search_patterns('"Silva", (51)99999-0000 a,b *'), ARRAY['%silva%', '%51999990000%', '%a,b%']::text[], 'E2.16: os padrões de "\"Silva\", (51)99999-0000 a,b *" são os da tela');
+SELECT is(private.cell_report_export_search_patterns('c:\temp'), ARRAY['%c:\\temp%']::text[], 'E2.16: os padrões de "c:\\temp" são os da tela');
+SELECT is(private.cell_report_export_search_patterns('   '), '{}'::text[], 'E2.16: os padrões de "   " são os da tela');
 
 SELECT * FROM finish();
 ROLLBACK;

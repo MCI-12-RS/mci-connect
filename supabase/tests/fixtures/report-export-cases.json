@@ -3,7 +3,9 @@
     "E2.13 (DT-04, DT-08): a tabela de casos da exportação, a mesma para o banco e para a tela.",
     "weeks: private.cell_report_export_weeks e a função pura da tela (src/lib/cell-reports/export.ts) dão o mesmo resultado.",
     "labels: os textos dos filtros de private.cell_report_export_labels, iguais aos chips da lista (src/lib/cell-reports/filter-texts.ts e filters.ts).",
-    "O pgTAP e213 e o Vitest de sincronia leem este arquivo (rodada de testes do fim da fase 2)."
+    "O pgTAP e213 e o Vitest de sincronia leem este arquivo (rodada de testes do fim da fase 2).",
+    "search_patterns (E2.16): private.cell_report_export_search_patterns e toSearchPatterns (src/lib/search.ts) dão os mesmos padrões.",
+    "search_labels (E2.16): o texto digitado vale só quando os padrões dele são os aplicados; senão, a busca sai dos padrões aplicados."
   ],
   "max_weeks": 13,
   "now": "2026-11-24T21:00:00-03:00",
@@ -32,6 +34,21 @@
     "search_max_length": 100,
     "order": ["cell", "leader", "g12", "type", "held", "search"]
   },
+  "search_patterns": [
+    { "input": "Fé", "patterns": ["%fe%"] },
+    { "input": "  Fé  (Ana) ana 123.456-78 50% a_b ", "patterns": ["%fe%", "%ana%", "%12345678%", "%50\\%%", "%a\\_b%"] },
+    { "input": "João José MARIA ação Ünica Sexta", "patterns": ["%joao%", "%jose%", "%maria%", "%acao%", "%unica%"] },
+    { "input": "\"Silva\", (51)99999-0000 a,b *", "patterns": ["%silva%", "%51999990000%", "%a,b%"] },
+    { "input": "c:\\temp", "patterns": ["%c:\\\\temp%"] },
+    { "input": "   ", "patterns": [] }
+  ],
+  "search_labels": [
+    { "name": "o texto digitado que dá os padrões aplicados", "patterns": ["%fe%", "%amizade%"], "label": "  Fé Amizade ", "text": "Fé Amizade" },
+    { "name": "o texto digitado que não dá os padrões aplicados", "patterns": ["%fe%"], "label": "Outra busca", "text": "fe" },
+    { "name": "sem o texto digitado", "patterns": ["%fe%", "%amizade%"], "label": null, "text": "fe amizade" },
+    { "name": "com os escapes dos padrões", "patterns": ["%50\\%%", "%a\\_b%"], "label": null, "text": "50% a_b" },
+    { "name": "o texto digitado com mais de 100 caracteres", "patterns": ["%xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx%"], "label_repeat": ["x", 150], "text_repeat": ["x", 100] }
+  ],
   "situations": ["held", "not_held", "not_sent", "not_yet"],
   "g12_kinds": ["pastors", "name", "none"]
 }
