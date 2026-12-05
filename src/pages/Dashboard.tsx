@@ -306,10 +306,13 @@ const Dashboard = () => {
   const firstAccessSection = useSectionView(firstAccess, DASHBOARD_FIRST_ACCESS_KEY);
   // A primeira resposta do card ainda não chegou: "Geral" espera por ela, para
   // a seção entrar junto com os cards de "Geral", sem empurrar o que já está
-  // na tela (UX-06). Depois disso, cada consulta segue sozinha.
+  // na tela (UX-06). Só antes de "Geral" mostrar números: depois (inclusive se
+  // a permissão chegar no meio da sessão), cada consulta segue sozinha.
+  const generalShown = useRef(false);
   const firstAccessArriving = seesFirstAccess && firstAccessSection.view.kind === "loading";
-  const generalView: SectionView =
-    firstAccessArriving && summarySection.view.kind === "ready" ? { kind: "loading" } : summarySection.view;
+  const holdGeneral = firstAccessArriving && summarySection.view.kind === "ready" && !generalShown.current;
+  const generalView: SectionView = holdGeneral ? { kind: "loading" } : summarySection.view;
+  if (generalView.kind === "ready") generalShown.current = true;
   // A recusa do banco (a permissão caiu na sessão) vale como "sem pendentes": o
   // 42501 relê o acesso (P13), e a seção some sem aviso (DT-09).
   const showFirstAccessSection =
