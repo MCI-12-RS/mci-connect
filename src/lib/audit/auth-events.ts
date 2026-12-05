@@ -121,7 +121,7 @@ export const AUTH_EVENT_FIELD_LABELS = {
   duration: "Duração",
   changeType: "Tipo de troca",
   validUntil: "Validade",
-  credential: "Senha",
+  credential: "Senha usada",
 } as const;
 
 /** As chaves conhecidas do `metadata`; o que não tem o tipo esperado fica de fora. */

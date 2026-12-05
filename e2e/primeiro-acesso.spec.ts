@@ -280,7 +280,7 @@ test.describe("E3: card 'Primeiro acesso' e Auditoria do login com a senha do le
 
     await doraLogin.click();
     const panel = page.getByRole("dialog");
-    await expect(panel.getByText("Senha", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Senha usada", { exact: true })).toBeVisible();
     await expect(panel.getByText("Senha do sistema antigo", { exact: true })).toBeVisible();
     await expect(panel.getByText("Metadados")).toHaveCount(0);
     await expect(panel.getByText("legacy")).toHaveCount(0);

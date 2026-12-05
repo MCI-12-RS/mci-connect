@@ -199,7 +199,7 @@ describe("login com a senha do sistema antigo (E3, tarefa 8; RN-08, RN-13)", () 
       legacy({ action: "login", metadata: { identifier_type: "mobile", identifier_masked: "***0002", credential: "legacy" } }),
     );
     expect(fields.map((f) => [f.label, f.value])).toEqual([
-      ["Senha", "Senha do sistema antigo"],
+      ["Senha usada", "Senha do sistema antigo"],
       ["Cadastro", "Ana Souza"],
       ["Tipo de identificação", "Celular"],
       ["Identificação", "***0002"],
@@ -211,7 +211,7 @@ describe("login com a senha do sistema antigo (E3, tarefa 8; RN-08, RN-13)", () 
     expect(authEventSecondLine(failed)).toBe("Senha incorreta · Senha do sistema antigo · Ana Souza");
     expect(authEventDetailFields(failed).map((f) => [f.label, f.value])).toEqual([
       ["Motivo", "Senha incorreta"],
-      ["Senha", "Senha do sistema antigo"],
+      ["Senha usada", "Senha do sistema antigo"],
       ["Cadastro", "Ana Souza"],
     ]);
   });
