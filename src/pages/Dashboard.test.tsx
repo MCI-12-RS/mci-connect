@@ -450,6 +450,35 @@ describe("Dashboard: card 'Primeiro acesso' (spec E3, RN-14, T-LG1, UX-01 a UX-0
     expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
   });
 
+  it("UX-06: com a permissão chegando no meio da sessão, 'Geral' não volta a carregar enquanto o card chega", async () => {
+    auth.access = PANEL_ACCESS;
+    let release = () => {};
+    const until = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    respondAll();
+    respondToRpc("dashboard_first_access", { ...firstAccess(208, 1240), until });
+    const { client, rerender } = renderDashboard();
+    await settle();
+    expect(within(section("Geral")).getByText("1.530")).toBeInTheDocument();
+
+    auth.access = null;
+    rerender(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Dashboard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(within(section("Geral")).getByText("1.530")).toBeInTheDocument();
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+
+    release();
+    await settle();
+    expect(within(section("Primeiro acesso")).getByText("208")).toBeInTheDocument();
+  });
+
   it("UX-07: com a consulta falhando, a seção mostra o h2, o erro e 'Tentar de novo', sem número; o toque refaz só ela", async () => {
     respondAll();
     respondToRpc("dashboard_first_access", ...failed(2));
