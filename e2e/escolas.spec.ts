@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { e2eEnv, lit, sql, type E2EEnv } from "./exclusao-support";
 import * as S from "./escolas-support";
 
-// Escolas e Turmas de ponta a ponta na stack local (ESC.02, tarefa 4): o que o diretor, o professor e o
-// aluno veem (ESC-29 e ESC-30), criar, matricular, aprovar e encerrar. Em série: um teste usa o que o
+// Escolas e Turmas de ponta a ponta na stack local (ESC.02): o que o diretor, o professor e o
+// aluno veem (ESC-29 e ESC-30), criar, matricular, a chamada, aprovar, as certificações e encerrar. Em série: um teste usa o que o
 // anterior gravou. Rode com --workers=1.
 
 test.describe.configure({ mode: "serial" });
@@ -114,7 +114,165 @@ test("o aluno abre a própria turma pelo endereço e não vê os colegas nem a t
   await expect(page.getByRole("link", { name: S.OPEN_CLASS, exact: true })).toHaveCount(0);
 });
 
-for (const width of [360, 768, 1280]) {
+const attendance = (lesson: number) =>
+  sql(
+    env,
+    `SELECT string_agg(m.name || ':' || a.status, ',' ORDER BY m.name)
+       FROM public.school_attendance a
+       JOIN public.school_enrollments e ON e.id = a.enrollment_id
+       JOIN public.members m ON m.id = e.member_id
+       JOIN public.school_class_lessons l ON l.id = a.class_lesson_id
+      WHERE l.class_id = ${lit(S.classId(env, S.OPEN_CLASS))} AND l.position = ${lesson}`,
+  );
+const presence = (page: Page, person: S.Person, option: string) =>
+  page.getByRole("group", { name: `Presença de ${person.name}` }).getByRole("button", { name: option });
+
+test("o professor lança e corrige a chamada, e a aula futura fica bloqueada (ESC-14, ESC-17)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await S.signIn(page, S.PAULO);
+  await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}`);
+  await expect(page.getByText("Aula 1 de 3")).toBeVisible();
+  await expect(presence(page, S.ALINE, "Ausente")).toHaveAttribute("aria-pressed", "true");
+  // Corrige a da Aline (nunca volta a "Não lançada") e marca os demais de uma vez.
+  await presence(page, S.ALINE, "Ausente").click();
+  await expect(presence(page, S.ALINE, "Ausente")).toHaveAttribute("aria-pressed", "true");
+  await presence(page, S.ALINE, "Reposição").click();
+  await page.getByRole("button", { name: "Marcar todos como presentes" }).click();
+  const save = page.getByRole("button", { name: "Salvar chamada da aula 1" });
+  await expect(save).toBeInViewport();
+  const [request] = await Promise.all([page.waitForRequest(/rpc\/save_attendance/), save.click()]);
+  await expect(page.getByText("Chamada da aula 1 salva.", { exact: true })).toBeVisible();
+  // A que já estava presente não vai de novo.
+  expect(request.postDataJSON()._entries).toHaveLength(17);
+  expect(attendance(1)).toContain(`${S.ALINE.name}:makeup`);
+
+  await page.getByRole("button", { name: "Aula seguinte" }).click();
+  await expect(page.getByText(/A chamada libera em /)).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Presença de/ })).toHaveCount(0);
+});
+
+test("o rascunho volta depois de recarregar, e sair com alterações pergunta (AQ-12, UX-EE-30)", async ({ page }) => {
+  await S.signIn(page, S.PAULO);
+  await page.goto("/classes");
+  await page.getByRole("link", { name: S.OPEN_CLASS, exact: true }).click();
+  await page.getByRole("button", { name: /^3/ }).click();
+  await presence(page, S.ALINE, "Ausente").click();
+  await page.getByRole("button", { name: `Adicionar justificativa de ${S.ALINE.name}` }).click();
+  await page.getByLabel(`Justificativa de ${S.ALINE.name} (opcional)`).fill("Plantão");
+
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await page.getByRole("button", { name: "Recuperar" }).click();
+  await expect(page.getByLabel(`Justificativa de ${S.ALINE.name} (opcional)`)).toHaveValue("Plantão");
+
+  // O menu e o voltar do navegador perguntam; ficar mantém tudo.
+  const question = page.getByRole("alertdialog", { name: "Descartar as alterações da aula 3?" });
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await question.getByRole("button", { name: "Continuar editando" }).click();
+  const here = page.url();
+  await page.goBack();
+  await expect(question).toBeVisible();
+  expect(page.url()).toBe(here);
+  await question.getByRole("button", { name: "Continuar editando" }).click();
+  await expect(presence(page, S.ALINE, "Ausente")).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Salvar chamada da aula 3" }).click();
+  await expect(page.getByText("Chamada da aula 3 salva.", { exact: true })).toBeVisible();
+  expect(attendance(3)).toBe(`${S.ALINE.name}:absent`);
+
+  // Salvo, o voltar não pergunta, e o foco vai para o cartão aberto.
+  await page.goBack();
+  await expect(page.getByRole("link", { name: S.OPEN_CLASS, exact: true })).toBeFocused();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes("attendance-draft")))).toEqual([]);
+});
+
+test("a aprovação aparece em 'Escolas concluídas'; o gestor concede e revoga a manual (ESC-25 a ESC-27)", async ({ page }) => {
+  await S.signIn(page, S.DORA);
+  const lists: string[] = [];
+  page.on("request", (request) => {
+    if (/member_certifications_view/.test(request.url())) lists.push(request.url());
+  });
+  await page.goto(`/members?q=${encodeURIComponent(S.LEO.name)}`);
+  const open = page.getByRole("button", { name: `Escolas de ${S.LEO.name}` });
+  await expect(open).toBeVisible();
+  expect(lists).toEqual([]);
+  await open.click();
+  const sheet = page.getByRole("dialog", { name: `Escolas de ${S.LEO.name}` });
+  await expect(sheet.getByText(S.PRE, { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: `Turma ${S.SMALL_CLASS}` })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: `Revogar certificação de ${S.PRE}` })).toHaveCount(0);
+
+  await sheet.getByRole("button", { name: "Conceder certificação" }).click();
+  const form = page.getByRole("dialog", { name: "Conceder certificação" });
+  await form.getByLabel("Escola *").fill("E2E Escola");
+  await page.getByRole("option", { name: /E2E Escola Antiga/ }).click();
+  await form.getByLabel("Concluída em *").fill("2019-05-10");
+  await form.getByLabel("Observação").fill("Antes do sistema");
+  await form.getByRole("button", { name: "Conceder certificação" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(sheet.getByText("Observação: Antes do sistema")).toBeVisible();
+
+  await sheet.getByRole("button", { name: `Revogar certificação de ${S.OLD}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Revogar certificação" }).click();
+  await expect(sheet.getByText(S.OLD, { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText(S.PRE, { exact: true })).toBeVisible();
+});
+
+test("conceder dentro do cadastro não salva o cadastro nem o fecha", async ({ page }) => {
+  await S.signIn(page, S.DORA);
+  await page.goto(`/members?q=${encodeURIComponent(S.NOVO.name)}`);
+  await page.getByRole("button", { name: `Editar ${S.NOVO.name}` }).click();
+  const member = page.getByRole("dialog");
+  await member.getByLabel("Observações").fill("Ainda não salvo");
+  await member.getByRole("button", { name: "Conceder certificação" }).click();
+  const form = page.getByRole("dialog", { name: "Conceder certificação" });
+  await form.getByLabel("Escola *").fill("E2E Universidade");
+  await page.getByRole("option", { name: S.UV }).click();
+  await form.getByLabel("Concluída em *").fill("2020-01-15");
+  await form.getByLabel("Concluída em *").press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(member.getByText(S.UV, { exact: true })).toBeVisible();
+  await expect(member.getByLabel("Observações")).toHaveValue("Ainda não salvo");
+  expect(sql(env, `SELECT coalesce(notes, '-') FROM public.members WHERE id = ${lit(S.memberId(S.NOVO))}`)).toBe("-");
+});
+
+test("o aluno vê as turmas dele no próprio cadastro e abre uma por 'Ver turma' (T10, T13)", async ({ page }) => {
+  await S.signIn(page, S.ALINE);
+  await page.getByRole("button", { name: /^(Editar|Ver) meus dados$/ }).click();
+  const member = page.getByRole("dialog");
+  await expect(member.getByRole("heading", { name: "Minhas turmas" })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Conceder certificação" })).toHaveCount(0);
+  await member.getByRole("link", { name: `Ver turma ${S.OPEN_CLASS} de ${S.PRE}` }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Minhas presenças" })).toBeVisible();
+});
+
+test("o diretor edita as aulas, reabre e exclui a turma (ESC-09, ESC-22, ESC-23)", async ({ page }) => {
+  await S.signIn(page, S.DORA);
+  await page.goto(`/classes/${S.classId(env, NEW_CLASS)}?tab=class`);
+  await page.getByRole("button", { name: "Editar aulas" }).click();
+  const lessons = page.getByRole("dialog", { name: `Aulas da turma ${NEW_CLASS}` });
+  await lessons.getByLabel("Título da aula 2").fill("Ressurreição");
+  await lessons.getByLabel("Data da aula 2").fill(S.day(env, 8));
+  await lessons.getByRole("button", { name: "Salvar aulas" }).click();
+  await expect(lessons).toHaveCount(0);
+  await expect(page.getByText("Ressurreição")).toBeVisible();
+
+  await page.getByRole("button", { name: `Ações de ${NEW_CLASS}` }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir turma" }).click();
+  await expect(page).toHaveURL(/\/classes$/);
+  await expect(page.getByRole("link", { name: NEW_CLASS, exact: true })).toHaveCount(0);
+
+  await page.goto(`/classes/${S.classId(env, S.SMALL_CLASS)}`);
+  await page.getByRole("button", { name: `Ações de ${S.SMALL_CLASS}` }).click();
+  await page.getByRole("menuitem", { name: "Reabrir" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reabrir turma" }).click();
+  await expect(page.getByText(/^Turma encerrada em /)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Matricular alunos" })).toBeVisible();
+});
+
+for (const width of [360, 768, 1024, 1280]) {
   test(`${width} px: sem rolagem horizontal da página, e a barra do lote fica à vista`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     await S.signIn(page, S.DORA);
@@ -125,6 +283,15 @@ for (const width of [360, 768, 1280]) {
       await page.waitForLoadState("networkidle");
       await S.expectNoHorizontalScroll(page);
     }
+    await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=3`);
+    for (const option of ["Presente", "Ausente", "Reposição"]) {
+      const box = await presence(page, S.LONG_NAME, option).boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      // O texto cabe no botão.
+      expect(await presence(page, S.LONG_NAME, option).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0);
+    }
+    await S.expectNoHorizontalScroll(page);
+    await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=students`);
     if (width < 1024) await page.getByRole("button", { name: "Selecionar", exact: true }).click();
     await page.getByRole("button", { name: /^Selecionar os \d+ em andamento$/ }).click();
     await expect(page.getByRole("button", { name: /^Aprovar \(/ })).toBeInViewport();
@@ -133,7 +300,7 @@ for (const width of [360, 768, 1280]) {
 
 test("as telas não têm violação séria de acessibilidade, fora o contraste dos tokens do tema", async ({ page }) => {
   await S.signIn(page, S.DORA);
-  for (const path of ["/schools", `/schools/${S.schoolId(env, S.PRE)}`, "/classes", `/classes/${S.classId(env, S.OPEN_CLASS)}`]) {
+  for (const path of ["/schools", `/schools/${S.schoolId(env, S.PRE)}`, "/classes", `/classes/${S.classId(env, S.OPEN_CLASS)}`, `/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance`, `/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&view=grid`]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const { violations } = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
