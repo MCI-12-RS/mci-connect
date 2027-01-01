@@ -143,6 +143,12 @@ scenario "inscrição e matrícula direta: a direta é recusada" "$ANA" "$(self 
 seed NULL automatic
 scenario "matrícula direta e inscrição: já inscrita" "$ADM" "$ENROLL" "$ANA" "$(self 101 class "$T1")" 'r=1' 'already_registered' "SELECT ($ACTIVE) || '|' || $STUDENTS" '0|1'
 
+ENROLL_BIA="SELECT 'r=' || public.enroll_members('$T1', ARRAY['$BIA']::uuid[])"
+seed NULL automatic; q "UPDATE public.registration_settings SET capacity = 1 WHERE class_id = '$T1'"
+scenario "última vaga da turma, inscrição e depois a direta de outra pessoa: só a inscrição" "$ANA" "$(self 101 class "$T1")" "$ADM" "$ENROLL_BIA" 'r=true/confirmed' 'sold_out' "SELECT ($ACTIVE) || '|' || $STUDENTS" '1|1'
+seed NULL automatic; q "UPDATE public.registration_settings SET capacity = 1 WHERE class_id = '$T1'"
+scenario "última vaga da turma, direta e depois a inscrição de outra pessoa: só a direta" "$ADM" "$ENROLL_BIA" "$ANA" "$(self 101 class "$T1")" 'r=1' 'sold_out' "SELECT ($ACTIVE) || '|' || $STUDENTS" '0|1'
+
 seed NULL automatic
 scenario "cancelar o evento e inscrever: recusada" "$ADM" "SELECT 'r=' || public.cancel_church_event('$EV1')::text" "$ANA" "$(self 101 event "$EV1")" '^r=' 'event_cancelled' "$ACTIVE" 0
 seed NULL automatic
@@ -160,5 +166,12 @@ seed NULL automatic
 TOKEN=$(q "SELECT public.registration_public_identify('event', '$EV1', '$CPF', '2000-01-15', '203.0.113.9') ->> 'token'")
 public() { echo "SELECT 'r=' || (r ->> 'result') || '/' || coalesce(r ->> 'created', '-') FROM public.registration_public_submit('$TOKEN', 'event', '$EV1', '$(m "$1")', $PERSON, 'v1', '203.0.113.9') r"; }
 scenario "a mesma credencial em dois envios: um cadastro, uma inscrição" "" "$(public 101)" "" "$(public 102)" 'r=ok/true' 'r=ok/false' "$NEW_PEOPLE" '1|1'
+
+# Envios recusados ao mesmo tempo contam um a um: o quinto erro do CPF bloqueia o que esperava
+seed NULL automatic
+TOKEN=$(q "SELECT public.registration_public_identify('event', '$EV1', '$CPF', '2000-01-15', '203.0.113.9') ->> 'token'")
+q "UPDATE private.sign_in_throttle SET failures = array_fill(clock_timestamp(), ARRAY[3]) WHERE kind = 'registration_cpf'"
+used() { public "$1" | sed 's/51920600009/51920600002/'; }
+scenario "dois envios recusados no limite: o segundo já encontra o bloqueio" "" "$(used 101)" "" "$(used 102)" 'r=refused/-' 'r=locked/-' "$NEW_PEOPLE" '0|0'
 
 [ $FAILS = 0 ] && echo "todos os cenários passaram" || exit 1

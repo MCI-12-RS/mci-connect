@@ -3,7 +3,7 @@
 -- Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(120);
+SELECT plan(138);
 
 -- m = membros (e contas e sessões, com o mesmo id), escolas, turmas e eventos.
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -149,6 +149,12 @@ SELECT is((SELECT is_open || '/' || enrollment_mode || '/' || capacity FROM publ
 SELECT is(pg_temp.save_class(111, pg_temp.cfg('{"enrollment_mode": "approval"}')), 'ok', 'T2: com aprovação');
 SELECT is(pg_temp.save_class(112, pg_temp.cfg('{"accepts_guests": true}')), 'ok', 'T3: aceita convidados, exige E1');
 SELECT is(pg_temp.res(8, format('SELECT public.save_school(%L, ''Ins Escola Um'', NULL, NULL, NULL, ARRAY[NULL]::text[], ''{}'', ''U!'', NULL)', pg_temp.m(100))), 'receipt_prefix_invalid/receipt_prefix', 'prefixo da escola');
+SELECT is(pg_temp.res(8, format('SELECT public.save_school(%L, ''Ins Escola Um'', NULL, NULL, NULL, ARRAY[NULL]::text[], ''{}'', NULL)', pg_temp.m(100))), 'ok', 'salvar a escola');
+SELECT is((SELECT receipt_prefix FROM public.schools WHERE id = pg_temp.m(100)), 'UV', 'nulo mantém o prefixo');
+SELECT is(pg_temp.res(8, format('SELECT public.save_school(%L, ''Ins Escola Um'', NULL, NULL, NULL, ARRAY[NULL]::text[], ''{}'', '''')', pg_temp.m(100))), 'ok', 'salvar a escola');
+SELECT is((SELECT receipt_prefix FROM public.schools WHERE id = pg_temp.m(100)), NULL, 'vazio o apaga');
+SELECT is(pg_temp.res(8, format('SELECT public.save_school(%L, ''Ins Escola Um'', NULL, NULL, NULL, ARRAY[NULL]::text[], ''{}'', ''uv'')', pg_temp.m(100))), 'ok', 'salvar a escola');
+SELECT is((SELECT receipt_prefix FROM public.schools WHERE id = pg_temp.m(100)), 'UV', 'e volta');
 
 -- ===========================================================================
 -- 2. Minha inscrição: confirmada, matriculada e com comprovante (ESC-39, INS-19)
@@ -177,7 +183,7 @@ SELECT is((SELECT string_agg(k || '=' || pg_temp.out(pg_temp.sub(5, 3, 'class', 
   ('m', jsonb_build_object('cpf', pg_temp.cpf(14))), ('n', '{"email": "ruim"}')) v (k, o)),
   'a=cpf_invalid/cpf b=name_invalid/name c=gender_required/gender d=birth_date_required/birth_date e=birth_date_future/birth_date f=mobile_invalid/mobile_whatsapp g=ministry_required/ministry_g12_id h=invalid_input/role_id i=ministry_not_found/ministry_g12_id j=ministry_required/ministry_g12_id k=value_in_use/mobile_whatsapp l=own_cpf/cpf m=cpf_unavailable/cpf n=email_invalid/email',
   'os dados da outra pessoa');
-SELECT is(pg_temp.msg(5, format('SELECT public.registration_submit(%L, ''class'', %L, ''other'', NULL, %s, ''v1'')', pg_temp.m(5003), pg_temp.m(110), pg_temp.person(300, '{"mobile_whatsapp": "51987000011"}'))),
+SELECT is(pg_temp.obj(5, format('SELECT public.registration_submit(%L, ''class'', %L, ''other'', NULL, %s, ''v1'')', pg_temp.m(5003), pg_temp.m(110), pg_temp.person(300, '{"mobile_whatsapp": "51987000011"}'))) ->> 'message',
   'Este celular já está em uso em outro cadastro. Informe outro ou procure a secretaria da igreja.', 'INS-26: não diz de quem é');
 SELECT is(pg_temp.res(5, format('SELECT public.registration_submit(%L, ''class'', %L, ''other'', NULL, %s, NULL)', pg_temp.m(5003), pg_temp.m(110), pg_temp.person(300))), 'consent_required/consent', 'INS-11: a autorização');
 SELECT is((SELECT count(*)::int FROM public.members WHERE in_consolidation), 0, 'nenhuma recusa cria cadastro');
@@ -199,6 +205,16 @@ SELECT is((SELECT r ->> 'ok' FROM pg_temp.api(5, 'SELECT string_agg(concat_ws(''
 SELECT is((SELECT r ->> 'ok' FROM pg_temp.api(11, 'SELECT string_agg(concat_ws(''/'', is_self, person_name, made_by), '','') FROM public.my_registrations()') r), 't/Rute Souza Ins/other', 'e as de Rute: a feita para ela');
 SELECT is(pg_temp.res(11, format('SELECT public.registration_receipt(%L)', pg_temp.m(5001))), 'registration_not_found', 'comprovante de outra pessoa');
 SELECT is((SELECT concat_ws('/', j ->> 'name', j ->> 'school_name', j ->> 'method') FROM pg_temp.obj(5, format('SELECT public.registration_receipt(%L)', pg_temp.m(5001))) j), 'T1/Ins Escola Um/free', 'o próprio comprovante');
+
+-- As recusas que dependem dos cadastros contam para quem envia, e só para ele
+SELECT is(pg_temp.sub(7, 6, 'class', pg_temp.m(110), 'other', NULL, pg_temp.person(301, '{"mobile_whatsapp": "51987000011"}')),
+  '{"result": "refused", "code": "value_in_use", "field": "mobile_whatsapp", "fields": ["mobile_whatsapp"], "message": "Este celular já está em uso em outro cadastro. Informe outro ou procure a secretaria da igreja."}'::jsonb, 'a recusa volta como resultado');
+SELECT is((SELECT string_agg(DISTINCT pg_temp.out(pg_temp.sub(7, 6, 'class', pg_temp.m(110), 'other', NULL, pg_temp.person(301, '{"name": "Só"}'))), '') FROM generate_series(1, 3)), 'name_invalid/name', 'a forma não conta');
+SELECT is((SELECT count(*) FILTER (WHERE j ->> 'code' = 'value_in_use') || '/' || count(*) FILTER (WHERE j ->> 'result' = 'locked') || '/' || max(j ->> 'retry_after_minutes')
+             FROM (SELECT pg_temp.sub(7, 6, 'class', pg_temp.m(110), 'other', NULL, pg_temp.person(301, '{"mobile_whatsapp": "51987000011"}')) AS j FROM generate_series(1, 21) OFFSET 0) t), '19/2/60', 'vinte recusas por hora');
+SELECT is(pg_temp.sub(7, 6, 'class', pg_temp.m(110), 'other', NULL, pg_temp.person(301)) ->> 'result', 'locked', 'e mais nenhum envio de outra pessoa');
+SELECT is((SELECT count(*)::int FROM public.members WHERE cpf = pg_temp.cpf(301)), 0, 'nem cadastro');
+SELECT is(pg_temp.sub(5, 3, 'class', pg_temp.m(110), 'other', NULL, pg_temp.person(300)) ->> 'result', 'ok', 'os demais seguem');
 
 -- ===========================================================================
 -- 4. Ministério, célula e CPF (INS-11 a INS-13; DT-EE-21)
@@ -246,6 +262,10 @@ UPDATE public.members SET is_active = true WHERE id = pg_temp.m(25);
 SELECT is(pg_temp.val(8, format('SELECT public.registration_approve(ARRAY[%L]::uuid[])', pg_temp.m(5025))) #>> '{}', '1', 'resolvida pelo gestor');
 SELECT is(pg_temp.res(8, format('SELECT public.remove_enrollment(%L)', (SELECT enrollment_id FROM public.registrations WHERE id = pg_temp.m(5025)))), 'refund_required', 'remover o pago só depois da devolução');
 
+SELECT is((SELECT (pg_temp.obj(8, format('SELECT public.registration_target_summary(''class'', %L)', pg_temp.m(111))) ->> 'to_cancel')::int), 3, 'a paga fica fora das que serão canceladas');
+SELECT is(pg_temp.res(8, format('SELECT public.set_enrollment_status(%L, ARRAY[%L]::uuid[], ''approved'', NULL)', pg_temp.m(111), (SELECT enrollment_id FROM public.registrations WHERE id = pg_temp.m(5025)))), 'ok', 'o pago é aprovado');
+SELECT is((SELECT (pg_temp.obj(8, format('SELECT public.registration_target_summary(''class'', %L)', pg_temp.m(111))) ->> 'to_cancel')::int), 3, 'e continua contado uma vez só');
+
 -- ===========================================================================
 -- 6. Prazo de pagamento e vagas (INS-03, INS-05, INS-15, INS-18)
 -- ===========================================================================
@@ -259,6 +279,8 @@ SELECT is((SELECT j #>> '{seats_left}' || '/' || (j #>> '{self,registration,stat
 SELECT is((SELECT status::text FROM public.registrations WHERE id = pg_temp.m(5040)), 'pending_payment', 'antes do agendador');
 SELECT is(pg_temp.out(pg_temp.sub(11, 41, 'event', pg_temp.ev('Ins Pago'), 'self')), 'new/pending_payment', 'Rute ocupa a vaga');
 SELECT is((SELECT status::text FROM public.registrations WHERE id = pg_temp.m(5040)), 'expired', 'e a vencida é gravada na mesma operação');
+SELECT is((SELECT updated_by_kind || '/' || coalesce(updated_by::text, '-') FROM public.registrations WHERE id = pg_temp.m(5040)), 'system/-', 'pelo Sistema, e não por quem chegou depois');
+SELECT is((SELECT created_by_kind || '/' || (created_by = pg_temp.m(11)) FROM public.registrations WHERE id = pg_temp.m(5041)), 'member/true', 'e a nova, por Rute');
 SELECT is((SELECT r.status::text FROM private.registration_confirm(pg_temp.m(5041), 'pix', 50) r), 'confirmed', 'paga');
 INSERT INTO public.registrations (id, event_id, member_id, channel, registered_by, status, amount, expires_at, created_at)
 VALUES (pg_temp.m(5042), pg_temp.ev('Ins Pago'), pg_temp.m(23), 'self', pg_temp.m(23), 'pending_payment', 50, now() - interval '5 minutes', now() - interval '1 hour');
@@ -307,6 +329,8 @@ SELECT is(pg_temp.obj(13, format('SELECT public.registration_target_summary(''cl
 SELECT is(pg_temp.out(pg_temp.sub(13, 60, 'class', pg_temp.m(112), 'staff', NULL, pg_temp.person(600))), 'missing_prerequisites', 'valem as mesmas regras');
 SELECT is(pg_temp.out(pg_temp.sub(13, 61, 'class', pg_temp.m(110), 'staff', 24)), '42501', 'nem em turma alheia');
 SELECT is(pg_temp.out(pg_temp.sub(5, 61, 'class', pg_temp.m(110), 'staff', 24)), '42501', 'nem o membro comum');
+SELECT is(pg_temp.res(8, format('SELECT count(*) FROM public.person_options(''registration'', ''{}'', %L)', gen_random_uuid())) || ' ' || pg_temp.res(7, format('SELECT count(*) FROM public.person_options(''registration'', ''{}'', _event_id => %L)', gen_random_uuid())),
+  'class_not_found event_not_found', 'o seletor de um alvo que não existe');
 SELECT is((SELECT r ->> 'ok' FROM pg_temp.api(13, format('SELECT string_agg(coalesce(block_code, ''-''), '','') FROM public.person_options(''registration'', ARRAY[''%%ins%%'', ''%%bruno%%''], %L)', pg_temp.m(112))) r), 'already_registered', 'o seletor diz o motivo');
 SELECT is((SELECT r ->> 'ok' FROM pg_temp.api(13, format('SELECT count(*) FROM public.person_options(''registration'', ''{}'', %L) WHERE in_consolidation', pg_temp.m(112))) r), '0', 'e não mostra quem está Em Consolidação');
 

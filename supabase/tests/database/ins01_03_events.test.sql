@@ -3,7 +3,7 @@
 -- Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(58);
+SELECT plan(60);
 
 -- m = membros (e contas e sessões, com o mesmo id), escolas, turmas e eventos.
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -211,6 +211,11 @@ SELECT is((SELECT string_agg(k || '=' || pg_temp.save_event('Ins Passado', o, c)
   ('a', '{"location": "Outro"}'::jsonb, 'NULL'), ('b', '{"receipt_prefix": "XX"}', 'NULL'), ('c', jsonb_build_object('starts_at', public.sp_today() + 30), 'NULL'), ('d', '{}', pg_temp.ev_cfg('{"capacity": 3}')),
   ('e', '{}', pg_temp.ev_cfg()), ('f', '{"description": "Foi ótimo"}', 'NULL')) v (k, o, c)),
   'a=event_started/location b=event_started/receipt_prefix c=event_started/starts_at d=event_started/registration e=ok f=ok', 'EVT-05');
+SELECT is((SELECT string_agg(k || '=' || pg_temp.save_event('Ins Passado', '{}', pg_temp.ev_cfg(c)), ' ' ORDER BY k) FROM (VALUES ('a', '{"prices": []}'::jsonb), ('b', '{"prices": [{"amount": 0}]}'), ('c', '{"gender": null, "methods": []}'), ('d', '{"gender": "F"}')) v (k, c)),
+  'a=event_started/registration b=ok c=ok d=event_started/registration', 'a lista de valores menor também é mudança');
+SELECT is((SELECT string_agg(private.registration_settings_differ('{"methods": ["pix", "credit_card"], "prices": [{"amount": 50.00, "until": "2030-01-01"}, {"amount": 80, "until": null}]}', s)::text, ' ' ORDER BY o) FROM (VALUES
+  (1, '{"methods": ["credit_card", "pix"]}'::jsonb), (2, '{"methods": ["pix"]}'), (3, '{"methods": []}'), (4, '{"prices": [{"amount": 50, "until": "2030-01-01"}, {"amount": 80}]}'), (5, '{"prices": [{"amount": 80, "until": null}]}'), (6, '{"capacity": 1}'), (7, NULL), (8, 'null')) v (o, s)),
+  'false true true false true true false false', 'a comparação, chave a chave');
 
 -- ===========================================================================
 -- 3. Lista e página (EVT-01, INS-24, INS-27)

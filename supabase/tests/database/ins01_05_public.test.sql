@@ -3,7 +3,7 @@
 -- Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(55);
+SELECT plan(63);
 
 -- m = membros (e contas e sessões, com o mesmo id), escolas, turmas e eventos.
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -213,6 +213,24 @@ SELECT is((SELECT array_agg(DISTINCT k ORDER BY k)::text FROM jsonb_array_elemen
 SELECT is(pg_temp.obj(0, 'SELECT public.registration_public_options(''x'', ''couples'')') ->> 'result', 'session_expired', 'nada sem credencial');
 SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'celula'), pg_temp.ev('Ins Aberto'), 30, pg_temp.person(403, jsonb_build_object('name', 'Ciro Novo', 'declared_guest', false, 'ministry_g12_id', pg_temp.m(4), 'cell_id', pg_temp.m(201))), '203.0.113.11')), 'refused/cell_not_found/cell_id', 'célula de outro G12');
 SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'celula'), pg_temp.ev('Ins Aberto'), 30, pg_temp.person(403, jsonb_build_object('name', 'Ciro Novo', 'declared_guest', false, 'ministry_g12_id', pg_temp.m(4), 'cell_id', pg_temp.m(200))), '203.0.113.11')), 'ok/true/Ciro/confirmed', 'a da hierarquia do casal');
+
+-- P-TEC-1: a mesma recusa para quem tem e para quem não tem cadastro, em todas as regras de antes do fim
+SELECT is(pg_temp.new_event('Ins Lotado', pg_temp.ev_cfg('{"accepts_guests": true, "capacity": 1}')) ~ '^[0-9a-f-]{36}$', true, 'evento com uma vaga');
+SELECT is(pg_temp.out(pg_temp.sub(9, 50, 'event', pg_temp.ev('Ins Lotado'), 'self')), 'new/confirmed', 'ocupada');
+SELECT is(pg_temp.new_event('Ins Mulheres', pg_temp.ev_cfg('{"accepts_guests": true, "gender": "F"}')) ~ '^[0-9a-f-]{36}$', true, 'evento só para mulheres');
+INSERT INTO s SELECT e || n, pg_temp.identify(pg_temp.ev(e), pg_temp.cpf(n), '2000-01-15', '203.0.113.12') FROM (VALUES ('Ins Lotado'), ('Ins Mulheres'), ('Ins Membros')) v (e), (VALUES (13), (405)) c (n);
+SELECT is((SELECT string_agg(e || '=' || (SELECT string_agg(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = e || n), pg_temp.ev(e), 51, pg_temp.person(405, jsonb_build_object('cpf', pg_temp.cpf(n))), '203.0.113.12')), ',' ORDER BY n) FROM (VALUES (13), (405)) c (n)), ' ' ORDER BY o)
+             FROM (VALUES (1, 'Ins Lotado'), (2, 'Ins Mulheres'), (3, 'Ins Membros')) v (o, e)),
+  'Ins Lotado=refused/sold_out,refused/sold_out Ins Mulheres=refused/gender_not_allowed,refused/gender_not_allowed Ins Membros=refused/members_only,refused/members_only', 'sem vaga, outro sexo e só membros: iguais');
+INSERT INTO s SELECT 'par' || n, pg_temp.identify(pg_temp.ev('Ins Aberto'), pg_temp.cpf(n), '2000-01-15', '203.0.113.13') FROM (VALUES (4), (406)) c (n);
+SELECT is((SELECT string_agg(DISTINCT pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'par' || n), pg_temp.ev('Ins Aberto'), 52, pg_temp.person(406, o || jsonb_build_object('cpf', pg_temp.cpf(n), 'mobile_whatsapp', w)), '203.0.113.13')), ' ')
+             FROM (VALUES (4), (406)) c (n), (VALUES ('51987000005'), ('51987000999')) m (w),
+                  (VALUES (jsonb_build_object('declared_guest', false, 'ministry_g12_id', pg_temp.m(5))), ('{"email": "ruim"}'), ('{"email": "a@mci12fakemail.com"}'), (jsonb_build_object('name', 'Ana ' || repeat('a', 200)))) p (o)),
+  'refused/email_invalid/email refused/email_placeholder/email refused/ministry_not_found/ministry_g12_id refused/name_invalid/name', 'ministério, e-mail e nome: conferidos antes do cadastro e do celular');
+SELECT is((SELECT coalesce(sum(cardinality(failures)), 0)::int FROM private.sign_in_throttle WHERE kind = 'registration_origin' AND key_hash IN (SELECT private.sign_in_key('registration_origin', private.registration_origin_key(i)) FROM (VALUES ('203.0.113.12'), ('203.0.113.13')) v (i))), 0, 'e nenhuma delas conta');
+SELECT is((SELECT string_agg(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'par' || n), pg_temp.ev('Ins Aberto'), 52, pg_temp.person(406, jsonb_build_object('cpf', pg_temp.cpf(n), 'mobile_whatsapp', '51987000005')), '203.0.113.13')), ' ' ORDER BY n) FROM (VALUES (4), (406)) c (n)),
+  'refused/not_confirmed refused/value_in_use/mobile_whatsapp', 'a diferença só no fim');
+SELECT is((SELECT cardinality(failures) FROM private.sign_in_throttle WHERE kind = 'registration_origin' AND key_hash = private.sign_in_key('registration_origin', private.registration_origin_key('203.0.113.13'))), 2, 'e sempre contada');
 
 -- ===========================================================================
 -- 4. Limites, separados dos do login (INS-25, DT-EE-21)
