@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+/** A partir daqui, as listas leves (Escolas e Turmas) mostram a tabela (`md`). */
+export const COMPACT_TABLE_MIN_WIDTH = 768;
 /** A partir daqui, as listas densas mostram a tabela; abaixo, os cartões (P45, `lg`). */
 export const TABLE_MIN_WIDTH = 1024;
 /**

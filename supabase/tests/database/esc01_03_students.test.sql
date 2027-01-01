@@ -6,7 +6,7 @@
 -- Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(134);
+SELECT plan(153);
 
 -- Ids fixos: m = membros (e contas, com o mesmo id), x = registros de Escolas.
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -248,6 +248,46 @@ SELECT is(pg_temp.api(3, pg_temp.att('A1', 1, 5, 'absent', 'Viagem')) ->> 'ok', 
 SELECT is(pg_temp.api(3, format('SELECT public.save_attendance(%L, ''[]'')', pg_temp.les('A1', 1))) ->> 'ok', '0', 'lista vazia');
 SELECT is(pg_temp.api(8, pg_temp.att('A1', 1, 5, 'makeup')) ->> 'ok', '1', 'o gestor corrige para Reposição');
 SELECT is((SELECT status || coalesce(justification, '-') FROM public.school_attendance WHERE class_lesson_id = pg_temp.les('A1', 1) AND enrollment_id = pg_temp.enr('A1', 5)), 'makeup-', 'sem a justificativa');
+-- O valor esperado (ESC.02): o que a tela mostrava. Carla (5) está em Reposição e Olga (11), Presente.
+CREATE FUNCTION pg_temp.item(_n int, _s text, _expected jsonb, _j text DEFAULT NULL) RETURNS jsonb LANGUAGE sql STABLE AS
+$$ SELECT jsonb_build_object('enrollment_id', pg_temp.enr('A1', _n), 'status', _s, 'justification', _j, 'expected', _expected) $$;
+CREATE FUNCTION pg_temp.call(VARIADIC _items jsonb[]) RETURNS text LANGUAGE sql STABLE AS
+$$ SELECT format('SELECT public.save_attendance(%L, %L)', pg_temp.les('A1', 1), to_jsonb(_items)) $$;
+CREATE FUNCTION pg_temp.was(_s text, _j text DEFAULT NULL) RETURNS jsonb LANGUAGE sql IMMUTABLE AS
+$$ SELECT jsonb_build_object('status', _s, 'justification', _j) $$;
+CREATE FUNCTION pg_temp.recorded() RETURNS text[] LANGUAGE sql STABLE AS
+$$ SELECT array_agg(split_part(m.name, ' ', 1) || ' ' || a.status || coalesce(' ' || a.justification, '') ORDER BY m.name)
+     FROM public.school_attendance a JOIN public.school_enrollments e ON e.id = a.enrollment_id JOIN public.members m ON m.id = e.member_id
+    WHERE a.class_lesson_id = pg_temp.les('A1', 1) $$;
+CREATE TEMP TABLE before_expected AS SELECT (SELECT count(*) FROM public.events WHERE entity_id = pg_temp.les('A1', 1)) AS events, pg_temp.recorded() AS recorded;
+SELECT is(pg_temp.res(3, format('SELECT public.save_attendance(%L, %L)', pg_temp.les('A1', 1), jsonb_build_array(pg_temp.item(5, 'present', e::jsonb)))),
+          'invalid_input/entries', 'esperado fora do formato: ' || e)
+  FROM unnest(ARRAY['null', '"present"', '{}', '{"status": "late"}', '{"status": "absent", "justification": 1}']) e;
+SELECT is(pg_temp.api(3, pg_temp.call(pg_temp.item(5, 'absent', pg_temp.was('present'), 'Gripe'), pg_temp.item(11, 'absent', pg_temp.was('present')))) - 'msg',
+  jsonb_build_object('state', '22023', 'code', 'attendance_changed', 'field', 'entries', 'items', jsonb_build_array(jsonb_build_object(
+    'id', pg_temp.enr('A1', 5), 'name', 'Carla Escola', 'code', 'attendance_changed', 'message', 'A presença mudou depois que você abriu a chamada.'))),
+  'diferente do esperado: recusa e diz quem');
+SELECT is(pg_temp.res(3, pg_temp.call(pg_temp.item(11, 'absent', pg_temp.was(NULL)))), 'attendance_changed/entries', 'esperava não lançada, e já há presença');
+SELECT is(jsonb_path_query_array(pg_temp.api(3, pg_temp.call(pg_temp.item(11, 'absent', pg_temp.was(NULL)), pg_temp.item(5, 'absent', pg_temp.was(NULL)))), '$.items[*].name'),
+          '["Carla Escola", "Olga Escola"]', 'todos os que mudaram, em ordem de nome');
+SELECT is((pg_temp.recorded(), (SELECT count(*) FROM public.events WHERE entity_id = pg_temp.les('A1', 1)))::text, (SELECT (recorded, events)::text FROM before_expected),
+          'ESC-15: recusado, o lote inteiro não grava nem entra na Auditoria');
+SELECT is(pg_temp.res(2, format('SELECT public.save_attendance(%L, %L)', pg_temp.les('A1', 1), jsonb_build_array(
+  pg_temp.item(5, 'present', pg_temp.was(NULL)), jsonb_build_object('enrollment_id', pg_temp.enr('A1', 2), 'status', 'present')))),
+  'own_attendance/entries', 'as outras recusas vêm antes');
+SELECT is(pg_temp.api(3, pg_temp.call(pg_temp.item(5, 'makeup', pg_temp.was('present')))) ->> 'ok', '0', 'já está como se pede: aceita, e nada muda');
+SELECT is(pg_temp.api(3, pg_temp.call(pg_temp.item(5, 'absent', pg_temp.was('makeup', 'só vale na falta'), ' Gripe '))) ->> 'ok', '1', 'igual ao esperado: grava');
+SELECT is(pg_temp.res(3, pg_temp.call(pg_temp.item(5, 'present', pg_temp.was('absent')))), 'attendance_changed/entries', 'a justificativa também conta');
+SELECT is(pg_temp.res(3, pg_temp.call(pg_temp.item(5, 'absent', pg_temp.was('absent', 'Viagem'), 'Plantão'))), 'attendance_changed/entries', 'outra justificativa');
+SELECT is(pg_temp.api(3, pg_temp.call(pg_temp.item(5, 'absent', pg_temp.was('absent', ' Gripe '), 'Plantão'), pg_temp.item(11, 'makeup', pg_temp.was('present')))) ->> 'ok',
+          '2', 'a mesma justificativa, sem contar os espaços das pontas');
+SELECT is(pg_temp.api(3, pg_temp.att('A1', 1, 11, 'present')) ->> 'ok', '1', 'sem o esperado, grava sobre o que houver');
+SELECT is(pg_temp.recorded(), (SELECT array_replace(recorded, 'Carla makeup', 'Carla absent Plantão') FROM before_expected), 'o que ficou gravado');
+-- Não lançada: sem linha na aula 2.
+SELECT is(pg_temp.api(3, format('SELECT public.save_attendance(%L, %L)', pg_temp.les('A1', 2), jsonb_build_array(pg_temp.item(5, 'present', pg_temp.was(NULL))))) ->> 'ok',
+          '1', 'esperava não lançada, e estava: grava');
+SELECT is(pg_temp.res(3, format('SELECT public.save_attendance(%L, %L)', pg_temp.les('A1', 2), jsonb_build_array(pg_temp.item(11, 'present', pg_temp.was('absent'))))),
+          'attendance_changed/entries', 'esperava uma presença, e não há');
 -- Aula futura (ESC-17)
 SELECT is(pg_temp.keep('Z1', 2, pg_temp.class(NULL, pg_temp.x('Z'), 'F', pg_temp.ms(3), public.sp_today(), public.sp_today() + 30)), 'ok', 'turma que começa hoje');
 SELECT is(pg_temp.res(2, pg_temp.enroll('Z1', 5)), 'ok', 'Carla nela');

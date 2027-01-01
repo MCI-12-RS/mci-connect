@@ -10,6 +10,10 @@ import MemberForm from "./MemberForm";
 // UX-14 (falha do recálculo), UX-15 (envio lento: "Ainda salvando…", o formulário não fecha) e
 // UX-19 (nenhuma mensagem técnica). O Supabase é o `fake-supabase`; o relógio é simulado.
 
+vi.mock("@/components/members/MemberSchoolsSection", async () => {
+  const { MemberSchoolsSectionStub } = await import("@/test/member-schools-stub");
+  return { MemberSchoolsSection: MemberSchoolsSectionStub };
+});
 vi.mock("@/components/RecordAuthorship", async () => {
   const { RecordAuthorshipStub } = await import("@/test/record-authorship-stub");
   return { RecordAuthorship: RecordAuthorshipStub };

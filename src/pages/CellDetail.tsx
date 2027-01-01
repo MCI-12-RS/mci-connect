@@ -32,7 +32,7 @@ import { useCellReportListPreview } from "@/hooks/use-cell-report-list-preview";
 import { cellReportParticipantsKey } from "@/hooks/use-cell-report-participants";
 import { useCellReportSheet } from "@/hooks/use-cell-report-sheet";
 import { useReportEditEntry } from "@/hooks/use-report-edit-entry";
-import { FROM_DETAIL_STATE, rememberOpenedCell } from "@/hooks/use-list-return-focus";
+import { FROM_DETAIL_STATE, rememberOpened } from "@/hooks/use-list-return-focus";
 import { TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { backLink, cameFromList, cellAuthorship, meetingParts, type CellRecentReport } from "@/lib/cells/detail";
@@ -112,7 +112,7 @@ const CellDetail = () => {
   // A volta para a lista rola até esta célula (AQ-8): só quando ela foi encontrada.
   const found = !!cellQuery.data;
   useEffect(() => {
-    if (found) rememberOpenedCell(id);
+    if (found) rememberOpened("cells", id);
   }, [found, id]);
 
   // O foco vai para o `h1` ao abrir e quando a tela troca de estado sem foco (não encontrada, erro).

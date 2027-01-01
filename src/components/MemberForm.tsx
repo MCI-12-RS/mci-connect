@@ -16,6 +16,7 @@ import { RecordAuthorship } from "@/components/RecordAuthorship";
 import { MemberPersonalSection } from "@/components/members/MemberPersonalSection";
 import { MemberMinistrySection } from "@/components/members/MemberMinistrySection";
 import { PrefilledLeaderNotice } from "@/components/members/PrefilledLeaderNotice";
+import { MemberSchoolsSection } from "@/components/members/MemberSchoolsSection";
 import { MemberAddressSection } from "@/components/members/MemberAddressSection";
 import { MemberAccessSection, type MemberPasswordRowProps } from "@/components/members/MemberAccessSection";
 import type { ResetPasswordOutcome } from "@/components/members/ResetPasswordDialog";
@@ -459,6 +460,18 @@ const MemberForm = ({
                 noResultsLabel={memberSearchEmptyLabel(access)}
                 savedLeader={member?.leader_id ? { id: member.leader_id, name: member.leader_name ?? "" } : null}
                 highlightLeader={leaderHighlighted}
+              />
+            </>
+          )}
+
+          {member && (
+            <>
+              <Separator />
+              <MemberSchoolsSection
+                member={{ id: member.id, name: member.name }}
+                isDirty={() => !readOnly && isDirty()}
+                busy={busy}
+                onClose={onClose}
               />
             </>
           )}

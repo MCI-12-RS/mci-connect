@@ -13,6 +13,10 @@ import MemberForm from "./MemberForm";
 // (vê a igreja toda). O Supabase é o `fake-supabase`; a `create-user-admin` é o `invoke`.
 
 const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@/components/members/MemberSchoolsSection", async () => {
+  const { MemberSchoolsSectionStub } = await import("@/test/member-schools-stub");
+  return { MemberSchoolsSection: MemberSchoolsSectionStub };
+});
 vi.mock("@/components/RecordAuthorship", async () => {
   const { RecordAuthorshipStub } = await import("@/test/record-authorship-stub");
   return { RecordAuthorship: RecordAuthorshipStub };

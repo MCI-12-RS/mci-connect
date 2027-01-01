@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { resetFakeSupabase, respondToRpc } from "@/test/fake-supabase";
 import type { CellListRow } from "@/lib/cells/fields";
-import { rememberOpenedCell } from "@/hooks/use-list-return-focus";
+import { rememberOpened } from "@/hooks/use-list-return-focus";
 import Cells from "./Cells";
 
 // O link de cada célula para o detalhe (E2.10, PR 5, P81, UX-15) e a volta com
@@ -131,7 +131,7 @@ describe("UX-15: na tabela (1280 px), o nome do líder é o link e a linha é um
 describe("UX-17: a volta do detalhe põe o foco na célula aberta", () => {
   it("a célula está na página: o foco vai para o link dela", async () => {
     setWidth(360);
-    rememberOpenedCell("c2");
+    rememberOpened("cells", "c2");
     renderCells([C1, C2]);
     const link = await screen.findByRole("link", { name: /^Célula de Diego Reis ?, nível 144$/ });
     await waitFor(() => expect(link).toHaveFocus());
@@ -140,7 +140,7 @@ describe("UX-17: a volta do detalhe põe o foco na célula aberta", () => {
 
   it("a célula não está na página (ou foi excluída): o foco vai para o título", async () => {
     setWidth(360);
-    rememberOpenedCell("c9");
+    rememberOpened("cells", "c9");
     renderCells([C1]);
     await screen.findByRole("link", { name: /^Célula de André Souza ?, nível 144$/ });
     await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Células" })).toHaveFocus());

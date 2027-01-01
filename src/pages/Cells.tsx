@@ -87,7 +87,7 @@ const Cells = () => {
   // Na volta do detalhe, a lista rola até a célula aberta e põe o foco no link dela; se ela não
   // está na página (ou foi excluída), no título (E2.10, UXD-10, AQ-8; T14).
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useListReturnFocus(!!data && !isPlaceholderData, headingRef);
+  useListReturnFocus("cells", !!data && !isPlaceholderData, headingRef);
 
   // Ao fechar um diálogo, o foco volta a quem o abriu ou, se a célula saiu da lista, à busca.
   const searchRef = useRef<HTMLInputElement>(null);

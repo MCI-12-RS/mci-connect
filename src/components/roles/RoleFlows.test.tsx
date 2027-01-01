@@ -84,6 +84,20 @@ describe("RoleForm (T3)", () => {
     expect(saveCalls()).toHaveLength(0);
   });
 
+  it("avisa que 'Criar Escolas' não libera nada sem 'Gerenciar Escolas', sem impedir de salvar (T20, ESC.02)", async () => {
+    respondToRpc("save_role", { data: "lid" });
+    const { onClose } = renderForm(leader);
+    const warning = () => screen.queryByText(ROLE_TEXTS.createSchoolsNeedsManage);
+    expect(warning()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Criar Escolas"));
+    expect(warning()).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Gerenciar Escolas"));
+    expect(warning()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Gerenciar Escolas"));
+    fireEvent.click(screen.getByRole("button", { name: ROLE_TEXTS.save }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
   it("grava nome, permissões e a troca da padrão numa chamada só da save_role", async () => {
     respondToRpc("save_role", { data: "lid" });
     const { onClose } = renderForm(leader);
