@@ -15,13 +15,13 @@ CREATE TEMP TABLE v (vw text); INSERT INTO v VALUES
   ('schools_view'), ('school_classes_view'), ('school_class_lessons_view'), ('school_enrollments_view'),
   ('school_attendance_view'), ('member_certifications_view');
 CREATE TEMP TABLE f (fn regprocedure); INSERT INTO f VALUES
-  ('public.save_school(uuid,text,text,text,text,text[],uuid[])'), ('public.set_school_active(uuid,boolean)'),
-  ('public.delete_school(uuid)'), ('public.save_school_class(uuid,uuid,text,date,date,text,time,text,text,uuid[])'),
+  ('public.save_school(uuid,text,text,text,text,text[],uuid[],text,text)'), ('public.set_school_active(uuid,boolean)'),
+  ('public.delete_school(uuid)'), ('public.save_school_class(uuid,uuid,text,date,date,text,time,text,text,uuid[],jsonb)'),
   ('public.save_class_lessons(uuid,jsonb)'), ('public.close_school_class(uuid)'), ('public.reopen_school_class(uuid)'),
   ('public.delete_school_class(uuid)'), ('public.enroll_members(uuid,uuid[])'), ('public.remove_enrollment(uuid)'),
   ('public.set_enrollment_status(uuid,uuid[],public.school_enrollment_status,text)'), ('public.save_attendance(uuid,jsonb)'),
   ('public.grant_certification(uuid,uuid,date,text)'), ('public.revoke_certification(uuid)'),
-  ('public.person_options(public.person_option_purpose,text[],uuid,uuid,integer,integer)'), ('public.viewer_taught_class_ids()');
+  ('public.person_options(public.person_option_purpose,text[],uuid,uuid,integer,integer,uuid)'), ('public.viewer_taught_class_ids()');
 
 -- Tabelas (DT-EE-01)
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid = ('public.' || tbl)::regclass), tbl || ': RLS ligado') FROM t;
@@ -63,9 +63,9 @@ SELECT is((SELECT count(*)::int FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.
             WHERE p.proname = 'update_updated_at_column' AND tg.tgrelid = ('public.' || tbl)::regclass), 0,
   tbl || ': sem update_updated_at_column') FROM t;
 
--- Fora desta fase
-SELECT hasnt_column('public', 'schools', 'receipt_prefix', 'receipt_prefix é da fase de inscrições');
-SELECT hasnt_column('public', 'schools', 'image_path', 'image_path é da fase de inscrições');
+-- Da fase de inscrições (INS.01), opcionais
+SELECT col_is_null('public', 'schools', 'receipt_prefix', 'receipt_prefix é opcional');
+SELECT col_is_null('public', 'schools', 'image_path', 'image_path é opcional');
 
 -- Sementes (GER-02, GER-03)
 CREATE FUNCTION pg_temp.perms(_name text) RETURNS text[] LANGUAGE sql STABLE AS
