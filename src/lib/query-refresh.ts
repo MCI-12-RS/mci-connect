@@ -27,11 +27,13 @@ const HIERARCHY_QUERY_ROOTS: readonly QueryKey[] = [["members"], ["cells"], ["ce
  * próxima visita, sem mostrar o valor de antes, e recarrega a tela aberta
  * (P44, UXD-10). Resolve quando a tela aberta terminou de recarregar.
  */
-async function refreshHierarchyQueries(queryClient: QueryClient): Promise<void> {
-  for (const queryKey of HIERARCHY_QUERY_ROOTS) queryClient.removeQueries({ queryKey, type: "inactive" });
-  await Promise.all(
-    HIERARCHY_QUERY_ROOTS.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: "active" })),
-  );
+async function refreshRoots(queryClient: QueryClient, roots: readonly QueryKey[]): Promise<void> {
+  for (const queryKey of roots) queryClient.removeQueries({ queryKey, type: "inactive" });
+  await Promise.all(roots.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: "active" })));
+}
+
+function refreshHierarchyQueries(queryClient: QueryClient): Promise<void> {
+  return refreshRoots(queryClient, HIERARCHY_QUERY_ROOTS);
 }
 
 /** A chave é de uma das raízes acima? (Para o `use-access` não invalidar essas duas vezes.) */
@@ -39,9 +41,41 @@ export function isHierarchyQueryKey(queryKey: QueryKey): boolean {
   return HIERARCHY_QUERY_ROOTS.some((root) => root[0] === queryKey[0]);
 }
 
-/** Depois de toda gravação de membro: cadastro, edição, inativação, exclusão e restauração. */
-export function refreshAfterMemberWrite(queryClient: QueryClient): Promise<void> {
-  return refreshHierarchyQueries(queryClient);
+/**
+ * As telas de Escolas e Turmas (ESC.02): as escolas, as turmas (com as aulas e as presenças), os
+ * alunos, as pessoas que se pode escolher e as "Escolas concluídas" do cadastro. Uma gravação em
+ * qualquer uma muda as contagens ou os nomes das outras.
+ */
+const SCHOOL_QUERY_ROOTS: readonly QueryKey[] = [
+  ["schools"],
+  ["school_classes"],
+  ["school_enrollments"],
+  ["school_people"],
+  ["member_certifications"],
+];
+
+/** Depois de toda gravação de escola, aluno, situação ou certificação. */
+export function refreshAfterSchoolWrite(queryClient: QueryClient): Promise<void> {
+  return refreshRoots(queryClient, SCHOOL_QUERY_ROOTS);
+}
+
+/**
+ * Depois de gravar, encerrar, reabrir ou excluir uma turma: os professores mudam o acesso de quem
+ * ensina (`my_access().teaches_class`, os menus Escolas e Turmas), que é relido.
+ */
+export async function refreshAfterClassWrite(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    refreshAfterSchoolWrite(queryClient),
+    queryClient.invalidateQueries({ queryKey: ACCESS_ROOT }, { cancelRefetch: false }),
+  ]);
+}
+
+/**
+ * Depois de toda gravação de membro: cadastro, edição, inativação, exclusão e restauração. O nome, a
+ * situação e a exclusão aparecem também nos alunos, nos professores e nas certificações (ESC.02).
+ */
+export async function refreshAfterMemberWrite(queryClient: QueryClient): Promise<void> {
+  await Promise.all([refreshHierarchyQueries(queryClient), refreshAfterSchoolWrite(queryClient)]);
 }
 
 /**

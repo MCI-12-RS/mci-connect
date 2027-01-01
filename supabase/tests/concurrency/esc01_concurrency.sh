@@ -179,6 +179,21 @@ check "as duas aceitas, B esperou" "SELECT $(is_ok "$TMP/c3.A") AND $(is_ok "$TM
 check "um registro, o da última (Ausente)" "SELECT count(*) = 1 AND min(status::text) = 'absent' FROM public.school_attendance WHERE class_id = '$K1'"
 check "a Auditoria da B mostra o antes real (present -> absent)" "SELECT count(*) = 1 FROM public.events WHERE entity_id = '$(lesson $K1 1)' AND changes::text LIKE '%\"from\": \"present\"%' AND changes::text LIKE '%\"to\": \"absent\"%'"
 
+# A chamada com o valor que a tela mostrava: $4 é o "expected".
+att_from() { echo "SELECT public.save_attendance('$(lesson "$1" 1)', '[{\"enrollment_id\": \"$(enr "$1" "$2")\", \"status\": \"$3\", \"expected\": {\"status\": $4}}]')"; }
+
+echo "== 3b. Duas chamadas da mesma aula, as duas a partir de \"não lançada\""
+base; enrol $K1 $ALUNO
+run c3b $T1U "$(att_from $K1 $ALUNO absent null)" $G1 "$(att_from $K1 $ALUNO present null)"
+check "A grava, B esperou e recebe attendance_changed" "SELECT $(is_ok "$TMP/c3b.A") AND $(waited "$TMP/c3b.B") AND $(has "$TMP/c3b.B" attendance_changed)"
+check "fica o da primeira (Ausente), com um evento só" "SELECT (SELECT count(*) = 1 AND min(status::text) = 'absent' FROM public.school_attendance WHERE class_id = '$K1') AND (SELECT count(*) = 1 FROM public.events WHERE entity_id = '$(lesson $K1 1)')"
+
+echo "== 3c. As duas pedem a mesma presença"
+base; enrol $K1 $ALUNO
+run c3c $T1U "$(att_from $K1 $ALUNO present null)" $G1 "$(att_from $K1 $ALUNO present null)"
+check "as duas aceitas, B esperou" "SELECT $(is_ok "$TMP/c3c.A") AND $(is_ok "$TMP/c3c.B") AND $(waited "$TMP/c3c.B")"
+check "um registro e um evento só" "SELECT (SELECT count(*) = 1 FROM public.school_attendance WHERE class_id = '$K1') AND (SELECT count(*) = 1 FROM public.events WHERE entity_id = '$(lesson $K1 1)')"
+
 echo "== 4a. Aprovar × excluir a turma (ESC-32)"
 base; enrol $K1 $ALUNO
 run c4a $G1 "$(status $K1 $ALUNO approved)" $G2 "SELECT public.delete_school_class('$K1')"

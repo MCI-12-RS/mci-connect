@@ -102,6 +102,11 @@ describe("useMemberSave: edição (DT-19)", () => {
       ["cells"],
       ["cell_reports"],
       ["dashboard"],
+      ["schools"],
+      ["school_classes"],
+      ["school_enrollments"],
+      ["school_people"],
+      ["member_certifications"],
       ["role-options"],
     ]);
   });

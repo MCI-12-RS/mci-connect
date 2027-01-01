@@ -34,7 +34,10 @@ import { FiltersSheet } from "@/components/filters/FiltersSheet";
 import { MemberFilters, type MemberFiltersHandle } from "@/components/members/MemberFilters";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { KeyRound, Plus, Search, Pencil, Trash2, User } from "lucide-react";
+import { GraduationCap, KeyRound, Plus, Search, Pencil, Trash2, User } from "lucide-react";
+import { MemberSchoolsSheet } from "@/components/schools/MemberSchoolsSheet";
+import type { NamedRef } from "@/lib/schools/certifications";
+import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TABLE_MIN_WIDTH, WIDE_TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useClampPage, useListSearchParams } from "@/hooks/use-list-search-params";
@@ -102,6 +105,8 @@ const Members = () => {
   const [deletingMember, setDeletingMember] = useState<MemberDeletionTarget | null>(null);
   // "Redefinir senha" pela lista (E2.03, P-SEN-20, UX-39).
   const [resettingMember, setResettingMember] = useState<ResetPasswordTarget | null>(null);
+  // "Escolas de {Nome}" (ESC.02, T13).
+  const [schoolsOf, setSchoolsOf] = useState<NamedRef | null>(null);
   const queryClient = useQueryClient();
   // "Novo membro" com a função padrão acima de quem cadastra (RN-19, UXD-2): o bloqueio, e não o formulário.
   const [newMemberBlocked, setNewMemberBlocked] = useState(false);
@@ -191,12 +196,7 @@ const Members = () => {
     setRestoredMember(null);
   };
 
-  const canEditAny = hasPermission("edit_member") || hasPermission("edit_own_data");
-  const canDeleteAny = hasPermission("delete_member");
   const canResetAny = hasPermission("change_member_password");
-  const showActions = canEditAny || canDeleteAny || canResetAny;
-  // Nome, Nível, Liderança, Ministério e Situação; foto e Celular a partir de 1280 px.
-  const columnCount = 5 + (showWideColumns ? 2 : 0) + (showActions ? 1 : 0);
 
   const memberName = (m: Member) => m.name || UNNAMED_MEMBER_LABEL;
   const isSelf = (m: Member) => !!user && m.auth_user_id === user.id;
@@ -231,6 +231,23 @@ const Members = () => {
       ? [{ label: MEMBER_DELETION_TEXTS.deleteAction, icon: Trash2, onSelect: (trigger: HTMLButtonElement | null) => startDeletion(m, trigger) }]
       : []),
   ];
+
+  // Para toda pessoa da lista, também a que não se pode editar (ESC.02, T13). A leitura fica para quando abre.
+  const schoolsButton = (m: Member, className?: string) => (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={className}
+      aria-label={SCHOOLS_TEXTS.memberSchools.sheetTitle(memberName(m))}
+      title={SCHOOLS_TEXTS.memberSchools.sheetTitle(memberName(m))}
+      onClick={(e) => {
+        returnFocus.setOpener(e.currentTarget);
+        setSchoolsOf({ id: m.id, name: memberName(m) });
+      }}
+    >
+      <GraduationCap className="w-4 h-4" aria-hidden="true" />
+    </Button>
+  );
 
   // Contato embaixo do nome no cartão e na tabela estreita: Instagram, e-mail ou celular.
   const contactLine = (m: Member) => {
@@ -314,6 +331,7 @@ const Members = () => {
                 <p className="text-xs text-muted-foreground mt-0.5 break-all">{contactLine(m)}</p>
               </div>
               <div className="ml-auto flex items-center gap-2 shrink-0">
+                {schoolsButton(m, "h-11 w-11")}
                 {canEdit(m) && (
                   <Button
                     variant="ghost"
@@ -459,7 +477,7 @@ const Members = () => {
                     <TableHead>{MEMBERS_LIST_TEXTS.columnLeadership}</TableHead>
                     <TableHead>{MEMBERS_LIST_TEXTS.columnMinistry}</TableHead>
                     <TableHead>{MEMBERS_LIST_TEXTS.columnStatus}</TableHead>
-                    {showActions && <ActionsHead>{MEMBERS_LIST_TEXTS.columnActions}</ActionsHead>}
+                    <ActionsHead>{MEMBERS_LIST_TEXTS.columnActions}</ActionsHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody aria-busy={refreshing}>
@@ -503,43 +521,42 @@ const Members = () => {
                         <TableCell>
                           <MemberStatusBadge active={m.is_active === true} />
                         </TableCell>
-                        {showActions && (
-                          <ActionsCell>
-                            <div className="flex items-center gap-1">
-                              {canEdit(m) && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={MEMBER_DELETION_TEXTS.editLabel(memberName(m))}
-                                  onClick={(e) => handleEdit(m, e.currentTarget)}
-                                >
-                                  <Pencil className="w-4 h-4" aria-hidden="true" />
-                                </Button>
-                              )}
-                              {canReset(m) && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={PASSWORD_ROW_TEXTS.resetRowLabel(memberName(m))}
-                                  title={PASSWORD_ROW_TEXTS.reset}
-                                  onClick={(e) => startReset(m, e.currentTarget)}
-                                >
-                                  <KeyRound className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                                </Button>
-                              )}
-                              {canDelete(m) && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={MEMBER_DELETION_TEXTS.deleteLabel(memberName(m))}
-                                  onClick={(e) => startDeletion(m, e.currentTarget)}
-                                >
-                                  <Trash2 className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                                </Button>
-                              )}
-                            </div>
-                          </ActionsCell>
-                        )}
+                        <ActionsCell>
+                          <div className="flex items-center justify-end gap-1">
+                            {schoolsButton(m)}
+                            {canEdit(m) && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={MEMBER_DELETION_TEXTS.editLabel(memberName(m))}
+                                onClick={(e) => handleEdit(m, e.currentTarget)}
+                              >
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
+                              </Button>
+                            )}
+                            {canReset(m) && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={PASSWORD_ROW_TEXTS.resetRowLabel(memberName(m))}
+                                title={PASSWORD_ROW_TEXTS.reset}
+                                onClick={(e) => startReset(m, e.currentTarget)}
+                              >
+                                <KeyRound className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                              </Button>
+                            )}
+                            {canDelete(m) && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={MEMBER_DELETION_TEXTS.deleteLabel(memberName(m))}
+                                onClick={(e) => startDeletion(m, e.currentTarget)}
+                              >
+                                <Trash2 className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
+                        </ActionsCell>
                       </TableRow>
                     ))}
                 </TableBody>
@@ -614,6 +631,15 @@ const Members = () => {
         >
           <p>{RULE_TEXTS.defaultRoleNotCovered}</p>
         </BlockedActionDialog>
+
+        {schoolsOf && (
+          <MemberSchoolsSheet
+            key={schoolsOf.id}
+            member={schoolsOf}
+            onClose={() => setSchoolsOf(null)}
+            onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+          />
+        )}
 
         {resettingMember && (
           <ResetPasswordDialog

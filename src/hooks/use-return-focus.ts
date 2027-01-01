@@ -12,6 +12,12 @@ export interface ReturnFocus {
   trackFocus: (element: HTMLElement | null) => void;
 }
 
+/** Outro diálogo está aberto por cima do elemento: a confirmação que virou bloqueio, a ficha que abriu a remoção. */
+function isBehindOpenDialog(element: HTMLElement): boolean {
+  const dialogs = [...document.querySelectorAll("[role='dialog'][data-state='open'], [role='alertdialog'][data-state='open']")];
+  return dialogs.length > 0 && !dialogs.some((dialog) => dialog.contains(element));
+}
+
 /**
  * Devolve o foco a quem abriu um diálogo de uma lista (E2.01, Acessibilidade;
  * WCAG 2.4.3). Os diálogos das listas abrem por estado, sem o `Trigger` do
@@ -39,6 +45,8 @@ export function useReturnFocus(searchRef: RefObject<HTMLElement>, listData: unkn
     (event: Event) => {
       event.preventDefault();
       const target = opener.current;
+      // Um diálogo deu lugar a outro: quem abriu continua guardado até o último fechar.
+      if (target?.isConnected && isBehindOpenDialog(target)) return;
       opener.current = null;
       if (target?.isConnected) {
         target.focus();

@@ -13,6 +13,10 @@ import MemberForm from "./MemberForm";
 // 400/403 da `create-user-admin`).
 
 const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@/components/members/MemberSchoolsSection", async () => {
+  const { MemberSchoolsSectionStub } = await import("@/test/member-schools-stub");
+  return { MemberSchoolsSection: MemberSchoolsSectionStub };
+});
 vi.mock("@/components/RecordAuthorship", async () => {
   const { RecordAuthorshipStub } = await import("@/test/record-authorship-stub");
   return { RecordAuthorship: RecordAuthorshipStub };

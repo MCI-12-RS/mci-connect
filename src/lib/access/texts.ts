@@ -31,6 +31,8 @@ export const MENU_TEXTS = {
   cells: "Células",
   reports: "Relatórios",
   ministries: "Ministérios",
+  schools: "Escolas",
+  classes: "Turmas",
   roles: "Funções",
   events: "Auditoria",
   noRole: "Sem função",
@@ -57,6 +59,8 @@ export const SCREEN_TITLES = {
   cells: "Células",
   cellReports: "Relatórios de Células",
   ministries: "Ministérios",
+  schools: "Escolas",
+  classes: "Turmas",
   roles: "Funções",
   events: "Auditoria",
 } as const;
@@ -212,6 +216,8 @@ export const ROLE_TEXTS = {
   checkedCount: (count: number) => (count === 1 ? "1 marcada" : `${count} marcadas`),
   /** O aviso do P121 (E2.13, RN-01): a exportação sem a lista de Relatórios. */
   exportNeedsReportsList: "Para valer, a função também precisa de uma permissão que mostre Relatórios.",
+  /** O aviso da T20 (ESC.02): "Criar Escolas" sem "Gerenciar Escolas". */
+  createSchoolsNeedsManage: "Esta permissão não libera nada sem Gerenciar.",
   scopeNote: "Fora a Auditoria, todas as permissões valem só para o que a pessoa vê.",
   defaultLabel: "Função padrão",
   defaultHint: "Novos membros recebem esta função quando quem cadastra não escolhe outra.",
