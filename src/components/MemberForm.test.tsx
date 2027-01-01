@@ -11,6 +11,10 @@ import MemberForm from "./MemberForm";
 // opções chegam depois de o formulário abrir; a função atual do membro não
 // pode se perder nesse meio tempo.
 
+vi.mock("@/components/members/MemberSchoolsSection", async () => {
+  const { MemberSchoolsSectionStub } = await import("@/test/member-schools-stub");
+  return { MemberSchoolsSection: MemberSchoolsSectionStub };
+});
 vi.mock("@/components/RecordAuthorship", async () => {
   const { RecordAuthorshipStub } = await import("@/test/record-authorship-stub");
   return { RecordAuthorship: RecordAuthorshipStub };

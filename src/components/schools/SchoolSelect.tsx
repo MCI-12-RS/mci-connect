@@ -20,23 +20,25 @@ interface SchoolSelectProps extends CommonProps {
   activeOnly?: boolean;
   isClearable?: boolean;
   noResultsLabel?: string;
+  /** Como cada escola aparece (a já concluída desabilitada, na certificação). */
+  option?: (school: SchoolOptionRow) => SelectOption;
   "aria-required"?: boolean;
 }
 
 /** Seletor de uma escola, com a busca no servidor (a escola da turma e o filtro de Turmas). */
-export function SchoolSelect({ value, onChange, activeOnly = false, noResultsLabel, ...props }: SchoolSelectProps) {
+export function SchoolSelect({ value, onChange, activeOnly = false, noResultsLabel, option = toOption, ...props }: SchoolSelectProps) {
   const search = useSelectSearch();
   const query = useSchoolOptions({ search: search.term, enabled: search.isMenuOpen, activeOnly });
-  const pagination = useOptionsPagination(query, toOption);
+  const pagination = useOptionsPagination(query, option);
   return (
     <PaginatedSelect
       {...props}
       search={search}
       pagination={pagination}
       value={value ? { value: value.id, label: value.name } : null}
-      onChange={(option) => {
+      onChange={(chosen) => {
         const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-        onChange(option ? (rows.find((school) => school.id === option.value) ?? null) : null);
+        onChange(chosen ? (rows.find((school) => school.id === chosen.value) ?? null) : null);
       }}
       noResultsLabel={noResultsLabel ?? SCHOOLS_TEXTS.schoolForm.noSchools}
     />

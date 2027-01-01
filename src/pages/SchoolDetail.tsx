@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Info, PauseCircle, Pencil, PlayCircle, Plus, Trash2 } from "lucide-react";
+import { Award, Info, PauseCircle, Pencil, PlayCircle, Plus, Trash2 } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import RowActionsMenu, { type RowAction } from "@/components/RowActionsMenu";
 import { DetailSection } from "@/components/cells/detail/DetailSection";
 import { ClassForm } from "@/components/schools/ClassForm";
+import { GrantCertificationForm } from "@/components/schools/GrantCertificationForm";
 import { ClassCard } from "@/components/schools/ClassLists";
 import { SchoolStatusBadge } from "@/components/schools/SchoolBadges";
 import { DeleteSchoolFlow, SetSchoolActiveFlow } from "@/components/schools/SchoolFlows";
@@ -22,6 +23,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
+import { FROM_DETAIL_STATE, rememberOpened } from "@/hooks/use-list-return-focus";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useClassesOfSchool } from "@/hooks/use-school-classes";
 import { useSchool } from "@/hooks/use-schools";
@@ -37,7 +39,7 @@ import { cn } from "@/lib/utils";
 
 const TEXTS = SCHOOLS_TEXTS.school;
 
-type SchoolDialog = "edit" | "active" | "delete" | "new_class";
+type SchoolDialog = "edit" | "active" | "delete" | "new_class" | "grant";
 
 /** As turmas da escola (T2): todas para o gestor e as que o professor leciona; sem nenhuma, só o gestor vê a seção. */
 function SchoolClasses({ school, canManage, onNewClass }: { school: SchoolDetailRow; canManage: boolean; onNewClass: (opener: HTMLElement) => void }) {
@@ -104,6 +106,10 @@ const SchoolDetail = () => {
   else if (!valid || query.data === null) view = "not_found";
   else if (query.isError) view = "error";
   const headingRef = useHeadingFocus(view);
+  const found = view === "ready";
+  useEffect(() => {
+    if (found) rememberOpened("schools", id);
+  }, [found, id]);
   const returnFocus = useReturnFocus(headingRef, query.data);
   const back = <BackToList path={SCHOOLS_PATH} label={TEXTS.back} />;
 
@@ -136,7 +142,7 @@ const SchoolDetail = () => {
     setLeaving(true);
     queryClient.removeQueries({ queryKey: ["schools", "list"] });
     if (cameFromList(location.state)) navigate(-1);
-    else navigate(SCHOOLS_PATH);
+    else navigate(SCHOOLS_PATH, { state: FROM_DETAIL_STATE });
     void refreshAfterSchoolWrite(queryClient);
   };
 
@@ -157,7 +163,6 @@ const SchoolDetail = () => {
     <AppLayout>
       <div className="space-y-6">
         <SchoolColorBand primary={school.primary_color} secondary={school.secondary_color} />
-        {/* Encaixe da tarefa 5 (T13): "Conceder certificação" (gestor) entra em `actions`, ao lado do "⋯". */}
         <RecordHeader
           ref={headingRef}
           back={back}
@@ -165,6 +170,12 @@ const SchoolDetail = () => {
           badge={school.is_active === false && <SchoolStatusBadge active={false} />}
           actions={actions.length > 0 && <RowActionsMenu label={SCHOOLS_TEXTS.actionsLabel(school.name ?? "")} actions={actions} />}
         />
+        {canManage && (
+          <Button type="button" variant="outline" className="h-11 w-full sm:w-auto md:h-9" onClick={(event) => open("grant")(event.currentTarget)}>
+            <Award className="h-4 w-4" aria-hidden="true" />
+            {SCHOOLS_TEXTS.memberSchools.grant}
+          </Button>
+        )}
         {canManage && school.is_active === false && (
           <Alert role="note">
             <Info className="h-4 w-4" aria-hidden="true" />
@@ -219,6 +230,13 @@ const SchoolDetail = () => {
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           onDeleted={afterDeleted}
           onDeactivate={() => setDialog("active")}
+        />
+      )}
+      {dialog === "grant" && (
+        <GrantCertificationForm
+          school={{ id: school.id ?? "", name: school.name ?? "" }}
+          onClose={close}
+          onCloseAutoFocus={returnFocus.onCloseAutoFocus}
         />
       )}
       {dialog === "new_class" && (

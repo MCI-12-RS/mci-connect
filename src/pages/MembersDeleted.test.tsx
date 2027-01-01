@@ -13,6 +13,10 @@ import MembersDeleted from "./MembersDeleted";
 // resultado com "Definir líder" (UX-22); a recusa (UX-23) e o aviso de quem
 // já não está excluído (UX-24).
 
+vi.mock("@/components/members/MemberSchoolsSection", async () => {
+  const { MemberSchoolsSectionStub } = await import("@/test/member-schools-stub");
+  return { MemberSchoolsSection: MemberSchoolsSectionStub };
+});
 vi.mock("@/integrations/supabase/client", async () => {
   const { fakeSupabase } = await import("@/test/fake-supabase");
   return { supabase: fakeSupabase };
