@@ -29,6 +29,8 @@ export const AUTHORSHIP_TEXTS = {
   authorNotRecorded: " · autor não registrado",
   dateNotRecorded: " · data não registrada",
   system: "Sistema",
+  /** A inscrição sem login (INS.01). */
+  registrationPage: "Página de inscrição",
   /** O nome do legado com a marca (RN-10). "AdminUser" vira "Administrador" antes (RN-10 b). */
   legacy: (name: string) => `${name} (sistema anterior)`,
   legacyAdmin: "Administrador",
@@ -139,6 +141,41 @@ export const AUDIT_TEXTS = {
     teachersAddedCount: (count: number) => (count === 1 ? "1 professor incluído" : `${count} professores incluídos`),
     teachersRemovedCount: (count: number) => (count === 1 ? "1 professor retirado" : `${count} professores retirados`),
     studentsCount: (count: number) => (count === 1 ? "1 aluno" : `${count} alunos`),
+  },
+  /** A configuração das inscrições (INS.01), no evento da turma ou do evento. */
+  registrations: {
+    title: "Configuração das inscrições",
+    summary: "Inscrições",
+    item: (label: string, value: string) => `${label}: ${value}`,
+    change: (from: string, to: string) => `de ${from} para ${to}`,
+    priceUntil: (amount: string, date: string) => `${amount} até ${date}`,
+    fields: {
+      is_open: "Receber inscrições pelo app",
+      enrollment_mode: "Matrícula",
+      gender: "Sexo",
+      min_age: "Idade mínima",
+      max_age: "Idade máxima",
+      accepts_guests: "Aceita convidados",
+      capacity: "Vagas",
+      deadline: "Prazo de inscrição",
+      prices: "Valores",
+      methods: "Meios de pagamento",
+      max_installments: "Máximo de parcelas",
+      installments_above: "Parcelar só acima de",
+      fee_mode: "Taxa",
+    },
+    values: {
+      automatic: "Automática",
+      approval: "Com aprovação",
+      M: "Homens",
+      F: "Mulheres",
+      pix: "Pix",
+      credit_card: "Cartão de crédito",
+      add: "Somada ao valor",
+      absorb: "Absorvida pela igreja",
+    },
+    /** O que o vazio quer dizer, onde não é "(vazio)". */
+    emptyValue: { gender: "Todos", capacity: "sem limite" } as Partial<Record<string, string>>,
   },
   /** A exportação dos relatórios (E2.13, T10). */
   exportEvent: {

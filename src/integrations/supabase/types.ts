@@ -536,6 +536,166 @@ export type Database = {
           },
         ]
       }
+      church_events: {
+        Row: {
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          created_by: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy: string | null
+          description: string
+          ends_at: string | null
+          id: string
+          image_path: string | null
+          location: string | null
+          receipt_prefix: string | null
+          starts_at: string
+          title: string
+          updated_at: string | null
+          updated_by: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy: string | null
+        }
+        Insert: {
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          description: string
+          ends_at?: string | null
+          id?: string
+          image_path?: string | null
+          location?: string | null
+          receipt_prefix?: string | null
+          starts_at: string
+          title: string
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Update: {
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          description?: string
+          ends_at?: string | null
+          id?: string
+          image_path?: string | null
+          location?: string | null
+          receipt_prefix?: string | null
+          starts_at?: string
+          title?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "church_events_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "church_events_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           action: Database["public"]["Enums"]["event_action"]
@@ -1029,6 +1189,470 @@ export type Database = {
           },
           {
             foreignKeyName: "members_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      receipts: {
+        Row: {
+          amount: number
+          issued_at: string
+          method: Database["public"]["Enums"]["receipt_method"]
+          number: string
+          registration_id: string
+        }
+        Insert: {
+          amount: number
+          issued_at?: string
+          method: Database["public"]["Enums"]["receipt_method"]
+          number: string
+          registration_id: string
+        }
+        Update: {
+          amount?: number
+          issued_at?: string
+          method?: Database["public"]["Enums"]["receipt_method"]
+          number?: string
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipts_registration_id_fkey"
+            columns: ["registration_id"]
+            isOneToOne: true
+            referencedRelation: "registrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registration_prices: {
+        Row: {
+          amount: number
+          position: number
+          settings_id: string
+          until: string | null
+        }
+        Insert: {
+          amount: number
+          position: number
+          settings_id: string
+          until?: string | null
+        }
+        Update: {
+          amount?: number
+          position?: number
+          settings_id?: string
+          until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_prices_settings_id_fkey"
+            columns: ["settings_id"]
+            isOneToOne: false
+            referencedRelation: "registration_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registration_settings: {
+        Row: {
+          accepts_guests: boolean
+          capacity: number | null
+          class_id: string | null
+          deadline: string | null
+          enrollment_mode:
+            | Database["public"]["Enums"]["class_enrollment_mode"]
+            | null
+          event_id: string | null
+          fee_mode: Database["public"]["Enums"]["payment_fee_mode"] | null
+          gender: string | null
+          id: string
+          installments_above: number | null
+          is_open: boolean
+          max_age: number | null
+          max_installments: number | null
+          methods: Database["public"]["Enums"]["payment_method"][]
+          min_age: number | null
+        }
+        Insert: {
+          accepts_guests?: boolean
+          capacity?: number | null
+          class_id?: string | null
+          deadline?: string | null
+          enrollment_mode?:
+            | Database["public"]["Enums"]["class_enrollment_mode"]
+            | null
+          event_id?: string | null
+          fee_mode?: Database["public"]["Enums"]["payment_fee_mode"] | null
+          gender?: string | null
+          id?: string
+          installments_above?: number | null
+          is_open?: boolean
+          max_age?: number | null
+          max_installments?: number | null
+          methods?: Database["public"]["Enums"]["payment_method"][]
+          min_age?: number | null
+        }
+        Update: {
+          accepts_guests?: boolean
+          capacity?: number | null
+          class_id?: string | null
+          deadline?: string | null
+          enrollment_mode?:
+            | Database["public"]["Enums"]["class_enrollment_mode"]
+            | null
+          event_id?: string | null
+          fee_mode?: Database["public"]["Enums"]["payment_fee_mode"] | null
+          gender?: string | null
+          id?: string
+          installments_above?: number | null
+          is_open?: boolean
+          max_age?: number | null
+          max_installments?: number | null
+          methods?: Database["public"]["Enums"]["payment_method"][]
+          min_age?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_settings_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: true
+            referencedRelation: "school_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registration_settings_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: true
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registration_settings_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "church_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registrations: {
+        Row: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          cell_id: string | null
+          channel: Database["public"]["Enums"]["registration_channel"]
+          class_id: string | null
+          confirmed_at: string | null
+          consent_at: string | null
+          consent_version: string | null
+          created_at: string
+          created_by: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy: string | null
+          declared_guest: boolean
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy: string | null
+          enrollment_id: string | null
+          enrollment_step:
+            | Database["public"]["Enums"]["registration_enrollment_step"]
+            | null
+          event_id: string | null
+          expires_at: string | null
+          id: string
+          informed_name: string | null
+          member_id: string
+          ministry_g12_id: string | null
+          registered_by: string | null
+          status: Database["public"]["Enums"]["registration_status"]
+          step_reason: string | null
+          updated_at: string | null
+          updated_by: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy: string | null
+        }
+        Insert: {
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cell_id?: string | null
+          channel: Database["public"]["Enums"]["registration_channel"]
+          class_id?: string | null
+          confirmed_at?: string | null
+          consent_at?: string | null
+          consent_version?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          declared_guest?: boolean
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          enrollment_id?: string | null
+          enrollment_step?:
+            | Database["public"]["Enums"]["registration_enrollment_step"]
+            | null
+          event_id?: string | null
+          expires_at?: string | null
+          id: string
+          informed_name?: string | null
+          member_id: string
+          ministry_g12_id?: string | null
+          registered_by?: string | null
+          status?: Database["public"]["Enums"]["registration_status"]
+          step_reason?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Update: {
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cell_id?: string | null
+          channel?: Database["public"]["Enums"]["registration_channel"]
+          class_id?: string | null
+          confirmed_at?: string | null
+          consent_at?: string | null
+          consent_version?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          declared_guest?: boolean
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          enrollment_id?: string | null
+          enrollment_step?:
+            | Database["public"]["Enums"]["registration_enrollment_step"]
+            | null
+          event_id?: string | null
+          expires_at?: string | null
+          id?: string
+          informed_name?: string | null
+          member_id?: string
+          ministry_g12_id?: string | null
+          registered_by?: string | null
+          status?: Database["public"]["Enums"]["registration_status"]
+          step_reason?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registrations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_cell_id_fkey"
+            columns: ["cell_id"]
+            isOneToOne: false
+            referencedRelation: "cells"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_cell_id_fkey"
+            columns: ["cell_id"]
+            isOneToOne: false
+            referencedRelation: "cells_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_cell_id_fkey"
+            columns: ["cell_id"]
+            isOneToOne: false
+            referencedRelation: "cells_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_enrollment_fkey"
+            columns: ["enrollment_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "registrations_enrollment_fkey"
+            columns: ["enrollment_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments_view"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "registrations_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "church_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_ministry_g12_id_fkey"
+            columns: ["ministry_g12_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_ministry_g12_id_fkey"
+            columns: ["ministry_g12_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_ministry_g12_id_fkey"
+            columns: ["ministry_g12_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_registered_by_fkey"
+            columns: ["registered_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_registered_by_fkey"
+            columns: ["registered_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_registered_by_fkey"
+            columns: ["registered_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "members_view"
@@ -1733,9 +2357,11 @@ export type Database = {
           deleted_by_legacy: string | null
           description: string | null
           id: string
+          image_path: string | null
           is_active: boolean
           name: string
           primary_color: string | null
+          receipt_prefix: string | null
           secondary_color: string | null
           updated_at: string | null
           updated_by: string | null
@@ -1753,9 +2379,11 @@ export type Database = {
           deleted_by_legacy?: string | null
           description?: string | null
           id?: string
+          image_path?: string | null
           is_active?: boolean
           name: string
           primary_color?: string | null
+          receipt_prefix?: string | null
           secondary_color?: string | null
           updated_at?: string | null
           updated_by?: string | null
@@ -1773,9 +2401,11 @@ export type Database = {
           deleted_by_legacy?: string | null
           description?: string | null
           id?: string
+          image_path?: string | null
           is_active?: boolean
           name?: string
           primary_color?: string | null
+          receipt_prefix?: string | null
           secondary_color?: string | null
           updated_at?: string | null
           updated_by?: string | null
@@ -2858,9 +3488,11 @@ export type Database = {
           end_date: string | null
           failed_count: number | null
           has_open_lesson: boolean | null
+          has_registrations: boolean | null
           id: string | null
           in_progress_count: number | null
           is_closed: boolean | null
+          is_paid: boolean | null
           lessons_count: number | null
           location: string | null
           materials: string | null
@@ -2868,6 +3500,10 @@ export type Database = {
           meeting_time: string | null
           meeting_weekday: number | null
           name: string | null
+          registrations_awaiting_approval_count: number | null
+          registrations_enabled: boolean | null
+          registrations_pending_enrollment_count: number | null
+          registrations_pending_payment_count: number | null
           school_id: string | null
           school_is_active: boolean | null
           school_locked: boolean | null
@@ -2920,6 +3556,7 @@ export type Database = {
           fallback_class_name: string | null
           id: string | null
           is_certification_source: boolean | null
+          is_direct: boolean | null
           is_self: boolean | null
           lesson_states:
             | Database["public"]["Enums"]["school_lesson_state"][]
@@ -2990,7 +3627,9 @@ export type Database = {
           created_by_kind: Database["public"]["Enums"]["author_kind"] | null
           created_by_name: string | null
           description: string | null
+          has_open_registrations: boolean | null
           id: string | null
+          image_path: string | null
           is_active: boolean | null
           lesson_titles: string[] | null
           lessons_count: number | null
@@ -2999,6 +3638,7 @@ export type Database = {
           prerequisite_ids: string[] | null
           prerequisite_names: string[] | null
           primary_color: string | null
+          receipt_prefix: string | null
           required_by_names: string[] | null
           search_text: string | null
           secondary_color: string | null
@@ -3092,6 +3732,8 @@ export type Database = {
       }
       can_assign_role: { Args: { _role_id: string }; Returns: boolean }
       can_submit_report: { Args: { _cell_id: string }; Returns: boolean }
+      cancel_church_event: { Args: { _id: string }; Returns: Json }
+      cancel_class_registrations: { Args: { _class_id: string }; Returns: Json }
       cell_default_type: { Args: never; Returns: string }
       cell_filter_names: {
         Args: {
@@ -3427,6 +4069,45 @@ export type Database = {
         }
         Returns: string
       }
+      church_events_list: {
+        Args: { _ended?: boolean; _limit?: number; _offset?: number }
+        Returns: {
+          amount: number
+          blocked_code: string
+          ends_at: string
+          id: string
+          image_path: string
+          is_cancelled: boolean
+          last_day: string
+          location: string
+          my_status: Database["public"]["Enums"]["registration_status"]
+          seats_left: number
+          starts_at: string
+          title: string
+          total_count: number
+        }[]
+      }
+      class_registrations_teacher_list: {
+        Args: {
+          _class_id: string
+          _limit?: number
+          _offset?: number
+          _patterns?: string[]
+          _statuses?: Database["public"]["Enums"]["registration_status"][]
+          _steps?: Database["public"]["Enums"]["registration_enrollment_step"][]
+        }
+        Returns: {
+          created_at: string
+          enrollment_step: Database["public"]["Enums"]["registration_enrollment_step"]
+          id: string
+          is_self: boolean
+          member_deleted: boolean
+          member_in_consolidation: boolean
+          member_name: string
+          status: Database["public"]["Enums"]["registration_status"]
+          total_count: number
+        }[]
+      }
       close_school_class: { Args: { _class_id: string }; Returns: undefined }
       conclude_consolidation: {
         Args: { _leader_id: string; _member_id: string }
@@ -3546,6 +4227,7 @@ export type Database = {
       default_role_id: { Args: never; Returns: string }
       delete_cell: { Args: { _cell_id: string }; Returns: undefined }
       delete_cell_report: { Args: { _report_id: string }; Returns: undefined }
+      delete_church_event: { Args: { _id: string }; Returns: undefined }
       delete_consolidation_person: {
         Args: { _member_id: string }
         Returns: undefined
@@ -3571,6 +4253,27 @@ export type Database = {
       first_distinct_ids: {
         Args: { _ids: string[]; _max: number }
         Returns: string[]
+      }
+      g12_cell_options: {
+        Args: {
+          _g12_id: string
+          _limit?: number
+          _offset?: number
+          _patterns?: string[]
+        }
+        Returns: {
+          cell_id: string
+          leader_name: string
+          meeting_day: string
+          neighborhood: string
+        }[]
+      }
+      g12_couple_options: {
+        Args: { _limit?: number; _offset?: number; _patterns?: string[] }
+        Returns: {
+          g12_id: string
+          name: string
+        }[]
       }
       grant_certification: {
         Args: {
@@ -3754,6 +4457,41 @@ export type Database = {
           must_change_password: boolean
         }[]
       }
+      my_registrations: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _statuses?: Database["public"]["Enums"]["registration_status"][]
+        }
+        Returns: {
+          amount: number
+          created_at: string
+          end_date: string
+          enrollment_id: string
+          enrollment_step: Database["public"]["Enums"]["registration_enrollment_step"]
+          expires_at: string
+          is_direct: boolean
+          is_self: boolean
+          kind: Database["public"]["Enums"]["registration_target"]
+          made_by: string
+          name: string
+          person_name: string
+          receipt_method: Database["public"]["Enums"]["receipt_method"]
+          receipt_number: string
+          registration_id: string
+          school_name: string
+          start_date: string
+          starts_at: string
+          status: Database["public"]["Enums"]["registration_status"]
+          target_id: string
+        }[]
+      }
+      my_registrations_count: {
+        Args: {
+          _statuses?: Database["public"]["Enums"]["registration_status"][]
+        }
+        Returns: number
+      }
       normalize_digits: { Args: { _value: string }; Returns: string }
       normalize_email: { Args: { _value: string }; Returns: string }
       normalize_meeting_time: { Args: { _t: string }; Returns: string }
@@ -3762,6 +4500,7 @@ export type Database = {
       person_options: {
         Args: {
           _class_id?: string
+          _event_id?: string
           _limit?: number
           _offset?: number
           _patterns?: string[]
@@ -3771,17 +4510,165 @@ export type Database = {
         Returns: {
           already_certified: boolean
           already_in_class: boolean
+          block_code: string
+          block_message: string
           in_consolidation: boolean
           in_progress_class_name: string
           last_failed_class_name: string
           member_id: string
           missing_prerequisites: string[]
           name: string
+          registered_elsewhere: boolean
+          registration_status: Database["public"]["Enums"]["registration_status"]
           teacher_of_class: boolean
         }[]
       }
       placeholder_email_domain: { Args: never; Returns: string }
       placeholder_email_domains: { Args: never; Returns: string[] }
+      registration_approve: { Args: { _ids: string[] }; Returns: number }
+      registration_cancel: { Args: { _id: string }; Returns: undefined }
+      registration_config: {
+        Args: {
+          _id?: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+        }
+        Returns: Json
+      }
+      registration_cpf_check: { Args: { _cpf: string }; Returns: Json }
+      registration_page: {
+        Args: {
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+        }
+        Returns: Json
+      }
+      registration_public_identify: {
+        Args: {
+          _birth_date: string
+          _cpf: string
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+          _origin: string
+        }
+        Returns: Json
+      }
+      registration_public_options: {
+        Args: {
+          _g12_id?: string
+          _limit?: number
+          _offset?: number
+          _patterns?: string[]
+          _token: string
+          _what: string
+        }
+        Returns: Json
+      }
+      registration_public_page: {
+        Args: {
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+        }
+        Returns: Json
+      }
+      registration_public_status: {
+        Args: {
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+          _token: string
+        }
+        Returns: Json
+      }
+      registration_public_submit: {
+        Args: {
+          _consent_version: string
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+          _origin: string
+          _person: Json
+          _registration_id: string
+          _token: string
+        }
+        Returns: Json
+      }
+      registration_receipt: { Args: { _id: string }; Returns: Json }
+      registration_refuse: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      registration_submit: {
+        Args: {
+          _channel: Database["public"]["Enums"]["registration_channel"]
+          _consent_version?: string
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+          _member_id?: string
+          _person?: Json
+          _target_id: string
+        }
+        Returns: Json
+      }
+      registration_target_summary: {
+        Args: {
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+        }
+        Returns: Json
+      }
+      registrations_list: {
+        Args: {
+          _cell_ids?: string[]
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+          _limit?: number
+          _offset?: number
+          _patterns?: string[]
+          _statuses?: Database["public"]["Enums"]["registration_status"][]
+          _steps?: Database["public"]["Enums"]["registration_enrollment_step"][]
+        }
+        Returns: {
+          amount: number
+          cancel_reason: string
+          cancelled_at: string
+          cancelled_by_name: string
+          cell_id: string
+          cell_leader_name: string
+          cell_meeting_day: string
+          cell_neighborhood: string
+          channel: Database["public"]["Enums"]["registration_channel"]
+          confirmed_at: string
+          created_at: string
+          declared_guest: boolean
+          enrollment_id: string
+          enrollment_status: Database["public"]["Enums"]["school_enrollment_status"]
+          enrollment_step: Database["public"]["Enums"]["registration_enrollment_step"]
+          expires_at: string
+          id: string
+          is_self: boolean
+          member_cpf: string
+          member_deleted: boolean
+          member_id: string
+          member_in_consolidation: boolean
+          member_name: string
+          ministry_name: string
+          receipt_method: Database["public"]["Enums"]["receipt_method"]
+          receipt_number: string
+          refund_due: boolean
+          registered_by_name: string
+          status: Database["public"]["Enums"]["registration_status"]
+          step_reason: string
+        }[]
+      }
+      registrations_list_count: {
+        Args: {
+          _cell_ids?: string[]
+          _id: string
+          _kind: Database["public"]["Enums"]["registration_target"]
+          _patterns?: string[]
+          _statuses?: Database["public"]["Enums"]["registration_status"][]
+          _steps?: Database["public"]["Enums"]["registration_enrollment_step"][]
+        }
+        Returns: number
+      }
       remove_enrollment: {
         Args: { _enrollment_id: string }
         Returns: undefined
@@ -3819,6 +4706,20 @@ export type Database = {
           report_id: string
         }[]
       }
+      save_church_event: {
+        Args: {
+          _description: string
+          _ends_at: string
+          _id: string
+          _image_path: string
+          _location: string
+          _receipt_prefix: string
+          _registration: Json
+          _starts_at: string
+          _title: string
+        }
+        Returns: string
+      }
       save_class_lessons: {
         Args: { _class_id: string; _lessons: Json }
         Returns: undefined
@@ -3842,10 +4743,12 @@ export type Database = {
         Args: {
           _description: string
           _id: string
+          _image_path?: string
           _lesson_titles: string[]
           _name: string
           _prerequisite_ids: string[]
           _primary_color: string
+          _receipt_prefix?: string
           _secondary_color: string
         }
         Returns: string
@@ -3859,11 +4762,32 @@ export type Database = {
           _meeting_day: string
           _meeting_time: string
           _name: string
+          _registration?: Json
           _school_id: string
           _start_date: string
           _teacher_ids: string[]
         }
         Returns: string
+      }
+      school_open_classes: {
+        Args: { _school_id: string }
+        Returns: {
+          amount: number
+          amount_until: string
+          blocked_code: string
+          blocked_message: string
+          end_date: string
+          id: string
+          last_day: string
+          location: string
+          meeting_day: string
+          meeting_time: string
+          name: string
+          next_amount: number
+          seats_left: number
+          start_date: string
+          teacher_names: string[]
+        }[]
       }
       search_normalize: { Args: { _value: string }; Returns: string }
       server_weeks: {
@@ -3974,7 +4898,12 @@ export type Database = {
       weekday_index: { Args: { _meeting_day: string }; Returns: number }
     }
     Enums: {
-      author_kind: "member" | "system" | "legacy" | "unknown"
+      author_kind:
+        | "member"
+        | "system"
+        | "legacy"
+        | "unknown"
+        | "registration_page"
       cell_filter_person: "leader" | "g12"
       cell_report_status:
         | "sent_held"
@@ -3984,6 +4913,7 @@ export type Database = {
         | "next_week"
         | "no_meeting_day"
       certification_source: "enrollment" | "manual"
+      class_enrollment_mode: "automatic" | "approval"
       event_action:
         | "create"
         | "update"
@@ -4000,7 +4930,7 @@ export type Database = {
         | "password_change_blocked"
         | "password_change_required"
         | "export"
-      event_actor_kind: "member" | "system" | "none"
+      event_actor_kind: "member" | "system" | "none" | "registration_page"
       event_entity:
         | "member"
         | "cell"
@@ -4013,6 +4943,8 @@ export type Database = {
         | "school_enrollment"
         | "school_attendance"
         | "member_certification"
+        | "church_event"
+        | "registration"
       member_cell_link: "leader" | "timothy" | "host" | "attendee" | "none"
       member_leadership_status: "with_leader" | "no_leadership" | "pastor"
       member_registration_source:
@@ -4020,6 +4952,8 @@ export type Database = {
         | "class_registration"
         | "event_registration"
         | "legacy_import"
+      payment_fee_mode: "add" | "absorb"
+      payment_method: "pix" | "credit_card"
       permission_action:
         | "create_member"
         | "view_members"
@@ -4050,7 +4984,22 @@ export type Database = {
         | "create_schools"
         | "manage_schools"
         | "manage_consolidation"
-      person_option_purpose: "student" | "teacher" | "certification"
+        | "create_events"
+        | "manage_events"
+      person_option_purpose:
+        | "student"
+        | "teacher"
+        | "certification"
+        | "registration"
+      receipt_method: "free" | "exempt" | "pix" | "credit_card"
+      registration_channel: "self" | "other" | "public" | "staff"
+      registration_enrollment_step: "awaiting_approval" | "pending" | "enrolled"
+      registration_status:
+        | "pending_payment"
+        | "confirmed"
+        | "expired"
+        | "cancelled"
+      registration_target: "class" | "event"
       report_launch_status:
         | "can_submit"
         | "already_sent"
@@ -4192,7 +5141,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      author_kind: ["member", "system", "legacy", "unknown"],
+      author_kind: [
+        "member",
+        "system",
+        "legacy",
+        "unknown",
+        "registration_page",
+      ],
       cell_filter_person: ["leader", "g12"],
       cell_report_status: [
         "sent_held",
@@ -4203,6 +5158,7 @@ export const Constants = {
         "no_meeting_day",
       ],
       certification_source: ["enrollment", "manual"],
+      class_enrollment_mode: ["automatic", "approval"],
       event_action: [
         "create",
         "update",
@@ -4220,7 +5176,7 @@ export const Constants = {
         "password_change_required",
         "export",
       ],
-      event_actor_kind: ["member", "system", "none"],
+      event_actor_kind: ["member", "system", "none", "registration_page"],
       event_entity: [
         "member",
         "cell",
@@ -4233,6 +5189,8 @@ export const Constants = {
         "school_enrollment",
         "school_attendance",
         "member_certification",
+        "church_event",
+        "registration",
       ],
       member_cell_link: ["leader", "timothy", "host", "attendee", "none"],
       member_leadership_status: ["with_leader", "no_leadership", "pastor"],
@@ -4242,6 +5200,8 @@ export const Constants = {
         "event_registration",
         "legacy_import",
       ],
+      payment_fee_mode: ["add", "absorb"],
+      payment_method: ["pix", "credit_card"],
       permission_action: [
         "create_member",
         "view_members",
@@ -4272,8 +5232,29 @@ export const Constants = {
         "create_schools",
         "manage_schools",
         "manage_consolidation",
+        "create_events",
+        "manage_events",
       ],
-      person_option_purpose: ["student", "teacher", "certification"],
+      person_option_purpose: [
+        "student",
+        "teacher",
+        "certification",
+        "registration",
+      ],
+      receipt_method: ["free", "exempt", "pix", "credit_card"],
+      registration_channel: ["self", "other", "public", "staff"],
+      registration_enrollment_step: [
+        "awaiting_approval",
+        "pending",
+        "enrolled",
+      ],
+      registration_status: [
+        "pending_payment",
+        "confirmed",
+        "expired",
+        "cancelled",
+      ],
+      registration_target: ["class", "event"],
       report_launch_status: [
         "can_submit",
         "already_sent",

@@ -4,7 +4,7 @@
 // se as chaves, a ordem ou o "mostra valor" divergirem.
 
 import { formatCurrency } from "@/lib/format";
-import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
+import { formatIsoDateBr, formatSpDateTime } from "@/lib/dates/sao-paulo";
 import { AUDIT_TEXTS } from "@/lib/audit/texts";
 
 /** As entidades com campos de dados na Auditoria. */
@@ -16,12 +16,15 @@ export type AuditFieldEntity =
   | "school"
   | "school_class"
   | "school_enrollment"
-  | "member_certification";
+  | "member_certification"
+  | "church_event"
+  | "registration";
 
 /** O tipo do valor gravado em `changes.fields[].from/to` (o `value_type` da lista). */
 export type AuditValueType =
   | "text"
   | "date"
+  | "datetime"
   | "time"
   | "number"
   | "boolean"
@@ -31,7 +34,8 @@ export type AuditValueType =
   | "text_list"
   | "school"
   | "school_class"
-  | "school_enrollment";
+  | "school_enrollment"
+  | "church_event";
 
 export interface AuditFieldInfo {
   field: string;
@@ -108,8 +112,10 @@ export const AUDIT_FIELDS: Record<AuditFieldEntity, readonly AuditFieldInfo[]> =
   school: [
     f("name", "Nome da escola", true, "text"),
     f("description", "Descrição", false, "text"),
+    f("image_path", "Imagem", false, "text"),
     f("primary_color", "Cor primária", true, "text"),
     f("secondary_color", "Cor secundária", true, "text"),
+    f("receipt_prefix", "Prefixo do comprovante", true, "text"),
     f("is_active", "Situação", true, "boolean"),
   ],
   school_class: [
@@ -137,12 +143,45 @@ export const AUDIT_FIELDS: Record<AuditFieldEntity, readonly AuditFieldInfo[]> =
     f("completed_on", "Concluída em", true, "date"),
     f("notes", "Observação", false, "text"),
   ],
+  church_event: [
+    f("title", "Título", true, "text"),
+    f("description", "Descrição", false, "text"),
+    f("starts_at", "Início", true, "datetime"),
+    f("ends_at", "Término", true, "datetime"),
+    f("location", "Local", true, "text"),
+    f("image_path", "Imagem", false, "text"),
+    f("receipt_prefix", "Prefixo do comprovante", true, "text"),
+    f("cancelled_at", "Cancelamento", false, "datetime"),
+  ],
+  registration: [
+    f("class_id", "Turma", true, "school_class"),
+    f("event_id", "Evento", true, "church_event"),
+    f("member_id", "Inscrito", true, "member"),
+    f("status", "Situação", true, "text"),
+    f("amount", "Valor", true, "number"),
+    f("enrollment_step", "Matrícula", true, "text"),
+    f("step_reason", "Motivo da matrícula pendente", true, "text"),
+    f("cancel_reason", "Motivo da recusa", true, "text"),
+  ],
 };
 
 /** Os valores gravados como código (ESC.01), com o texto da tela. */
 const CODE_LABELS: Partial<Record<AuditFieldEntity, Record<string, Readonly<Record<string, string>>>>> = {
   school_enrollment: { status: { in_progress: "Em andamento", approved: "Aprovado(a)", failed: "Reprovado(a)" } },
   member_certification: { source: { enrollment: "Turma", manual: "Concedida manualmente" } },
+  registration: {
+    status: {
+      pending_payment: "Aguardando pagamento",
+      confirmed: "Confirmada",
+      expired: "Expirada",
+      cancelled: "Cancelada",
+    },
+    enrollment_step: {
+      awaiting_approval: "Aguardando aprovação",
+      pending: "Matrícula pendente",
+      enrolled: "Matriculado(a)",
+    },
+  },
 };
 
 export function isAuditFieldEntity(value: string): value is AuditFieldEntity {
@@ -202,6 +241,10 @@ export function formatAuditValue(entity: AuditFieldEntity, info: AuditFieldInfo,
     return Number.isFinite(amount) ? formatCurrency(amount) : value;
   }
   if (info.valueType === "date") return formatIsoDateBr(value);
+  if (info.valueType === "datetime") {
+    const when = formatSpDateTime(value);
+    return when ? AUDIT_TEXTS.dateTimeShort(when.date, when.time) : value;
+  }
   if (info.valueType === "time") return formatTime(value);
   return value;
 }

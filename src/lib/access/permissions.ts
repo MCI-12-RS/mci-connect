@@ -93,6 +93,14 @@ const PERMISSION_TEXTS = {
     label: "Gerenciar Escolas",
     hint: "Editar as escolas e cuidar de turmas, alunos, chamada, situações e certificações da igreja toda.",
   },
+  create_events: {
+    label: "Criar Eventos",
+    hint: "Criar e excluir eventos, junto com Gerenciar Eventos. Sozinha, não libera nada.",
+  },
+  manage_events: {
+    label: "Gerenciar Eventos",
+    hint: "Editar e cancelar os eventos e cuidar das inscrições deles, da igreja toda.",
+  },
   manage_consolidation: {
     label: "Gerenciar Consolidação",
     hint: "As pessoas em consolidação da igreja toda: editar, excluir e concluir o cadastro.",
@@ -136,6 +144,11 @@ export const PERMISSION_GROUPS = [
     id: "schools",
     label: "Escolas",
     permissions: ["view_schools", "create_schools", "manage_schools"],
+  },
+  {
+    id: "events",
+    label: "Eventos",
+    permissions: ["create_events", "manage_events"],
   },
   {
     id: "consolidation",

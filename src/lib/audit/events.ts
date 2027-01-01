@@ -6,6 +6,7 @@ import type { Enums, Json, Tables } from "@/integrations/supabase/types";
 import { AUTH_ACTION_LABELS, authEventSecondLine, isAuthEvent } from "@/lib/audit/auth-events";
 import { exportEventSecondLine, isExportEvent } from "@/lib/audit/export-events";
 import { auditField, formatAuditValue, isAuditFieldEntity, type AuditFieldEntity } from "@/lib/audit/fields";
+import { readRegistrationConfig, registrationConfigLists, registrationConfigSummary } from "@/lib/audit/registration-events";
 import { isSchoolEvent, readSchoolChanges, schoolNameLists, schoolSecondLineParts } from "@/lib/audit/school-events";
 import { AUDIT_TEXTS, AUTHORSHIP_TEXTS } from "@/lib/audit/texts";
 import { formatSpDateTime } from "@/lib/dates/sao-paulo";
@@ -39,6 +40,8 @@ export const ENTITY_LABELS: Record<ShownEntity, string> = {
   school_enrollment: "Matrícula",
   school_attendance: "Chamada",
   member_certification: "Certificação",
+  church_event: "Evento",
+  registration: "Inscrição",
   auth: "Autenticação",
 };
 
@@ -147,6 +150,7 @@ export function entityLabel(entity: string): string {
  */
 export function actorText(event: Pick<AuditEvent, "actor_kind" | "actor_label">): string | null {
   if (event.actor_kind === "system") return AUTHORSHIP_TEXTS.system;
+  if (event.actor_kind === "registration_page") return AUTHORSHIP_TEXTS.registrationPage;
   if (event.actor_kind === "none") return null;
   return event.actor_label?.trim() || null;
 }
@@ -293,6 +297,7 @@ export function eventSecondLine(event: AuditEvent): string | null {
     return joinParts([
       event.action === "update" ? fieldsSummary(changedFieldLabels(event, changes)) : null,
       ...schoolSecondLineParts(readSchoolChanges(event.changes)),
+      ...(event.action === "update" ? registrationConfigSummary(readRegistrationConfig(event.changes)) : []),
     ]);
   }
   if (event.entity === "cell_report_participant") return null;
@@ -301,6 +306,12 @@ export function eventSecondLine(event: AuditEvent): string | null {
     return sent ? LINE.participants(sent.length) : null;
   }
   if (event.action !== "update") return null;
+  if (event.entity === "church_event") {
+    return joinParts([
+      fieldsSummary(changedFieldLabels(event, changes)),
+      ...registrationConfigSummary(readRegistrationConfig(event.changes)),
+    ]);
+  }
   const added = changes.participants?.added.length ?? 0;
   const removed = changes.participants?.removed.length ?? 0;
   return joinParts([
@@ -350,7 +361,12 @@ function permissionLabels(keys: string[]): string[] {
 /** As listas do painel, depois dos campos: participantes do relatório, permissões da função e as de Escolas. */
 export function eventNameLists(event: AuditEvent): NameList[] {
   if (isAuthEvent(event)) return [];
-  if (isSchoolEvent(event)) return schoolNameLists(readSchoolChanges(event.changes));
+  if (isSchoolEvent(event) || event.entity === "church_event") {
+    return [
+      ...schoolNameLists(readSchoolChanges(event.changes)),
+      ...registrationConfigLists(readRegistrationConfig(event.changes)),
+    ];
+  }
   const changes = readChanges(event.changes);
   const SHEET = AUDIT_TEXTS.sheet;
   const lists: NameList[] = [];
