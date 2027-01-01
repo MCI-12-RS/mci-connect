@@ -40,6 +40,7 @@ export function ClassFilterFields({ variant, value, onChange, schoolName, onScho
           value={value.status}
           onChange={(status) => onChange({ ...value, status })}
           variant={variant}
+          layout="stacked"
           allLabel={TEXTS.statusAll}
         />
       </div>

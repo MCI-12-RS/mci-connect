@@ -30,9 +30,8 @@ export function LessonStateList({ lessons, states, justifications }: LessonState
                     <span className="ml-2 whitespace-nowrap text-muted-foreground">{formatIsoDateBr(lesson.lesson_date)}</span>
                   )}
                 </span>
-                <LessonStateBadge state={shown[index]} />
+                {waiting ? <span className="text-muted-foreground">{SCHOOLS_TEXTS.class.notHappened}</span> : <LessonStateBadge state={shown[index]} />}
               </div>
-              {waiting && <p className="text-muted-foreground">{SCHOOLS_TEXTS.class.notHappened}</p>}
               {justification && <p className="break-words text-muted-foreground">{justification}</p>}
             </div>
           </li>

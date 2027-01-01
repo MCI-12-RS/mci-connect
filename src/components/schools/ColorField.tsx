@@ -32,7 +32,7 @@ export function ColorField({ id, label, value, onChange, error, hintId }: ColorF
       <div className="flex items-center gap-2">
         <span
           className={cn(
-            "relative h-11 w-11 shrink-0 overflow-hidden rounded-md border-2 focus-within:ring-2 focus-within:ring-ring md:h-10 md:w-10",
+            "relative h-11 w-11 shrink-0 overflow-hidden rounded-md border-2 focus-within:ring-2 focus-within:ring-ring",
             color ? "border-border" : "border-dashed border-muted-foreground",
           )}
           style={color ? { backgroundColor: color } : undefined}
