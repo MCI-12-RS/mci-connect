@@ -24,6 +24,9 @@
 -- ===========================================================================
 -- 1. Colunas, backfill, CHECKs, índice e privilégios (DT-EE-10)
 -- ===========================================================================
+-- Não fica na fila por uma transação longa, segurando as leituras de members atrás: falha em 5 s, e basta
+-- rodar de novo.
+SET lock_timeout = '5s';
 ALTER TABLE public.members
   ADD COLUMN IF NOT EXISTS in_consolidation boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS registration_source public.member_registration_source NOT NULL DEFAULT 'manual',
@@ -689,3 +692,5 @@ BEGIN
                  'FOR EACH ROW EXECUTE FUNCTION private.audit_record_change()', _fields);
 END;
 $$;
+
+RESET lock_timeout;
