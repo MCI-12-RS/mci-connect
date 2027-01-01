@@ -100,7 +100,7 @@ describe("conceder", () => {
     });
     expect(toGrantSchoolOption({ id: "s2", name: "Nova", is_active: true }, new Set(["s1"]))).toEqual({ value: "s2", label: "Nova" });
     const person = {
-      member_id: "m1", name: "Aline", already_certified: true, already_in_class: false, in_progress_class_name: "",
+      member_id: "m1", name: "Aline", already_certified: true, already_in_class: false, in_consolidation: false, in_progress_class_name: "",
       last_failed_class_name: "", missing_prerequisites: [], teacher_of_class: false,
     };
     expect(toGrantPersonOption(person).disabledReason).toBe("já concluída");

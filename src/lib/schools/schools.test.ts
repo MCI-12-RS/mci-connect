@@ -287,6 +287,7 @@ describe("quem pode ser escolhido (P5)", () => {
     name: "Ana",
     already_certified: false,
     already_in_class: false,
+    in_consolidation: false,
     teacher_of_class: false,
     in_progress_class_name: null,
     missing_prerequisites: [],
