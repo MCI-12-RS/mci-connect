@@ -71,10 +71,10 @@ VALUES ('d2050100-0000-0000-0000-000000000001', pg_temp.m(1), pg_temp.m(1), pg_t
 -- ===========================================================================
 -- 1. Tipos e colunas (DT-01, DT-02, DT-03) — 9
 -- ===========================================================================
-SELECT is(enum_range(NULL::public.author_kind)::text[], ARRAY['member', 'system', 'legacy', 'unknown'],
-  'author_kind: member, system, legacy e unknown (RN-09)');
-SELECT is(enum_range(NULL::public.event_actor_kind)::text[], ARRAY['member', 'system', 'none'],
-  'event_actor_kind: member, system e none (AQ-6)');
+SELECT is(enum_range(NULL::public.author_kind)::text[], ARRAY['member', 'system', 'legacy', 'unknown', 'registration_page'],
+  'author_kind: member, system, legacy e unknown (RN-09), e a página de inscrição (INS.01)');
+SELECT is(enum_range(NULL::public.event_actor_kind)::text[], ARRAY['member', 'system', 'none', 'registration_page'],
+  'event_actor_kind: member, system e none (AQ-6), e a página de inscrição (INS.01)');
 SELECT ok('role' = ANY (enum_range(NULL::public.event_entity)::text[]), 'event_entity ganha role (RN-15)');
 SELECT is(
   (SELECT array_agg(t || '.' || c ORDER BY t, c)
@@ -231,13 +231,15 @@ SELECT is(
                                           'zz_audit_role_delete', 'aa_audit_role_permission')),
   ARRAY['cell_report_participants.aa_audit_participant', 'cell_reports.aa_audit_record', 'cell_reports.zz_stamp_authorship',
         'cells.aa_audit_record', 'cells.zz_stamp_authorship',
+        'church_events.aa_audit_record', 'church_events.zz_stamp_authorship',
         'member_certifications.aa_audit_record', 'member_certifications.zz_stamp_authorship',
         'members.aa_audit_record', 'members.zz_stamp_authorship',
+        'registrations.aa_audit_record', 'registrations.zz_stamp_authorship',
         'role_permissions.aa_audit_role_permission', 'roles.aa_audit_role', 'roles.zz_audit_role_delete',
         'school_classes.aa_audit_record', 'school_classes.zz_stamp_authorship',
         'school_enrollments.aa_audit_record', 'school_enrollments.zz_stamp_authorship',
         'schools.aa_audit_record', 'schools.zz_stamp_authorship'],
-  'os triggers novos nas seis tabelas, e nas quatro de Escolas com autoria (ESC.01)');
+  'os triggers novos nas seis tabelas, nas quatro de Escolas (ESC.01) e nas duas de Eventos (INS.01) com autoria');
 SELECT is(
   (SELECT array_agg(c.relname::text ORDER BY c.relname) FROM pg_class c
     WHERE c.relname IN ('members', 'cells', 'cell_reports') AND c.relnamespace = 'public'::regnamespace
