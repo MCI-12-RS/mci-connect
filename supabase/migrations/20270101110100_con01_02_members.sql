@@ -108,7 +108,7 @@ CREATE TRIGGER zw_keep_registration_source
 -- 3. O nome da origem (GER-08)
 -- ===========================================================================
 -- "Universidade da Vida · 2027.1"; nulo se a turma foi excluída ou nas origens sem nome. Chamada pela
--- members_view: precisa de EXECUTE para authenticated, mas o schema private não tem USAGE. A inscrição em
+-- members_view: precisa de EXECUTE para quem a lê, mas o schema private não tem USAGE. A inscrição em
 -- evento ganha o ramo dela com a tabela de eventos.
 CREATE OR REPLACE FUNCTION private.registration_source_label(
   _source public.member_registration_source, _source_id uuid)
@@ -126,8 +126,8 @@ AS $$
          END
 $$;
 REVOKE ALL ON FUNCTION private.registration_source_label(public.member_registration_source, uuid)
-  FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION private.registration_source_label(public.member_registration_source, uuid) TO authenticated;
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.registration_source_label(public.member_registration_source, uuid) TO authenticated, service_role;
 
 -- ===========================================================================
 -- 4. person_in_consolidation (GER-07, INS-21; DT-EE-11)

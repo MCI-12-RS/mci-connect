@@ -2,7 +2,7 @@
 -- DT-EE-13). Spec: docs/specs/escolas-e-eventos.md (apps-mci). Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(89);
+SELECT plan(93);
 
 -- m = membros (e contas e sessões, com o mesmo id).
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -156,6 +156,10 @@ SELECT is((SELECT concat_ws('|', in_consolidation, deleted_at, role_id, leader_i
 SELECT is(pg_temp.res(2, format('SELECT count(*) FROM public.restore_member(%L)', pg_temp.m(51))), 'not_deleted', 'de novo: não está excluída');
 SELECT is(pg_temp.res(8, format('SELECT count(*) FROM public.restore_member(%L)', pg_temp.m(51))), 'not_found', 'e quem não a vê não fica sabendo');
 
+SET LOCAL ROLE service_role;
+SELECT lives_ok('SELECT * FROM public.members_view LIMIT 1', 'a chave secreta continua lendo a members_view inteira');
+RESET ROLE;
+
 -- Líderes: a igreja toda, só ativos
 SELECT is(pg_temp.api(5, 'SELECT string_agg(name, '','' ORDER BY o) FROM public.consolidation_leader_options(''{%con%}'') WITH ORDINALITY x (id, name, o)') ->> 'ok',
   'Adão Con,Cora Con,Gil Con,Lívia Con,Mara Con,Rui Con,Saulo Con,Téo Con', 'sem a inativa e sem quem está em consolidação');
@@ -181,8 +185,12 @@ CREATE FUNCTION pg_temp.account(_n int) RETURNS void LANGUAGE sql AS $$
 SELECT is(pg_temp.conclude(5, 50, 3), 'account_not_ready', 'sem conta, não conclui');
 SELECT pg_temp.account(50);
 SELECT is(pg_temp.conclude(5, 50, 3), 'account_not_ready', 'com a conta sem senha, também não');
+-- As RPCs de Membros não alcançam quem está em consolidação, nem com uma conta que sobrou.
+SELECT is(pg_temp.res(2, format('SELECT public.delete_member(%L)::text', pg_temp.m(50))), pg_temp.res(2, format('SELECT public.delete_member(%L)::text', pg_temp.m(999))), 'delete_member: como quem não existe');
+SELECT is(pg_temp.res(2, format('SELECT public.reset_member_password(%L)::text', pg_temp.m(50))), pg_temp.res(2, format('SELECT public.reset_member_password(%L)::text', pg_temp.m(999))), 'reset_member_password: idem');
 SET LOCAL ROLE service_role;
 SELECT public.set_initial_password(pg_temp.m(50), pg_temp.m(50), '', NULL, NULL, NULL, NULL);
+SELECT is((SELECT (r ->> 'result') FROM public.sign_in_attempt('51920390050', '123456', '203.0.113.8') r), 'invalid', 'DT-EE-13: a conta que sobrou não entra');
 SELECT is(public.consolidation_discard_account(pg_temp.m(50)), true, 'desfaz a conta de quem continua em consolidação');
 SELECT is(public.consolidation_discard_account(pg_temp.m(50)), false, 'sem conta, nada a desfazer');
 SELECT is(public.consolidation_discard_account(pg_temp.m(4)), false, 'a de um membro nunca');

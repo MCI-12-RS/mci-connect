@@ -170,7 +170,7 @@ CREATE FUNCTION pg_temp.shown(_n int) RETURNS text[] LANGUAGE sql AS $$
 SELECT ok((SELECT bool_and(j ->> k <> '[]' AND j ->> k NOT LIKE 'recusa%') FROM before, unnest(ARRAY['view members_view', 'view cells_view', 'view cell_reports_view',
   'view cell_report_participants_view', 'view roles_view', 'members_list', 'cells_list', 'dashboard_summary', 'dashboard_g12_ranking', 'dashboard_first_access',
   'ministry_tree_nodes', 'ministry_tree_nodes filhos', 'cell_reports_export']) k WHERE n = 2), 'massa: o Administrador lê conteúdo em cada tela');
-SELECT is((SELECT array_agg(n || ' ' || (j ->> 'members_list_count') ORDER BY n) FROM before WHERE n IN (2, 3, 4, 8)) IS NOT NULL, true, 'massa: as listas contam');
+SELECT ok((SELECT bool_and(coalesce(j ->> 'members_list_count', '') ~ '^\[[1-9][0-9]*\]$') FROM before WHERE n IN (2, 3, 4, 8)), 'massa: a lista de Membros conta para cada persona');
 
 -- ---------------------------------------------------------------------------
 -- Uma pessoa em consolidação, só com o cadastro
