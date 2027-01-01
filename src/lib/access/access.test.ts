@@ -215,6 +215,7 @@ describe("accessFingerprint (UXD-11)", () => {
     expect(accessFingerprint({ ...caio, permissions: [...caio.permissions, "create_member"] })).not.toBe(base);
     expect(accessFingerprint({ ...caio, role_id: "r-2" })).not.toBe(base);
     expect(accessFingerprint({ ...caio, sees_whole_church: true })).not.toBe(base);
+    expect(accessFingerprint({ ...caio, teaches_class: true })).not.toBe(base);
   });
 
   it("não muda com o que não é acesso (o nome da função)", () => {

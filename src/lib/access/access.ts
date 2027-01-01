@@ -218,12 +218,12 @@ function normalizePath(path: string): string {
 
 /**
  * O que, mudando, faz a tela avisar "Seu acesso foi atualizado." e recarregar
- * as listas: as permissões, a função e "vê a igreja toda". A ordem das
- * permissões não conta.
+ * as listas: as permissões, a função, "vê a igreja toda" e ser professor de
+ * uma turma, que libera o menu Turmas. A ordem das permissões não conta.
  */
 export function accessFingerprint(access: Access): string {
   const permissions = [...access.permissions].sort().join(",");
-  return `${access.role_id ?? ""}|${access.sees_whole_church ? 1 : 0}|${permissions}`;
+  return `${access.role_id ?? ""}|${access.sees_whole_church ? 1 : 0}|${access.teaches_class ? 1 : 0}|${permissions}`;
 }
 
 // --- Subtítulos das listas e cabeçalho do Dashboard (P10, T9) ---
