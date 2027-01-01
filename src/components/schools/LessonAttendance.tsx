@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { AlertCircle, CheckCheck, ChevronDown, Info, Loader2 } from "lucide-react";
+import { flushSync } from "react-dom";
+import { AlertCircle, CheckCheck, ChevronDown, HelpCircle, Info, Loader2, Search } from "lucide-react";
 import { DiscardChangesDialog } from "@/components/form/DiscardChangesDialog";
 import { AttendanceRows } from "@/components/schools/AttendanceRows";
 import { SearchField } from "@/components/schools/SchoolScreenParts";
@@ -20,10 +21,12 @@ import { hasArrived, markState, savedMarks } from "@/lib/schools/attendance";
 import { filterStudents, STUDENT_SEARCH_THRESHOLD } from "@/lib/schools/enrollments";
 import type { ClassLessonRow, EnrollmentRow, LessonAttendanceRow } from "@/lib/schools/fields";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
+import { cn } from "@/lib/utils";
 
 const TEXTS = SCHOOLS_TEXTS.attendance;
 /** O leitor de tela ouve os contadores só quando a pessoa para de marcar. */
 const COUNTERS_DELAY_MS = 500;
+const SEARCH_ID = "attendance-search";
 
 interface LessonAttendanceProps {
   userId: string;
@@ -55,6 +58,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
   const { unanswered, forgetUnanswered } = save;
   const editor = useAttendanceEditor({ userId, lessonId, rows, students, unanswered, enabled: !readOnly });
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [failure, setFailure] = useState<{ message: string; retry?: boolean } | null>(null);
   const [notice, setNotice] = useState<RecordedNotice | null>(null);
   const busy = save.isPending;
@@ -172,7 +176,35 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
     }
   };
 
+  // O controle tocado some ou fica desabilitado: o foco segue para "Salvar chamada".
+  const focusSaveAfter = (action: () => void) => () => {
+    action();
+    saveRef.current?.focus();
+  };
+
   const draftTime = editor.recoverable ? formatSpDateTime(new Date(editor.recoverable.savedAt).toISOString()) : null;
+
+  // No celular, a busca fica recolhida, para os alunos aparecerem sem rolar.
+  const searchToggle = showSearch && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="h-11 w-11 shrink-0 md:hidden"
+      aria-label={SCHOOLS_TEXTS.students.search}
+      aria-expanded={searchOpen}
+      onClick={() => {
+        // O campo precisa existir na tela para receber o foco no mesmo toque (iOS).
+        flushSync(() => {
+          setSearchOpen(!searchOpen);
+          setSearch("");
+        });
+        if (!searchOpen) document.getElementById(SEARCH_ID)?.focus();
+      }}
+    >
+      <Search className="h-5 w-5" aria-hidden="true" />
+    </Button>
+  );
 
   return (
     <div ref={contentRef} className="space-y-4">
@@ -182,10 +214,10 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
           <AlertDescription className="space-y-3">
             <p>{TEXTS.draftNotice(draftTime.date.slice(0, 5), draftTime.time)}</p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" className="h-11 md:h-9" disabled={busy} onClick={editor.recover}>
+              <Button type="button" className="h-11 md:h-9" disabled={busy} onClick={focusSaveAfter(editor.recover)}>
                 {TEXTS.recover}
               </Button>
-              <Button type="button" variant="outline" className="h-11 md:h-9" disabled={busy} onClick={editor.discardStored}>
+              <Button type="button" variant="outline" className="h-11 md:h-9" disabled={busy} onClick={focusSaveAfter(editor.discardStored)}>
                 {TEXTS.discardDraft}
               </Button>
             </div>
@@ -221,23 +253,25 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
 
       {!readOnly && (
         <Collapsible className="space-y-2">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2">
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-11 whitespace-normal md:min-h-9"
+              className="h-auto min-h-11 whitespace-normal px-3 py-1 max-md:flex-1 md:min-h-9"
               disabled={busy || editor.counts.not_recorded === 0}
-              onClick={editor.markAll}
+              onClick={focusSaveAfter(editor.markAll)}
             >
               <CheckCheck className="h-4 w-4" aria-hidden="true" />
               {TEXTS.markAll}
             </Button>
             <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost" className="group h-11 md:h-9">
-                {TEXTS.howTo}
-                <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              <Button type="button" variant="ghost" className="group h-11 shrink-0 max-md:w-11 max-md:px-0 md:h-9">
+                <HelpCircle className="h-5 w-5 md:hidden" aria-hidden="true" />
+                <span className="max-md:sr-only">{TEXTS.howTo}</span>
+                <ChevronDown className="h-4 w-4 transition-transform max-md:hidden group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </Button>
             </CollapsibleTrigger>
+            {searchToggle}
           </div>
           <CollapsibleContent>
             <ul className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
@@ -249,8 +283,15 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
         </Collapsible>
       )}
 
+      {readOnly && searchToggle}
       {showSearch && (
-        <SearchField id="attendance-search" label={SCHOOLS_TEXTS.students.search} value={search} onChange={setSearch} className="sm:max-w-sm" />
+        <SearchField
+          id={SEARCH_ID}
+          label={SCHOOLS_TEXTS.students.search}
+          value={search}
+          onChange={setSearch}
+          className={cn("sm:max-w-sm", !searchOpen && "max-md:hidden")}
+        />
       )}
       {shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{SCHOOLS_TEXTS.students.emptyFiltered}</p>
@@ -287,7 +328,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
                 {SAVE_TEXTS.stillSaving}
               </p>
             )}
-            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+            <div className={cn("flex gap-2 md:flex-row md:items-center md:justify-between", dirty || busy ? "flex-col" : "items-center justify-between")}>
               <div className="flex min-h-9 items-center justify-between gap-3">
                 <p className="text-sm">{dirty && unsaved === 0 ? TEXTS.unconfirmed : TEXTS.unsaved(unsaved)}</p>
                 {dirty && (
@@ -315,6 +356,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
       <DiscardChangesDialog
         open={leave.asking}
         onOpenChange={(open) => !open && leave.stay()}
+        onCloseAutoFocus={(event) => leave.onCloseAutoFocus(event, saveRef.current)}
         onDiscard={() => {
           editor.discard();
           forgetUnanswered();

@@ -1,10 +1,9 @@
-import { useState } from "react";
-import { ChevronLeft, ChevronRight, ListOrdered } from "lucide-react";
+import { useRef, useState, type Ref } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
-import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
 import type { ClassLessonRow } from "@/lib/schools/fields";
-import { attendanceLessonText } from "@/lib/schools/labels";
+import { attendanceLessonText, lessonDate, lessonTitle } from "@/lib/schools/labels";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 import { cn } from "@/lib/utils";
 
@@ -14,10 +13,9 @@ interface LessonPickerProps {
   lessons: readonly ClassLessonRow[];
   current: ClassLessonRow;
   studentsCount: number;
-  onSelect: (position: number) => void;
+  /** `opener`: quem recebe o foco se a pessoa decidir ficar na aula. */
+  onSelect: (position: number, opener?: HTMLElement | null) => void;
 }
-
-const lessonDate = (lesson: ClassLessonRow) => (lesson.lesson_date ? formatIsoDateBr(lesson.lesson_date) : SCHOOLS_TEXTS.class.noDate);
 
 /** As aulas da turma com a data e o estado; a que ainda não aconteceu aparece, mas não abre. */
 function LessonOptions({ lessons, current, studentsCount, onSelect }: LessonPickerProps) {
@@ -40,7 +38,7 @@ function LessonOptions({ lessons, current, studentsCount, onSelect }: LessonPick
             >
               <span className="w-5 shrink-0 text-right tabular-nums text-muted-foreground">{position}</span>
               <span className="min-w-0 flex-1">
-                <span className="block break-words">{lesson.title || SCHOOLS_TEXTS.class.lessonLabel(position)}</span>
+                <span className="block break-words">{lessonTitle(lesson)}</span>
                 <span className="block font-normal text-muted-foreground">{lessonDate(lesson)}</span>
                 <span className="block font-normal text-muted-foreground">{attendanceLessonText(lesson, studentsCount)}</span>
               </span>
@@ -61,8 +59,9 @@ export function LessonSideList(props: LessonPickerProps) {
   );
 }
 
-/** "‹ Aula 3 de 4 ›" e "Trocar aula", até 1023 px. */
-export function LessonNavigator({ lessons, current, studentsCount, onSelect }: LessonPickerProps) {
+/** "‹ Aula 3 de 4 ›", até 1023 px: o meio tem o título e a data da aula e abre a lista de todas. */
+export function LessonNavigator({ lessons, current, studentsCount, onSelect, titleRef }: LessonPickerProps & { titleRef: Ref<HTMLHeadingElement> }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const index = lessons.findIndex((lesson) => lesson.id === current.id);
   const step = (direction: -1 | 1) => {
@@ -85,21 +84,25 @@ export function LessonNavigator({ lessons, current, studentsCount, onSelect }: L
     );
   };
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        {step(-1)}
-        <p className="min-w-0 flex-1 text-center font-semibold" aria-live="polite">
-          {TEXTS.lessonOf(current.position ?? index + 1, lessons.length)}
-        </p>
-        {step(1)}
-      </div>
+    <div className="flex items-center gap-2">
+      {step(-1)}
       <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
-        <DrawerTrigger asChild>
-          <Button type="button" variant="outline" className="h-11 w-full">
-            <ListOrdered className="h-4 w-4" aria-hidden="true" />
-            {TEXTS.change}
-          </Button>
-        </DrawerTrigger>
+        <h2 ref={titleRef} tabIndex={-1} aria-live="polite" className="min-w-0 flex-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <DrawerTrigger asChild>
+            <Button ref={triggerRef} type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal px-3 py-1.5">
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block break-words text-base font-semibold leading-snug">{lessonTitle(current)}</span>
+                <span className="block font-sans text-sm font-normal">
+                  <span>{TEXTS.lessonOf(current.position ?? index + 1, lessons.length)}</span>
+                  {" · "}
+                  <span>{lessonDate(current)}</span>
+                </span>
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{TEXTS.change}</span>
+            </Button>
+          </DrawerTrigger>
+        </h2>
         <DrawerContent className="max-h-[85dvh]">
           <DrawerHeader className="text-left">
             <DrawerTitle>{TEXTS.pickerTitle}</DrawerTitle>
@@ -112,12 +115,13 @@ export function LessonNavigator({ lessons, current, studentsCount, onSelect }: L
               studentsCount={studentsCount}
               onSelect={(position) => {
                 setOpen(false);
-                onSelect(position);
+                onSelect(position, triggerRef.current);
               }}
             />
           </div>
         </DrawerContent>
       </Drawer>
+      {step(1)}
     </div>
   );
 }

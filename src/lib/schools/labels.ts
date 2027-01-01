@@ -96,3 +96,8 @@ export type ShownLessonState = LessonState | "not_recorded";
 export function lessonStates(lessonCount: number, states: readonly (LessonState | null)[] | null): ShownLessonState[] {
   return Array.from({ length: lessonCount }, (_, index) => states?.[index] ?? "not_recorded");
 }
+
+export const lessonTitle = (lesson: ClassLessonRow): string => lesson.title || TEXTS.class.lessonLabel(lesson.position ?? 1);
+
+export const lessonDate = (lesson: ClassLessonRow): string =>
+  lesson.lesson_date ? formatIsoDateBr(lesson.lesson_date) : TEXTS.class.noDate;

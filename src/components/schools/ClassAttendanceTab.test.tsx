@@ -260,6 +260,33 @@ describe("marcar e salvar", () => {
   });
 });
 
+describe("foco", () => {
+  it("'Marcar todos' e 'Recuperar' passam o foco a 'Salvar chamada'", async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ savedAt: Date.now(), marks: { e1: { status: "absent", justification: "", replaced: { status: "present", justification: "" } } } }),
+    );
+    renderTab();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Recuperar" }));
+    expect(saveButton()).toHaveFocus();
+    saveButton().blur();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar todos como presentes" }));
+    expect(saveButton()).toHaveFocus();
+  });
+
+  it("'Continuar editando' devolve o foco a quem pediu a troca de aula", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    const next = screen.getByRole("button", { name: "Aula seguinte" });
+    next.focus();
+    fireEvent.click(next);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Continuar editando" }));
+    await waitFor(() => expect(next).toHaveFocus());
+  });
+});
+
 describe("rascunho", () => {
   it("oferece o guardado, recupera junto do que já foi marcado e apaga ao descartar", async () => {
     localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "", replaced: { status: null, justification: "" } } } }));

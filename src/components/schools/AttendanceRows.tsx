@@ -97,7 +97,7 @@ function Justification({ enrollmentId, name, value, disabled, onChange }: Justif
       <Button
         type="button"
         variant="ghost"
-        className="h-11 justify-start px-2 text-sm font-normal underline md:h-9"
+        className="h-auto min-h-11 justify-start whitespace-normal px-2 py-1 text-left text-sm font-normal underline md:min-h-9"
         aria-label={TEXTS.addJustificationLabel(name)}
         disabled={disabled}
         onClick={() => {
@@ -210,7 +210,7 @@ interface AttendanceRowsProps {
   onJustify: (enrollmentId: string, text: string) => void;
 }
 
-/** Os alunos da chamada: cartões até 1023 px e tabela a partir de 1024 px. */
+/** Os alunos da chamada: cartões até 1279 px e tabela a partir de 1280 px. */
 export function AttendanceRows({ students, position, draft, saved, readOnly, asTable, ...props }: AttendanceRowsProps) {
   const rows = students.map((student) => (
     <AttendanceRow

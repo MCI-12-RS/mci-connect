@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLessonAttendance } from "@/hooks/use-lesson-attendance";
-import { COMPACT_TABLE_MIN_WIDTH, TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
+import { COMPACT_TABLE_MIN_WIDTH, TABLE_MIN_WIDTH, WIDE_TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useClassStudents } from "@/hooks/use-school-classes";
 import { useServerWeeks } from "@/hooks/use-server-weeks";
 import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
@@ -18,6 +18,7 @@ import { requestLeave } from "@/lib/navigation/leave-guard";
 import { defaultLesson } from "@/lib/schools/attendance";
 import type { ClassDetailRow, ClassLessonRow, EnrollmentRow } from "@/lib/schools/fields";
 import type { AttendanceView } from "@/lib/schools/filters";
+import { lessonDate, lessonTitle } from "@/lib/schools/labels";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 
 const TEXTS = SCHOOLS_TEXTS.attendance;
@@ -88,7 +89,9 @@ export function ClassAttendanceTab({
 }: ClassAttendanceTabProps) {
   const students = useClassStudents(schoolClass.id ?? "");
   const weeks = useServerWeeks();
-  const asTable = useMinWidth(TABLE_MIN_WIDTH);
+  const showSideList = useMinWidth(TABLE_MIN_WIDTH);
+  // Ao lado da lista de aulas, a tabela só cabe a partir de 1280 px.
+  const asTable = useMinWidth(WIDE_TABLE_MIN_WIDTH);
   const canShowGrid = useMinWidth(COMPACT_TABLE_MIN_WIDTH);
   // A aula padrão fica a mesma depois de salvar, mesmo que outra passe a ser a primeira incompleta.
   const openedLesson = useRef<string | null>(null);
@@ -139,8 +142,8 @@ export function ClassAttendanceTab({
   if (!current) return null;
   openedLesson.current = current.id;
 
-  const openLesson = (position: number) => {
-    if (position !== current.position) requestLeave(() => onLessonChange(position));
+  const openLesson = (position: number, opener?: HTMLElement | null) => {
+    if (position !== current.position) requestLeave(() => onLessonChange(position), opener);
   };
   const showGrid = canShowGrid && view === "grid";
   const picker = { lessons, current, studentsCount: students.data.length, onSelect: openLesson };
@@ -182,16 +185,16 @@ export function ClassAttendanceTab({
         />
       ) : (
         <div className="space-y-4 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
-          {asTable ? <LessonSideList {...picker} /> : <LessonNavigator {...picker} />}
+          {showSideList ? <LessonSideList {...picker} /> : <LessonNavigator {...picker} titleRef={titleRef} />}
           <div className="min-w-0 space-y-4">
-            <div>
-              <h2 ref={titleRef} tabIndex={-1} className="break-words text-lg font-semibold outline-none">
-                {current.title || SCHOOLS_TEXTS.class.lessonLabel(current.position ?? 1)}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {current.lesson_date ? formatIsoDateBr(current.lesson_date) : SCHOOLS_TEXTS.class.noDate}
-              </p>
-            </div>
+            {showSideList && (
+              <div>
+                <h2 ref={titleRef} tabIndex={-1} className="break-words text-lg font-semibold outline-none">
+                  {lessonTitle(current)}
+                </h2>
+                <p className="text-sm text-muted-foreground">{lessonDate(current)}</p>
+              </div>
+            )}
             <LessonContent
               key={current.id}
               lesson={current}
