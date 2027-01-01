@@ -63,7 +63,7 @@ export function DuplicateClassForm({ schoolClass, onClose, onCreated, onCloseAut
 
   return (
     <ClassForm
-      mode={{ kind: "duplicate", ...opened }}
+      mode={{ kind: "duplicate", sourceName: schoolClass.name ?? "", ...opened }}
       onClose={onClose}
       onCreated={onCreated}
       onCloseAutoFocus={onCloseAutoFocus}

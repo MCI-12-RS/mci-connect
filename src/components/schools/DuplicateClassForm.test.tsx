@@ -31,6 +31,7 @@ it("a conferência dos professores que falhou e é relida depois da recusa não 
     </QueryClientProvider>,
   );
   const name = await screen.findByLabelText("Nome da turma *", {}, { timeout: 4000 });
+  expect(screen.getByText("Cópia de 2027.1. Nada é gravado até você salvar.")).toBeInTheDocument();
   fireEvent.change(name, { target: { value: "Turma da noite" } });
   const teachers = screen.getByLabelText("Professores *");
   teachers.focus();

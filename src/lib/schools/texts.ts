@@ -209,6 +209,7 @@ export const SCHOOLS_TEXTS = {
     materialsHint: "Livros e o que os alunos precisam comprar. Endereços aparecem como texto, sem link.",
     lessonsNotice: (count: number, school: string) =>
       `A turma vai receber ${count === 1 ? "a aula" : `as ${formatCount(count)} aulas`} de ${school}. Depois de criar, você define as datas das aulas.`,
+    copyOf: (name: string) => `Cópia de ${name}. Nada é gravado até você salvar.`,
     teachersDropped: (names: readonly string[]) =>
       `${formatList(names)} não ${names.length === 1 ? "está ativo e não foi copiado" : "estão ativos e não foram copiados"} como professor.`,
     teachersCheckFailed: "Não foi possível conferir se os professores continuam ativos. Escolha os professores de novo.",

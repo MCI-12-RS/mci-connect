@@ -55,7 +55,7 @@ export type ClassFormMode =
   /** "Nova turma", com a escola já escolhida quando aberta pela página dela. */
   | { kind: "create"; school: ClassSchoolRef | null }
   /** "Duplicar" (GER-04): o formulário de criação preenchido; nada é gravado antes de "Criar turma". */
-  | { kind: "duplicate"; values: ClassFormValues; notice: string | null }
+  | { kind: "duplicate"; sourceName: string; values: ClassFormValues; notice: string | null }
   | { kind: "edit"; schoolClass: ClassDetailRow };
 
 const TITLES = { create: TEXTS.createTitle, duplicate: TEXTS.duplicateTitle, edit: TEXTS.editTitle } as const;
@@ -147,10 +147,13 @@ export function ClassForm({ mode, onClose, onCreated, onCloseAutoFocus }: ClassF
     >
       <form id={formId} noValidate onSubmit={(event) => void submit(event)} className="space-y-6">
         <FormTopAlert message={result.topMessage} />
-        {mode.kind === "duplicate" && mode.notice && (
+        {mode.kind === "duplicate" && (
           <Alert role="note">
             <Info className="h-4 w-4" aria-hidden="true" />
-            <AlertDescription>{mode.notice}</AlertDescription>
+            <AlertDescription className="space-y-1">
+              <p className="break-words">{TEXTS.copyOf(mode.sourceName)}</p>
+              {mode.notice && <p>{mode.notice}</p>}
+            </AlertDescription>
           </Alert>
         )}
         <p className="text-sm text-muted-foreground">{SCHOOLS_TEXTS.requiredNote}</p>
