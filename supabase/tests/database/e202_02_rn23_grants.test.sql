@@ -384,7 +384,7 @@ SELECT is(v[2], '0', 'my_access: e todas as permissões') FROM sb WHERE k = 'exc
 -- ===========================================================================
 SELECT is(pg_temp.val(16, format('SELECT (role_options(%L) -> ''current'' ->> ''name'')', pg_temp.m(9))), 'Membro', 'RN-23: Rita vê a função de Caio ("Membro")');
 SELECT is(pg_temp.val(16, format('SELECT (role_options(%L) ->> ''editable'')', pg_temp.m(9))), 'true', 'RN-18: e pode trocá-la');
-SELECT is(pg_temp.val(16, format('SELECT jsonb_array_length(role_options(%L) -> ''options'')::text', pg_temp.m(9))), '5', 'RN-18: Rita pode atribuir as 5 funções semeadas (3 do E2.02 e 2 de Escolas, ESC.01)');
+SELECT is(pg_temp.val(16, format('SELECT jsonb_array_length(role_options(%L) -> ''options'')::text', pg_temp.m(9))), '7', 'RN-18: Rita pode atribuir as 7 funções semeadas (3 do E2.02, 2 de Escolas, ESC.01, e 2 de Eventos, INS.01)');
 SELECT is(pg_temp.val(3, format('SELECT (role_options(%L) ->> ''reason'')', pg_temp.m(9))), 'no_permission', 'RN-23: Pedro, que não atribui funções, recebe no_permission para Caio');
 SELECT is(pg_temp.val(3, format('SELECT (role_options(%L) ->> ''current'')', pg_temp.m(9))), NULL, 'RN-23: e não vê a função de Caio (current nulo)');
 SELECT is(pg_temp.val(3, format('SELECT jsonb_array_length(role_options(%L) -> ''options'')::text', pg_temp.m(9))), '0', 'RN-23: e as opções vêm vazias');
