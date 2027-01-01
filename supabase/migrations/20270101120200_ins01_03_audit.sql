@@ -3,12 +3,13 @@
 --
 -- Conteúdo:
 --   1. O autor "Página de inscrição": a current_actor() o reconhece pela marca mci.actor_kind, posta com
---      set_config local pelas RPCs da página pública e lida só quando não há pessoa logada.
+--      set_config local pelas RPCs da página pública e lida só quando não há pessoa logada. A mesma marca com
+--      'system' faz a expiração das vencidas sair como Sistema, seja quem for que a provocou (migration 5).
 --   2. As funções da Auditoria com as entidades novas (evento e inscrição), a partir da última definição de
 --      cada uma (E2.05, ESC.01 e CON.01); nada muda nas entidades antigas.
 --   3. Os campos novos em private.audit_fields, com os de escola (imagem e prefixo), e os triggers.
 --   4. school_audit_children() também para o evento. A configuração da inscrição não tem trigger: as RPCs
---      põem a mudança no evento do pai, em changes.registration (migration 4, registration_settings_diff).
+--      põem a mudança no evento do pai, em changes.registration (migration 4, registration_settings_save).
 --
 -- CPF, contatos e a identificação informada na página nunca entram nos campos da inscrição.
 --
@@ -28,7 +29,9 @@ AS $$
 DECLARE
   _uid uuid := auth.uid();
 BEGIN
-  IF _uid IS NOT NULL THEN
+  IF current_setting('mci.actor_kind', true) = 'system' THEN            -- INS.01: só na registration_expire_target
+    kind := 'system';
+  ELSIF _uid IS NOT NULL THEN
     SELECT m.id INTO member_id
       FROM public.members m
      WHERE m.auth_user_id = _uid AND m.deleted_at IS NULL

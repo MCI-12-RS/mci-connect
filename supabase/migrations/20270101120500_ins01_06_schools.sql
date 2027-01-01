@@ -83,7 +83,8 @@ $$;
 -- ===========================================================================
 -- 2. Salvar escola e turma
 -- ===========================================================================
--- Os parâmetros novos mudam a assinatura: sai a anterior.
+-- Os parâmetros novos mudam a assinatura: sai a anterior. Na edição da escola, prefixo e imagem nulos ficam como
+-- estão, e '' os apaga: uma tela que não os conhece não os perde.
 DROP FUNCTION IF EXISTS public.save_school(uuid, text, text, text, text, text[], uuid[]);
 DROP FUNCTION IF EXISTS public.save_school_class(uuid, uuid, text, date, date, text, time, text, text, uuid[]);
 
@@ -104,6 +105,7 @@ DECLARE
   _before jsonb := '[]';
   _set jsonb := '{}';
   _constraint text;
+  _keep_prefix constant boolean := _receipt_prefix IS NULL AND _id IS NOT NULL;
 BEGIN
   PERFORM private.school_assert_manager(_creating);
 
@@ -137,7 +139,12 @@ BEGIN
       FROM public.school_prerequisites p WHERE p.school_id = _sid;
   END IF;
 
-  PERFORM private.image_path_assert(_image_path, (SELECT s.image_path FROM public.schools s WHERE s.id = _sid));  -- INS.01
+  -- INS.01
+  SELECT CASE WHEN _keep_prefix THEN s.receipt_prefix ELSE _receipt_prefix END, coalesce(_image_path, s.image_path)
+    INTO _receipt_prefix, _image_path
+    FROM (SELECT 1) one LEFT JOIN public.schools s ON s.id = _sid;
+  _image_path := nullif(_image_path, '');
+  PERFORM private.image_path_assert(_image_path, (SELECT s.image_path FROM public.schools s WHERE s.id = _sid));
 
   -- Pré-requisitos (ESC-04)
   IF _current IS DISTINCT FROM _required THEN

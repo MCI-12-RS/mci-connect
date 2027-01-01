@@ -523,6 +523,17 @@ BEGIN
 END;
 $$;
 
+-- A recusa como resultado: a contagem dos limites fica gravada.
+CREATE OR REPLACE FUNCTION private.registration_refused_json(_detail jsonb, _message text)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT jsonb_build_object('result', 'refused', 'code', _detail -> 'code', 'field', _detail -> 'field',
+                            'fields', _detail -> 'fields', 'message', _message)
+$$;
+
 CREATE OR REPLACE FUNCTION private.registration_locked_json(_until timestamptz)
 RETURNS jsonb
 LANGUAGE sql
@@ -599,7 +610,9 @@ BEGIN
          count(*) FILTER (WHERE r.enrollment_step = 'pending') AS pending_enrollment,
          count(*) FILTER (WHERE r.status = 'confirmed' AND private.registration_refund_due(r.id)) AS refund_due,
          count(*) FILTER (WHERE r.status = 'confirmed' AND e.status <> 'approved' AND NOT private.registration_refund_due(r.id)) AS students,
-         count(*) FILTER (WHERE r.status = 'confirmed' AND e.status = 'approved') AS approved
+         count(*) FILTER (WHERE r.status = 'confirmed' AND e.status = 'approved') AS approved,
+         count(*) FILTER (WHERE r.status = 'confirmed' AND e.status IS DISTINCT FROM 'approved'
+                            AND NOT private.registration_refund_due(r.id)) AS cancellable
     INTO _n
     FROM public.registrations r
     LEFT JOIN public.school_enrollments e ON e.id = r.enrollment_id AND e.deleted_at IS NULL
@@ -615,7 +628,7 @@ BEGIN
     || CASE WHEN _role = 'manager' THEN jsonb_build_object(
          'price', _f -> 'price', 'refund_due', _n.refund_due, 'students_to_remove', _n.students,
          'approved_students', _n.approved,
-         'to_cancel', _n.pending_payment + _n.confirmed - _n.refund_due - _n.approved)
+         'to_cancel', _n.pending_payment + _n.cancellable)
        ELSE '{}'::jsonb END;
 END;
 $$;
@@ -783,6 +796,8 @@ $$;
 -- Chamada pela view, com os privilégios de quem consulta.
 REVOKE ALL ON FUNCTION private.registration_accepts(public.registration_target, uuid) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION private.registration_accepts(public.registration_target, uuid) TO authenticated;
+
+SET lock_timeout = '5s';
 
 CREATE OR REPLACE VIEW public.schools_view
 WITH (security_barrier = true, security_invoker = false) AS
@@ -1073,6 +1088,9 @@ BEGIN
   END IF;
   IF _registration THEN
     _facts := private.registration_target_facts(_kind, _target);
+    IF _facts IS NULL THEN
+      PERFORM private.registration_raise_target_not_found(_kind);
+    END IF;
   END IF;
   IF _purpose IN ('student', 'teacher') AND _class_id IS NOT NULL THEN
     SELECT c.school_id INTO _school FROM public.school_classes c WHERE c.id = _class_id AND c.deleted_at IS NULL;
@@ -1134,6 +1152,8 @@ BEGIN
 END;
 $$;
 
+RESET lock_timeout;
+
 -- ===========================================================================
 -- 7. Privilégios
 -- ===========================================================================
@@ -1150,7 +1170,7 @@ BEGIN
     'private.registration_receipt_json(public.registrations, text)',
     'private.g12_couple_label(uuid)', 'private.registration_g12_couples(text[])',
     'private.registration_patterns(text[])', 'private.my_registration_rows(uuid)',
-    'private.registration_locked_json(timestamptz)',
+    'private.registration_locked_json(timestamptz)', 'private.registration_refused_json(jsonb, text)',
     'private.registration_filter_ids(public.registration_target, uuid, text[], public.registration_status[], public.registration_enrollment_step[], uuid[])'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', _f);
   END LOOP;

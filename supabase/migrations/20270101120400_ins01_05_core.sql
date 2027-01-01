@@ -41,8 +41,8 @@ AS $$
     '^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])(9[0-9]{8}|[6-9][0-9]{7})$', false)
 $$;
 
--- Confere a forma e devolve os dados normalizados. Os endereços e o e-mail são conferidos pelos triggers do
--- cadastro, com as mensagens do E2.04.
+-- Confere a forma, com as mensagens do cadastro (E2.04), e devolve os dados normalizados. Nada aqui depende de
+-- quem já tem cadastro, e nenhuma regra de forma fica para o INSERT.
 CREATE OR REPLACE FUNCTION private.registration_person_input(
   _person jsonb, _channel public.registration_channel)
 RETURNS jsonb
@@ -56,6 +56,7 @@ DECLARE
   _name text;
   _birth date;
   _mobile text;
+  _email text;
   _problem text;
 BEGIN
   IF jsonb_typeof(_person) IS DISTINCT FROM 'object' THEN
@@ -80,6 +81,8 @@ BEGIN
   _name := public.normalize_person_name(_person ->> 'name');
   IF NOT coalesce(public.is_valid_person_name(_name), false) THEN
     PERFORM public._del_raise('name_invalid', 'Informe o nome e o sobrenome.', '{"field": "name"}');
+  ELSIF char_length(_name) > 200 THEN
+    PERFORM public._del_raise('name_invalid', 'O nome pode ter no máximo 200 caracteres.', '{"field": "name"}');
   END IF;
   IF coalesce(_person ->> 'gender', '') NOT IN ('M', 'F') THEN
     PERFORM public._del_raise('gender_required', 'Informe o sexo.', '{"field": "gender"}');
@@ -102,8 +105,15 @@ BEGIN
   IF _mobile IS NOT NULL AND NOT private.registration_mobile_plausible(_mobile) THEN
     PERFORM public._del_raise('mobile_invalid', 'Celular inválido. Informe o DDD e o número.', '{"field": "mobile_whatsapp"}');
   END IF;
+  _email := nullif(btrim(_person ->> 'email'), '');
+  IF public.is_placeholder_email(_email) THEN
+    PERFORM public._del_raise('email_placeholder',
+      'Este e-mail não pode ser usado. Informe um e-mail real ou deixe o campo em branco.', '{"field": "email"}');
+  ELSIF _email IS NOT NULL AND NOT coalesce(public.is_valid_email(public.normalize_email(_email)), false) THEN
+    PERFORM public._del_raise('email_invalid', 'E-mail inválido. Confira o endereço digitado.', '{"field": "email"}');
+  END IF;
   RETURN _person || jsonb_build_object('name', _name, 'cpf', public.normalize_digits(_person ->> 'cpf'),
-                                       'mobile_whatsapp', _mobile, 'email', nullif(btrim(_person ->> 'email'), ''));
+                                       'mobile_whatsapp', _mobile, 'email', _email);
 END;
 $$;
 
@@ -269,16 +279,23 @@ $$;
 -- ===========================================================================
 -- 4. Expiração (INS-15, DT-EE-16)
 -- ===========================================================================
--- As vencidas do alvo, sob a trava dele: antes de criar, encerrar, excluir ou cancelar.
+-- As vencidas do alvo, sob a trava dele: antes de criar, encerrar, excluir ou cancelar. Na Auditoria, quem
+-- expira é o Sistema, e não quem chegou depois.
 CREATE OR REPLACE FUNCTION private.registration_expire_target(_kind public.registration_target, _id uuid)
 RETURNS void
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+  _actor constant text := coalesce(current_setting('mci.actor_kind', true), '');
+BEGIN
+  PERFORM set_config('mci.actor_kind', 'system', true);
   UPDATE public.registrations r SET status = 'expired'
    WHERE r.status = 'pending_payment' AND r.expires_at <= now() AND r.deleted_at IS NULL
-     AND CASE _kind WHEN 'class' THEN r.class_id = _id ELSE r.event_id = _id END
+     AND CASE _kind WHEN 'class' THEN r.class_id = _id ELSE r.event_id = _id END;
+  PERFORM set_config('mci.actor_kind', _actor, true);
+END;
 $$;
 
 -- Todas as vencidas, pelo agendador. Pula as que outra transação está mudando: a próxima volta as pega.
@@ -308,6 +325,9 @@ $$;
 -- _person:    os dados de uma pessoa informada por CPF (registration_person_input). Com cadastro, a
 --             inscrição vai para ele, sem alterá-lo; sem cadastro, a pessoa é criada Em Consolidação.
 -- created = false: já havia uma inscrição ativa desta pessoa, ou este id já foi gravado (reenvio).
+-- Na página pública, os dados de quem tem cadastro e não foi reconhecido (P-TEC-1) seguem por todas as
+-- conferências como os de uma pessoa nova, e a recusa vem no fim delas. Quem chama conta nos limites essa
+-- recusa e a de celular ou e-mail em uso: não mude a ordem nem ponha outra recusa entre elas e o INSERT.
 CREATE OR REPLACE FUNCTION private.registration_create(
   _id uuid, _kind public.registration_target, _target_id uuid, _channel public.registration_channel,
   _registered_by uuid, _member_id uuid, _person jsonb, _consent_version text,
@@ -333,6 +353,7 @@ DECLARE
   _cell uuid;
   _guest boolean := false;
   _new_person boolean := false;
+  _unconfirmed boolean := false;
 BEGIN
   created := false;
 
@@ -354,19 +375,17 @@ BEGIN
     _used := public._member_values_in_use(NULL, _person ->> 'email', _person ->> 'mobile_whatsapp', _person ->> 'cpf', true);
     SELECT m.id INTO _member_id FROM public.members m
      WHERE m.deleted_at IS NULL AND public.normalize_digits(m.cpf) = public.normalize_digits(_person ->> 'cpf');
-    _new_person := _member_id IS NULL;
-    IF _channel = 'public' AND NOT _new_person THEN                       -- P-TEC-1: os dados não conferiam
-      PERFORM public._del_raise('not_confirmed', _public_refusal);
-    END IF;
     IF _channel = 'other' AND _member_id = _registered_by THEN            -- INS-13
       PERFORM public._del_raise('own_cpf', 'Para se inscrever, use Minha inscrição.', '{"field": "cpf"}');
     END IF;
-    IF _new_person AND EXISTS (SELECT 1 FROM public.members m
-                                WHERE m.deleted_at IS NOT NULL
-                                  AND public.normalize_digits(m.cpf) = public.normalize_digits(_person ->> 'cpf')) THEN
-      IF _channel = 'public' THEN
-        PERFORM public._del_raise('not_confirmed', _public_refusal);
-      END IF;
+    _new_person := _member_id IS NULL;
+    _unconfirmed := NOT _new_person OR EXISTS (
+      SELECT 1 FROM public.members m
+       WHERE m.deleted_at IS NOT NULL AND public.normalize_digits(m.cpf) = public.normalize_digits(_person ->> 'cpf'));
+    IF _channel = 'public' THEN                                           -- P-TEC-1: recusada no passo 6
+      _member_id := NULL;
+      _new_person := true;
+    ELSIF _new_person AND _unconfirmed THEN
       PERFORM public._del_raise('cpf_unavailable', 'Não foi possível usar este CPF. Procure a secretaria da igreja.',
                                 '{"field": "cpf"}');
     END IF;
@@ -414,22 +433,7 @@ BEGIN
   END IF;
 
   IF _new_person THEN
-    -- INS-26. A conta de um cadastro excluído com este e-mail também o impede (E2.04).
-    _email_taken := 'email' = ANY (_used)
-      OR EXISTS (SELECT 1 FROM public.members d
-                  WHERE d.deleted_at IS NOT NULL AND d.auth_user_id IS NOT NULL
-                    AND public.normalize_email(d.email) = public.normalize_email(_person ->> 'email'));
-    IF 'mobile' = ANY (_used) OR _email_taken THEN
-      PERFORM public._del_raise('value_in_use',
-        format('Este %s já está em uso em outro cadastro. Informe outro ou procure a secretaria da igreja.',
-               CASE WHEN 'mobile' = ANY (_used) THEN 'celular' ELSE 'e-mail' END),
-        jsonb_build_object(
-          'field', CASE WHEN 'mobile' = ANY (_used) THEN 'mobile_whatsapp' ELSE 'email' END,
-          'fields', to_jsonb(array_remove(ARRAY[CASE WHEN 'mobile' = ANY (_used) THEN 'mobile_whatsapp' END,
-                                                CASE WHEN _email_taken THEN 'email' END], NULL))));
-    END IF;
-
-    -- Ministério e célula informados (INS-11, INS-12): só de quem não tem cadastro
+    -- 6. Ministério e célula informados (INS-11, INS-12): só de quem não tem cadastro
     _g12 := (_person ->> 'ministry_g12_id')::uuid;
     _guest := coalesce((_person ->> 'declared_guest')::boolean, false);
     _cell := (_person ->> 'cell_id')::uuid;
@@ -447,8 +451,26 @@ BEGIN
       PERFORM public._del_raise('cell_not_found', 'Esta célula não está mais disponível. Escolha outra.',
                                 '{"field": "cell_id"}');
     END IF;
+    IF _channel = 'public' AND _unconfirmed THEN
+      PERFORM public._del_raise('not_confirmed', _public_refusal);
+    END IF;
 
-    -- 6. A pessoa nova, Em Consolidação (INS-21), e a origem (GER-08)
+    -- INS-26. A conta de um cadastro excluído com este e-mail também o impede (E2.04).
+    _email_taken := 'email' = ANY (_used)
+      OR EXISTS (SELECT 1 FROM public.members d
+                  WHERE d.deleted_at IS NOT NULL AND d.auth_user_id IS NOT NULL
+                    AND public.normalize_email(d.email) = public.normalize_email(_person ->> 'email'));
+    IF 'mobile' = ANY (_used) OR _email_taken THEN
+      PERFORM public._del_raise('value_in_use',
+        format('Este %s já está em uso em outro cadastro. Informe outro ou procure a secretaria da igreja.',
+               CASE WHEN 'mobile' = ANY (_used) THEN 'celular' ELSE 'e-mail' END),
+        jsonb_build_object(
+          'field', CASE WHEN 'mobile' = ANY (_used) THEN 'mobile_whatsapp' ELSE 'email' END,
+          'fields', to_jsonb(array_remove(ARRAY[CASE WHEN 'mobile' = ANY (_used) THEN 'mobile_whatsapp' END,
+                                                CASE WHEN _email_taken THEN 'email' END], NULL))));
+    END IF;
+
+    -- 7. A pessoa nova, Em Consolidação (INS-21), e a origem (GER-08)
     INSERT INTO public.members (
       name, gender, birth_date, cpf, mobile_whatsapp, email, zip_code, street, number, complement, neighborhood,
       city, state, is_pastor, has_leadership, is_active, in_consolidation, registration_source, registration_source_id)

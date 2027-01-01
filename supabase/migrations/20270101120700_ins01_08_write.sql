@@ -127,7 +127,7 @@ BEGIN
         WHEN _start <> _old.starts_at THEN 'starts_at'
         WHEN _location IS DISTINCT FROM _old.location THEN 'location'
         WHEN _receipt_prefix IS DISTINCT FROM _old.receipt_prefix THEN 'receipt_prefix'
-        WHEN NOT coalesce(private.registration_settings_json('event', _eid) @> nullif(_registration, 'null'::jsonb), true)
+        WHEN private.registration_settings_differ(private.registration_settings_json('event', _eid), _registration)
           THEN 'registration' END;
       IF _locked_field IS NOT NULL THEN
         PERFORM public._del_raise('event_started', 'O evento já começou.', jsonb_build_object('field', _locked_field));
@@ -265,6 +265,9 @@ $$;
 --   other  _person, e a declaração de autorização em _consent_version.
 --   staff  o gestor do alvo ou o professor da turma: _member_id (um cadastro) ou _person com a declaração. O
 --          professor escolhe pelo nome só entre os membros; quem está em consolidação, pelo CPF.
+-- { result: ok, created, registration }. Com _person, a recusa que depende dos cadastros volta como resultado,
+-- { result: refused, code, field, fields, message }, e conta para quem envia: 20 por hora, e a seguinte é
+-- { result: locked, retry_after_minutes, message }. As demais recusas são exceções, como nas outras RPCs.
 -- _person: name, gender, birth_date, cpf e, opcionais, mobile_whatsapp, email, zip_code, street, number,
 -- complement, neighborhood, city, state, ministry_g12_id, declared_guest e cell_id.
 CREATE OR REPLACE FUNCTION public.registration_submit(
@@ -277,8 +280,14 @@ SET search_path = ''
 AS $$
 DECLARE
   _me constant uuid := public.viewer_member_id();
+  c_limit constant integer := 20;
+  c_window constant interval := interval '1 hour';
+  _row private.sign_in_throttle;
   _role text;
   _result record;
+  _message text;
+  _hint text;
+  _raw text;
 BEGIN
   IF _me IS NULL THEN
     RAISE EXCEPTION 'Você não tem permissão para esta ação.' USING ERRCODE = '42501';
@@ -305,12 +314,33 @@ BEGIN
     PERFORM public._del_raise('person_not_found', 'Pessoa não encontrada.', '{"field": "member_id"}');
   END IF;
 
-  SELECT c.registration, c.created INTO _result
-    FROM private.registration_create(_id, _kind, _target_id, _channel, _me,
-           CASE WHEN _channel = 'self' THEN _me ELSE _member_id END, _person, _consent_version) c;
+  IF _person IS NULL THEN
+    SELECT c.registration, c.created INTO _result
+      FROM private.registration_create(_id, _kind, _target_id, _channel, _me,
+             CASE WHEN _channel = 'self' THEN _me ELSE _member_id END, NULL, NULL) c;
+  ELSE
+    -- A trava do limite fica até o fim: envios simultâneos da mesma pessoa contam um a um
+    _row := private.throttle_lock('registration_submit', _me::text, c_window);
+    IF cardinality(_row.failures) >= c_limit THEN
+      RETURN private.registration_locked_json(_row.failures[1] + c_window);
+    END IF;
+    BEGIN
+      SELECT c.registration, c.created INTO _result
+        FROM private.registration_create(_id, _kind, _target_id, _channel, _me, NULL, _person, _consent_version) c;
+    EXCEPTION WHEN invalid_parameter_value THEN                     -- app_error: nada do envio fica gravado
+      GET STACKED DIAGNOSTICS _message = MESSAGE_TEXT, _hint = PG_EXCEPTION_HINT, _raw = PG_EXCEPTION_DETAIL;
+      IF _hint IS DISTINCT FROM 'app_error' THEN
+        RAISE;
+      END IF;
+      UPDATE private.sign_in_throttle t
+         SET failures = t.failures || clock_timestamp(), expires_at = clock_timestamp() + c_window
+       WHERE t.kind = _row.kind AND t.key_hash = _row.key_hash;
+      RETURN private.registration_refused_json(_raw::jsonb, _message);
+    END;
+  END IF;
   -- O professor não vê valor, número nem forma (ESC-16).
   RETURN jsonb_build_object(
-    'created', _result.created,
+    'result', 'ok', 'created', _result.created,
     'registration', private.registration_situation_json(_result.registration)
                     - CASE WHEN _role = 'teacher' THEN ARRAY['amount', 'receipt_number', 'receipt_method'] ELSE '{}'::text[] END);
 END;

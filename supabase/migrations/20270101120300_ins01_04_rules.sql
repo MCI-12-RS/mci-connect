@@ -315,6 +315,24 @@ AS $$
    WHERE CASE _kind WHEN 'class' THEN s.class_id = _id ELSE s.event_id = _id END
 $$;
 
+-- A configuração enviada pede alguma mudança na gravada? Chave a chave: a que não veio não muda, e nulo, lista
+-- vazia e a ordem dos meios não contam como diferença.
+CREATE OR REPLACE FUNCTION private.registration_settings_differ(_current jsonb, _sent jsonb)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+      FROM jsonb_each(CASE WHEN jsonb_typeof(_sent) = 'object' THEN _sent ELSE '{}' END) s
+     CROSS JOIN LATERAL (VALUES (s.value, _current -> s.key)) v (sent, kept)
+     WHERE CASE WHEN s.key = 'methods' AND jsonb_typeof(v.sent) = 'array' AND jsonb_typeof(v.kept) = 'array'
+                THEN NOT (v.sent @> v.kept AND v.kept @> v.sent)
+                ELSE nullif(nullif(jsonb_strip_nulls(v.sent), 'null'), '[]')
+                     IS DISTINCT FROM nullif(nullif(jsonb_strip_nulls(v.kept), 'null'), '[]') END)
+$$;
+
 -- O alvo: os dados de divulgação, a configuração e o que a registration_block_rule lê. Nulo: não existe ou
 -- foi excluído. Sem configuração, state = off e configured = false.
 CREATE OR REPLACE FUNCTION private.registration_target_facts(_kind public.registration_target, _id uuid)
@@ -671,6 +689,7 @@ BEGIN
     'private.registration_target_facts(public.registration_target, uuid)',
     'private.registration_person_facts(public.registration_target, uuid, uuid, text, date)',
     'private.school_registered_elsewhere(uuid, uuid, uuid)',
+    'private.registration_settings_differ(jsonb, jsonb)',
     'private.registration_settings_int(jsonb, text, integer, integer, text)',
     'private.registration_settings_input(public.registration_target, jsonb, jsonb, date, date)',
     'private.registration_settings_save(public.registration_target, uuid, jsonb, date, date)'] LOOP

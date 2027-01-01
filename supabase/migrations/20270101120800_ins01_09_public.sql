@@ -167,6 +167,9 @@ DECLARE
   _member_id uuid;
   _token text;
 BEGIN
+  IF _kind IS NULL THEN
+    RAISE EXCEPTION 'Inscrição: tipo ausente.' USING ERRCODE = '22023';
+  END IF;
   _facts := private.registration_target_facts(_kind, _id);
   IF NOT coalesce((_facts ->> 'configured')::boolean, false) THEN
     RETURN '{"result": "not_found"}';
@@ -263,7 +266,8 @@ AS $$
 DECLARE
   _origin_key constant text := private.registration_origin_key(_origin);
   _session constant private.registration_sessions := private.registration_session(_token, _kind, _id);
-  _digits text;
+  _digits constant text := public.normalize_digits(_person ->> 'cpf');
+  _confirmed boolean;
   _until timestamptz;
   _result record;
   _message text;
@@ -274,12 +278,28 @@ BEGIN
   IF _session.token_hash IS NULL THEN
     RETURN '{"result": "session_expired"}';
   END IF;
-  IF _registration_id IS NULL THEN
-    RAISE EXCEPTION 'Inscrição: id ausente.' USING ERRCODE = '22023';
+  IF _registration_id IS NULL OR _kind IS NULL THEN
+    RAISE EXCEPTION 'Inscrição: id ou tipo ausente.' USING ERRCODE = '22023';
   END IF;
   IF coalesce(_consent_version, '') !~ '^[a-z0-9][a-z0-9._-]{0,39}$' THEN
     RETURN jsonb_build_object('result', 'refused', 'code', 'consent_required', 'field', 'consent', 'fields', NULL,
                               'message', 'Para se inscrever, autorize o uso dos dados.');
+  END IF;
+
+  -- Os dados são os da identificação? Então as travas dos dois limites, na ordem da contagem e até o fim: envios
+  -- simultâneos contam um a um. Fora do bloco abaixo, senão a recusa as soltaria antes da contagem.
+  IF _session.member_id IS NULL THEN
+    _confirmed := CASE WHEN pg_input_is_valid(_person ->> 'birth_date', 'date') THEN
+      coalesce(private.registration_person_key(_digits, (_person ->> 'birth_date')::date) = _session.person_key, false)
+      ELSE false END;
+    IF _confirmed THEN
+      PERFORM private.throttle_lock('registration_cpf', _digits, interval '15 minutes');
+      PERFORM private.throttle_lock('registration_origin', _origin_key, interval '15 minutes');
+      _until := private.registration_blocked_until(_digits, 'registration_origin', _origin_key);
+      IF _until IS NOT NULL THEN
+        RETURN private.registration_locked_json(_until);
+      END IF;
+    END IF;
   END IF;
 
   BEGIN
@@ -287,15 +307,9 @@ BEGIN
     PERFORM set_config('mci.actor_kind', 'registration_page', true);
     IF _session.member_id IS NULL THEN
       _person := private.registration_person_input(_person, 'public');
-      _digits := _person ->> 'cpf';
-      IF private.registration_person_key(_digits, (_person ->> 'birth_date')::date) <> _session.person_key THEN
+      IF NOT _confirmed THEN
         PERFORM set_config('mci.actor_kind', '', true);
         RETURN '{"result": "session_expired"}';
-      END IF;
-      _until := private.registration_blocked_until(_digits, 'registration_origin', _origin_key);
-      IF _until IS NOT NULL THEN
-        PERFORM set_config('mci.actor_kind', '', true);
-        RETURN private.registration_locked_json(_until);
       END IF;
     END IF;
     SELECT c.registration, c.created INTO _result
@@ -311,14 +325,13 @@ BEGIN
   END;
 
   IF _detail IS NOT NULL THEN
-    IF _digits IS NOT NULL AND _detail ->> 'code' IN ('not_confirmed', 'value_in_use') THEN          -- DT-EE-21
+    IF _session.member_id IS NULL AND _detail ->> 'code' IN ('not_confirmed', 'value_in_use') THEN          -- DT-EE-21
       _until := private.registration_count_error(_digits, 'registration_origin', _origin_key);
       IF _until IS NOT NULL THEN
         RETURN private.registration_locked_json(_until);
       END IF;
     END IF;
-    RETURN jsonb_build_object('result', 'refused', 'code', _detail -> 'code', 'field', _detail -> 'field',
-                              'fields', _detail -> 'fields', 'message', _message);
+    RETURN private.registration_refused_json(_detail, _message);
   END IF;
 
   UPDATE private.registration_sessions s SET member_id = (_result.registration).member_id

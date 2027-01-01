@@ -278,10 +278,12 @@ $$;
 --   registration_lookup     identificações sem cadastro correspondente, por origem
 --   registration_origin     erros no envio, por origem
 --   registration_cpf_check  consultas de CPF em "Outra pessoa", por quem consulta
+--   registration_submit     envios recusados de uma pessoa informada por CPF, por quem envia
 ALTER TABLE private.sign_in_throttle DROP CONSTRAINT IF EXISTS sign_in_throttle_kind_check;
 ALTER TABLE private.sign_in_throttle ADD CONSTRAINT sign_in_throttle_kind_check CHECK (kind IN
   ('identifier', 'origin', 'password_change', 'password_reset',
-   'registration_cpf', 'registration_lookup', 'registration_origin', 'registration_cpf_check'));
+   'registration_cpf', 'registration_lookup', 'registration_origin', 'registration_cpf_check',
+   'registration_submit'));
 
 -- ===========================================================================
 -- 6. Acesso (DT-EE-01)
