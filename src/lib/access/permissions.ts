@@ -93,6 +93,10 @@ const PERMISSION_TEXTS = {
     label: "Gerenciar Escolas",
     hint: "Editar as escolas e cuidar de turmas, alunos, chamada, situações e certificações da igreja toda.",
   },
+  manage_consolidation: {
+    label: "Gerenciar Consolidação",
+    hint: "As pessoas em consolidação da igreja toda: editar, excluir e concluir o cadastro.",
+  },
   // Aposentadas (RN-22): não aparecem na tela. O rótulo antigo fica só para referência.
   view_members: { label: "Visualizar Membros (legado)", hint: null },
   view_own_ministry_dashboard: { label: "Visualizar Dashboard do seu ministério", hint: null },
@@ -132,6 +136,11 @@ export const PERMISSION_GROUPS = [
     id: "schools",
     label: "Escolas",
     permissions: ["view_schools", "create_schools", "manage_schools"],
+  },
+  {
+    id: "consolidation",
+    label: "Consolidação",
+    permissions: ["manage_consolidation"],
   },
   {
     id: "roles_audit",

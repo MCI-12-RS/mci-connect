@@ -799,6 +799,7 @@ export type Database = {
           gender: string
           has_leadership: boolean
           id: string
+          in_consolidation: boolean
           instagram: string | null
           is_active: boolean
           is_baptized: boolean
@@ -811,6 +812,8 @@ export type Database = {
           notes: string | null
           number: string | null
           phone: string | null
+          registration_source: Database["public"]["Enums"]["member_registration_source"]
+          registration_source_id: string | null
           role_id: string | null
           spouse_id: string | null
           state: string | null
@@ -841,6 +844,7 @@ export type Database = {
           gender: string
           has_leadership: boolean
           id?: string
+          in_consolidation?: boolean
           instagram?: string | null
           is_active?: boolean
           is_baptized?: boolean
@@ -853,6 +857,8 @@ export type Database = {
           notes?: string | null
           number?: string | null
           phone?: string | null
+          registration_source?: Database["public"]["Enums"]["member_registration_source"]
+          registration_source_id?: string | null
           role_id?: string | null
           spouse_id?: string | null
           state?: string | null
@@ -883,6 +889,7 @@ export type Database = {
           gender?: string
           has_leadership?: boolean
           id?: string
+          in_consolidation?: boolean
           instagram?: string | null
           is_active?: boolean
           is_baptized?: boolean
@@ -895,6 +902,8 @@ export type Database = {
           notes?: string | null
           number?: string | null
           phone?: string | null
+          registration_source?: Database["public"]["Enums"]["member_registration_source"]
+          registration_source_id?: string | null
           role_id?: string | null
           spouse_id?: string | null
           state?: string | null
@@ -2475,6 +2484,7 @@ export type Database = {
           granted_by_name: string | null
           id: string | null
           member_id: string | null
+          member_in_consolidation: boolean | null
           member_name: string | null
           notes: string | null
           revoke_fallback_approved_on: string | null
@@ -2534,6 +2544,7 @@ export type Database = {
           gender: string | null
           has_account: boolean | null
           id: string | null
+          in_consolidation: boolean | null
           is_active: boolean | null
           is_pastor: boolean | null
           leader_deleted: boolean | null
@@ -2646,6 +2657,11 @@ export type Database = {
           number: string | null
           password_reset_status: string | null
           phone: string | null
+          registration_source:
+            | Database["public"]["Enums"]["member_registration_source"]
+            | null
+          registration_source_id: string | null
+          registration_source_name: string | null
           role_id: string | null
           search_text: string | null
           sensitive_visible: boolean | null
@@ -2915,6 +2931,7 @@ export type Database = {
           member_certified_on: string | null
           member_gender: string | null
           member_id: string | null
+          member_in_consolidation: boolean | null
           member_is_active: boolean | null
           member_name: string | null
           not_recorded_count: number | null
@@ -3411,6 +3428,78 @@ export type Database = {
         Returns: string
       }
       close_school_class: { Args: { _class_id: string }; Returns: undefined }
+      conclude_consolidation: {
+        Args: { _leader_id: string; _member_id: string }
+        Returns: boolean
+      }
+      consolidation_conclude_check: {
+        Args: { _leader_id: string; _member_id: string }
+        Returns: Json
+      }
+      consolidation_discard_account: {
+        Args: { _member_id: string }
+        Returns: boolean
+      }
+      consolidation_leader_options: {
+        Args: { _limit?: number; _offset?: number; _search?: string[] }
+        Returns: {
+          member_id: string
+          name: string
+        }[]
+      }
+      consolidation_list: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _registration_sources?: Database["public"]["Enums"]["member_registration_source"][]
+          _search?: string[]
+        }
+        Returns: {
+          created_at: string
+          email: string
+          member_id: string
+          mobile_whatsapp: string
+          name: string
+          registration_source: Database["public"]["Enums"]["member_registration_source"]
+          registration_source_id: string
+          registration_source_name: string
+        }[]
+      }
+      consolidation_list_count: {
+        Args: {
+          _registration_sources?: Database["public"]["Enums"]["member_registration_source"][]
+          _search?: string[]
+        }
+        Returns: number
+      }
+      consolidation_person: {
+        Args: { _member_id: string }
+        Returns: {
+          birth_date: string
+          city: string
+          complement: string
+          cpf: string
+          created_at: string
+          email: string
+          gender: string
+          instagram: string
+          member_id: string
+          mobile_whatsapp: string
+          name: string
+          neighborhood: string
+          notes: string
+          number: string
+          phone: string
+          registration_source: Database["public"]["Enums"]["member_registration_source"]
+          registration_source_id: string
+          registration_source_name: string
+          sensitive_visible: boolean
+          state: string
+          street: string
+          updated_at: string
+          zip_code: string
+        }[]
+      }
       dashboard_first_access: {
         Args: never
         Returns: {
@@ -3457,6 +3546,10 @@ export type Database = {
       default_role_id: { Args: never; Returns: string }
       delete_cell: { Args: { _cell_id: string }; Returns: undefined }
       delete_cell_report: { Args: { _report_id: string }; Returns: undefined }
+      delete_consolidation_person: {
+        Args: { _member_id: string }
+        Returns: undefined
+      }
       delete_member: { Args: { _member_id: string }; Returns: undefined }
       delete_role: { Args: { _role_id: string }; Returns: undefined }
       delete_school: { Args: { _id: string }; Returns: undefined }
@@ -3533,6 +3626,7 @@ export type Database = {
           _limit?: number
           _neighborhood?: string
           _offset?: number
+          _registration_sources?: Database["public"]["Enums"]["member_registration_source"][]
           _search?: string[]
         }
         Returns: {
@@ -3572,6 +3666,11 @@ export type Database = {
           number: string | null
           password_reset_status: string | null
           phone: string | null
+          registration_source:
+            | Database["public"]["Enums"]["member_registration_source"]
+            | null
+          registration_source_id: string | null
+          registration_source_name: string | null
           role_id: string | null
           search_text: string | null
           sensitive_visible: boolean | null
@@ -3605,6 +3704,7 @@ export type Database = {
           _leadership?: Database["public"]["Enums"]["member_leadership_status"][]
           _levels?: number[]
           _neighborhood?: string
+          _registration_sources?: Database["public"]["Enums"]["member_registration_source"][]
           _search?: string[]
         }
         Returns: number
@@ -3671,6 +3771,7 @@ export type Database = {
         Returns: {
           already_certified: boolean
           already_in_class: boolean
+          in_consolidation: boolean
           in_progress_class_name: string
           last_failed_class_name: string
           member_id: string
@@ -3721,6 +3822,10 @@ export type Database = {
       save_class_lessons: {
         Args: { _class_id: string; _lessons: Json }
         Returns: undefined
+      }
+      save_consolidation_person: {
+        Args: { _member_id: string; _person: Json }
+        Returns: boolean
       }
       save_role: {
         Args: {
@@ -3910,6 +4015,11 @@ export type Database = {
         | "member_certification"
       member_cell_link: "leader" | "timothy" | "host" | "attendee" | "none"
       member_leadership_status: "with_leader" | "no_leadership" | "pastor"
+      member_registration_source:
+        | "manual"
+        | "class_registration"
+        | "event_registration"
+        | "legacy_import"
       permission_action:
         | "create_member"
         | "view_members"
@@ -3939,6 +4049,7 @@ export type Database = {
         | "view_schools"
         | "create_schools"
         | "manage_schools"
+        | "manage_consolidation"
       person_option_purpose: "student" | "teacher" | "certification"
       report_launch_status:
         | "can_submit"
@@ -4125,6 +4236,12 @@ export const Constants = {
       ],
       member_cell_link: ["leader", "timothy", "host", "attendee", "none"],
       member_leadership_status: ["with_leader", "no_leadership", "pastor"],
+      member_registration_source: [
+        "manual",
+        "class_registration",
+        "event_registration",
+        "legacy_import",
+      ],
       permission_action: [
         "create_member",
         "view_members",
@@ -4154,6 +4271,7 @@ export const Constants = {
         "view_schools",
         "create_schools",
         "manage_schools",
+        "manage_consolidation",
       ],
       person_option_purpose: ["student", "teacher", "certification"],
       report_launch_status: [

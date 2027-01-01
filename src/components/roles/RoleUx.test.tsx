@@ -59,8 +59,8 @@ function renderForm(target: Role | null) {
   );
 }
 
-describe("UX-01: as 26 permissões, nos 6 grupos, com os rótulos novos", () => {
-  it("Dado o formulário, então há 26 checkboxes em 6 fieldsets, na ordem da T3 (com Escolas, ESC.01)", () => {
+describe("UX-01: as 27 permissões, nos 7 grupos, com os rótulos novos", () => {
+  it("Dado o formulário, então há 27 checkboxes em 7 fieldsets, na ordem da T3 (com Escolas, ESC.01, e Consolidação, CON.01)", () => {
     setWidth(1280);
     renderForm(role({ id: "x", name: "X" }));
     const dialog = screen.getByRole("dialog");
@@ -74,11 +74,12 @@ describe("UX-01: as 26 permissões, nos 6 grupos, com os rótulos novos", () => 
       "Células",
       "Relatórios",
       "Escolas",
+      "Consolidação",
       "Funções e auditoria",
     ]);
     const boxes = within(dialog).getAllByRole("checkbox");
-    expect(boxes).toHaveLength(26);
-    expect(ALL_ACTIVE).toHaveLength(26);
+    expect(boxes).toHaveLength(27);
+    expect(ALL_ACTIVE).toHaveLength(27);
     // A ordem do DOM é a do catálogo.
     const labels = boxes.map((box) => (box.id ? dialog.querySelector(`label[for="${box.id}"]`)?.textContent : null));
     expect(labels).toEqual(PERMISSION_CATALOG.map((p) => p.label));
@@ -122,7 +123,7 @@ describe("UX-01: as 26 permissões, nos 6 grupos, com os rótulos novos", () => 
     fireEvent.click(screen.getByRole("button", { name: ROLE_TEXTS.showPermissions }));
     expect(container.textContent ?? "").not.toMatch(TECHNICAL);
     expect(container).not.toHaveTextContent("(legado)");
-    expect(container).toHaveTextContent("26 permissões");
+    expect(container).toHaveTextContent("27 permissões");
   });
 });
 

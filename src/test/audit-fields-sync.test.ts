@@ -1,5 +1,5 @@
 // E2.05 (DT-06): a lista única de campos da Auditoria vive em três lugares que precisam ser iguais:
-// a carga de private.audit_fields (migrations e205_02_schema e esc01_03_audit), o JSON compartilhado
+// a carga de private.audit_fields (migrations e205_02_schema, esc01_03_audit e con01_02_members), o JSON compartilhado
 // (supabase/tests/fixtures/audit-fields.json) e o pgTAP gerado dele (e205_02_audit_fields). O PR 4
 // acrescenta os rótulos da tela (src/lib/audit/fields.ts), conferidos contra o mesmo JSON.
 // Para corrigir: node supabase/tests/fixtures/generate-audit-fields.mjs
@@ -12,8 +12,8 @@ const root = resolve(__dirname, "../..");
 const generator = resolve(root, "supabase/tests/fixtures/generate-audit-fields.mjs");
 const sqlPath = resolve(root, "supabase/tests/database/e205_02_audit_fields.test.sql");
 const migrationsDir = resolve(root, "supabase/migrations");
-/** As migrations que carregam a lista, na ordem em que as entidades aparecem no JSON. */
-const FIELD_MIGRATIONS = ["_e205_02_schema.sql", "_esc01_03_audit.sql"];
+/** As migrations que carregam a lista. A `con01_02_members` só acrescenta um campo de membro. */
+const FIELD_MIGRATIONS = ["_e205_02_schema.sql", "_esc01_03_audit.sql", "_con01_02_members.sql"];
 
 interface AuditField {
   field: string;
@@ -51,6 +51,8 @@ describe("E2.05 DT-06: lista única de campos da Auditoria", () => {
     const fromJson = Object.entries(fixture.entities).flatMap(([entity, fields]) =>
       fields.map((f, i) => ({ entity, field: f.field, show_values: f.show_values, value_type: f.value_type, position: i + 1 })),
     );
-    expect(rows).toEqual(fromJson);
+    // A ordem das entidades não importa (um campo novo vem numa migration depois); a dos campos, sim.
+    const byEntity = (list: typeof rows) => [...list].sort((a, b) => a.entity.localeCompare(b.entity) || a.position - b.position);
+    expect(byEntity(rows)).toEqual(byEntity(fromJson));
   });
 });

@@ -152,8 +152,8 @@ SELECT is(pg_temp.cols('public.members_deleted_view'),
   ARRAY['id','name','gender','is_active','is_pastor','neighborhood','city',
         'leader_id','leader_name','leader_deleted','role_id','role_name',
         'restore_role_name','role_reset_on_restore','has_account','sensitive_visible',
-        'email','cpf','mobile_whatsapp','deleted_at','deleted_by','deleted_by_name','search_text','deleted_by_kind'],
-  'members_deleted_view: colunas do contrato (AQ-3, AQ-7), na ordem (deleted_by_kind do E2.05 no fim)');
+        'email','cpf','mobile_whatsapp','deleted_at','deleted_by','deleted_by_name','search_text','deleted_by_kind','in_consolidation'],
+  'members_deleted_view: colunas do contrato (AQ-3, AQ-7), na ordem (deleted_by_kind do E2.05 e in_consolidation do CON.01 no fim)');
 SELECT is(pg_temp.cols('public.cells_deleted_view'),
   ARRAY['id','type','meeting_day','meeting_weekday','meeting_time','street','number',
         'neighborhood','city','is_active','leader_id','leader_name','leader_deleted',

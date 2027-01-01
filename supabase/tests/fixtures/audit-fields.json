@@ -1,7 +1,7 @@
 {
   "_comment": [
     "E2.05 (DT-06): a lista única de campos de dados da Auditoria, igual a private.audit_fields",
-    "(migrations e205_02_schema e esc01_03_audit). Decide o que conta como alteração (RN-04), o que a Auditoria registra",
+    "(migrations e205_02_schema, esc01_03_audit e con01_02_members). Decide o que conta como alteração (RN-04), o que a Auditoria registra",
     "(RN-13 c) e o que mostra valor (RN-20 b). O pgTAP e205_02_audit_fields é gerado daqui por",
     "generate-audit-fields.mjs; o PR 4 confere os rótulos da tela (src/lib/audit/fields.ts) contra este arquivo.",
     "tables: para cada tabela, a entidade e as colunas que não são dado (o teste de classificação falha se uma coluna nova não estiver em nenhuma das duas listas). Os participantes, as permissões, a troca da função padrão e, em Escolas, as aulas, os pré-requisitos, os professores e a chamada entram no evento por fora da lista."
@@ -132,6 +132,11 @@
         "field": "role_id",
         "show_values": true,
         "value_type": "role"
+      },
+      {
+        "field": "in_consolidation",
+        "show_values": true,
+        "value_type": "boolean"
       }
     ],
     "cell": [
@@ -412,7 +417,9 @@
         "deleted_by",
         "deleted_by_kind",
         "deleted_by_legacy",
-        "legacy_id"
+        "legacy_id",
+        "registration_source",
+        "registration_source_id"
       ]
     },
     "cells": {

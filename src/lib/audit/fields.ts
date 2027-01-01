@@ -75,6 +75,7 @@ export const AUDIT_FIELDS: Record<AuditFieldEntity, readonly AuditFieldInfo[]> =
     f("baptism_date", "Data do batismo", false, "date"),
     f("is_active", "Situação", true, "boolean"),
     f("role_id", "Função", true, "role"),
+    f("in_consolidation", "Em Consolidação", true, "boolean"),
   ],
   cell: [
     f("leader_id", "Líder", true, "member"),

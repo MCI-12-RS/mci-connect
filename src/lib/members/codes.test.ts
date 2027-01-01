@@ -48,6 +48,15 @@ describe("memberRefusalFields e memberRefusalMessages (AQ-1)", () => {
     });
   });
 
+  it("person_in_consolidation cita os campos, todos com a mensagem do servidor (CON.01, GER-07)", () => {
+    const error = appError("person_in_consolidation", "Esta pessoa já está em consolidação.", { fields: ["cpf", "mobile"] });
+    expect(isMemberRuleCode(error.code)).toBe(true);
+    expect(memberRefusalMessages(error)).toEqual({
+      mobile_whatsapp: "Esta pessoa já está em consolidação.",
+      cpf: "Esta pessoa já está em consolidação.",
+    });
+  });
+
   it.each([
     ["identifier_required", "identification", "identification"],
     ["mobile_invalid", "mobile_whatsapp", "mobile_whatsapp"],
