@@ -26,16 +26,16 @@ export function useLeaveConfirmation({ active, busy }: { active: boolean; busy: 
   return {
     asking: waiting !== null,
     stay: () => setWaiting(null),
-    /** Quem ficou volta ao controle que pediu a saída ou, se ele sumiu, a `fallback`. */
+    /** O foco volta ao controle que pediu a saída ou, se ele sumiu ou não havia um, vai a `fallback`. */
     onCloseAutoFocus: (event: Event, fallback: HTMLElement | null) => {
       if (!opener.current) return;
       event.preventDefault();
-      (opener.current.isConnected ? opener.current : fallback)?.focus();
+      const gone = !opener.current.isConnected || opener.current === document.body;
+      (gone ? fallback : opener.current)?.focus();
       opener.current = null;
     },
     /** Segue para onde a pessoa pediu; quem chama já descartou as alterações. */
     leave: () => {
-      opener.current = null;
       release.current();
       waiting?.proceed();
       setWaiting(null);

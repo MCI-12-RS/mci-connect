@@ -498,15 +498,20 @@ export const SCHOOLS_TEXTS = {
     saved: (position: number) => `Chamada da aula ${position} salva.`,
     connectionFailed: "Não foi possível salvar a chamada. Nada foi gravado. Verifique a conexão e tente de novo.",
     unconfirmed: "O último envio ainda não foi confirmado",
-    conflict: (count: number) =>
-      count === 1
-        ? "Outra pessoa mudou a presença de 1 aluno depois que você abriu a chamada. Nada foi salvo. Confira e salve de novo."
-        : `Outra pessoa mudou a presença de ${formatCount(count)} alunos depois que você abriu a chamada. Nada foi salvo. Confira e salve de novo.`,
+    /** `pending`: ainda sobrou marcação para salvar; as de "Marcar todos" cedem à presença gravada. */
+    conflict: (count: number, pending: boolean) =>
+      [
+        `Outra pessoa mudou a presença de ${plural(count, "aluno", "alunos")} depois que você abriu a chamada. Nada foi salvo.`,
+        pending ? "Confira e salve de novo." : "Confira as presenças que já estavam gravadas.",
+      ].join(" "),
+    previousSaved: (left: number) => `O envio anterior foi salvo. Falta salvar ${plural(left, "alteração", "alterações")}.`,
+    nothingRecorded: "O envio anterior não chegou a ser gravado. A chamada continua como estava.",
     alreadyRecorded: (count: number) =>
       count === 1
         ? "A presença que você desfez já tinha sido gravada. Ela pode ser trocada, mas não volta a Não lançada."
         : "As presenças que você desfez já tinham sido gravadas. Elas podem ser trocadas, mas não voltam a Não lançada.",
-    recordedAs: (name: string, state: string) => `${name}: gravada como ${state}`,
+    recordedAs: (name: string, state: string, justification: string) =>
+      `${name}: gravada como ${state}${justification ? `, “${justification}”` : ""}`,
     closeNotice: "Entendi",
     discard: "Descartar alterações",
     discardTitle: (position: number) => `Descartar as alterações da aula ${position}?`,

@@ -117,6 +117,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
           text: TEXTS.recordedAs(
             student.member_name ?? "",
             SCHOOLS_TEXTS.badges.attendance[recorded[student.id ?? ""] ? markState(recorded[student.id ?? ""]) : "not_recorded"],
+            recorded[student.id ?? ""]?.justification ?? "",
           ),
         })),
     });
@@ -128,11 +129,11 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
   const settle = () => {
     const ids = unanswered.map((entry) => entry.enrollment_id);
     const undone = ids.filter((id) => editor.draft[id] && !editor.draft[id].status);
-    editor.rebase(rows, ids);
+    const left = editor.rebase(rows, ids);
     forgetUnanswered();
     setFailure(null);
     if (undone.length > 0) notify(TEXTS.alreadyRecorded(undone.length), undone, rows);
-    else toast({ title: TEXTS.saved(position) });
+    else toast({ title: left > 0 ? TEXTS.previousSaved(left) : TEXTS.saved(position) });
   };
   const settleRef = useRef(settle);
   settleRef.current = settle;
@@ -149,15 +150,17 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
       case "done": {
         const { rows: read, sent, conflicts, alreadyRecorded } = result.value;
         if (conflicts.length > 0) {
-          editor.rebase(read);
+          const conflict = TEXTS.conflict(conflicts.length, editor.rebase(read) > 0);
           const undone = alreadyRecorded.length;
-          const message = undone > 0 ? `${TEXTS.conflict(conflicts.length)} ${TEXTS.alreadyRecorded(undone)}` : TEXTS.conflict(conflicts.length);
+          const message = undone > 0 ? `${conflict} ${TEXTS.alreadyRecorded(undone)}` : conflict;
           notify(message, [...conflicts, ...alreadyRecorded], read);
           return;
         }
         editor.finish();
         if (alreadyRecorded.length > 0) notify(TEXTS.alreadyRecorded(alreadyRecorded.length), alreadyRecorded, read);
-        if (sent > 0 || alreadyRecorded.length === 0) toast({ title: TEXTS.saved(position) });
+        // Sem nada enviado, a chamada só está salva se o servidor já tinha o que a pessoa marcou.
+        if (sent > 0 || unsaved > 0) toast({ title: TEXTS.saved(position) });
+        else if (alreadyRecorded.length === 0) toast({ title: TEXTS.nothingRecorded });
         return;
       }
       case "gate":

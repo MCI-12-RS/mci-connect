@@ -138,8 +138,10 @@ export function hasArrived(saved: AttendanceMarks, unanswered: readonly Attendan
  */
 export function withoutReverted(draft: AttendanceDraft, unanswered: readonly AttendanceEntry[]): AttendanceDraft {
   const uncertain = new Set(unanswered.map((entry) => entry.enrollment_id));
+  // O texto cru: com `trim`, o espaço que a pessoa acabou de digitar desfaria a marcação.
+  const reverted = ({ status, justification, replaced }: DraftMark) => status === replaced.status && justification === replaced.justification;
   return Object.fromEntries(
-    Object.entries(draft).filter(([id, mark]) => !mark.status || uncertain.has(id) || !sameMark(mark, mark.replaced)),
+    Object.entries(draft).filter(([id, mark]) => !mark.status || uncertain.has(id) || !reverted(mark)),
   );
 }
 

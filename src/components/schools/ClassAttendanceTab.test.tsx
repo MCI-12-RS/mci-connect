@@ -191,6 +191,65 @@ describe("marcar e salvar", () => {
     expect(sent(0)).toMatchObject({ _entries: [row("e1", "absent")] });
   });
 
+  it("digitar um espaço na justificativa gravada não desfaz a digitação", async () => {
+    renderTab({ rows: [{ enrollment_id: "e1", status: "absent", justification: "gripe" }] });
+    await ready();
+    const field = () => screen.getByRole("textbox", { name: "Justificativa de Aline Moraes (opcional)" });
+    fireEvent.change(field(), { target: { value: "gripe " } });
+    expect(field()).toHaveValue("gripe ");
+    expect(screen.getByText("Nenhuma alteração para salvar")).toBeInTheDocument();
+    // Trocar de opção e voltar também mantém o texto.
+    fireEvent.change(field(), { target: { value: "gripe forte" } });
+    fireEvent.click(option("Aline Moraes", "Presente"));
+    fireEvent.click(option("Aline Moraes", "Ausente"));
+    expect(field()).toHaveValue("gripe forte");
+  });
+
+  it("desfeita a marca de um envio que não chegou, a tela não diz que salvou", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    respondToRpc("save_attendance", DROPPED);
+    fireEvent.click(saveButton());
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({ title: "O envio anterior não chegou a ser gravado. A chamada continua como estava." }),
+    );
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(saves()).toHaveLength(1);
+  });
+
+  it("o envio anterior chegou, mas a pessoa mudou de ideia: a tela diz o que falta salvar", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Aline Moraes", "Ausente"));
+    respondToRpc("save_attendance", DROPPED);
+    let release: () => void = () => {};
+    const until = new Promise<void>((resolve) => (release = resolve));
+    resetTable("school_attendance_view", { data: [E1] }, { data: [row("e1", "absent")], until });
+    fireEvent.click(saveButton());
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    fireEvent.click(option("Aline Moraes", "Presente"));
+    await act(async () => release());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "O envio anterior foi salvo. Falta salvar 1 alteração." }));
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+  });
+
+  it("com só marcas de 'Marcar todos' em conflito, não manda salvar de novo; e mostra a justificativa gravada", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar todos como presentes" }));
+    const server = { data: [E1, { enrollment_id: "e2", status: "absent", justification: "Viagem" } as const] };
+    resetTable("school_attendance_view", server, server, server);
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(/Confira as presenças que já estavam gravadas\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leo Nunes: gravada como Ausente (justificada), “Viagem”" })).toBeInTheDocument();
+    expect(saveButton()).toHaveAttribute("aria-disabled", "true");
+  });
+
   describe("marca desfeita depois de um envio sem resposta que foi gravado", () => {
     it("com a recarga falhando: avisa que já estava gravada, mostra-a e salva a outra", async () => {
       renderTab();
@@ -284,6 +343,19 @@ describe("foco", () => {
     fireEvent.click(next);
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Continuar editando" }));
     await waitFor(() => expect(next).toHaveFocus());
+  });
+
+  it("'Descartar alterações' do rodapé passa o foco a 'Salvar chamada'", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    const discard = screen.getByRole("button", { name: "Descartar alterações" });
+    discard.focus();
+    fireEvent.click(discard);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Descartar alterações" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+    expect(saveButton()).toHaveFocus();
   });
 });
 

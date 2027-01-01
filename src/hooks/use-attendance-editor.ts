@@ -93,11 +93,13 @@ export function useAttendanceEditor({ userId, lessonId, rows, students, unanswer
   );
   const markAll = () => change((current) => markAllPresent(current, saved, students));
 
-  /** As marcações passam a valer sobre o que a pessoa acabou de ver gravado. */
-  const rebase = useCallback(
-    (read: readonly LessonAttendanceRow[], ids?: readonly string[]) => update({ draft: rebaseDraft(latest.current.draft, savedMarks(read), ids) }),
-    [update],
-  );
+  /** As marcações passam a valer sobre o que a pessoa acabou de ver gravado. Devolve quantas faltam salvar. */
+  const rebase = (read: readonly LessonAttendanceRow[], ids?: readonly string[]): number => {
+    const recorded = savedMarks(read);
+    const next = rebaseDraft(latest.current.draft, recorded, ids);
+    update({ draft: next });
+    return changedEntries(next, recorded, students).length;
+  };
 
   /** Salvas as marcações da tela: o rascunho guardado continua, sem os alunos que acabaram de ser salvos. */
   const finish = () => {
