@@ -44,7 +44,8 @@ export function SchoolCards({ rows, refreshing }: SchoolRowsProps) {
   );
 }
 
-/** As escolas em tabela, a partir de 768 px (T1); a descrição só cabe a partir de 1024 px. */
+/** As escolas em tabela, a partir de 768 px (T1); a partir de 1024 px, com a
+ * descrição e com os pré-requisitos na coluna deles, e não sob o nome. */
 export function SchoolsTable({ rows, refreshing }: SchoolRowsProps) {
   const rowLink = useRowLink();
   return (
@@ -55,7 +56,7 @@ export function SchoolsTable({ rows, refreshing }: SchoolRowsProps) {
           <TableHead scope="col">{COLUMNS.school}</TableHead>
           <TableHead scope="col" className="hidden lg:table-cell">{COLUMNS.description}</TableHead>
           <TableHead scope="col">{COLUMNS.lessons}</TableHead>
-          <TableHead scope="col">{COLUMNS.prerequisites}</TableHead>
+          <TableHead scope="col" className="hidden lg:table-cell">{COLUMNS.prerequisites}</TableHead>
           <TableHead scope="col">{COLUMNS.status}</TableHead>
         </TableRow>
       </TableHeader>
@@ -68,6 +69,11 @@ export function SchoolsTable({ rows, refreshing }: SchoolRowsProps) {
                 <Link data-school-link={school.id} to={path} state={FROM_LIST} className={cn(RECORD_LINK, "break-words font-medium")}>
                   {school.name}
                 </Link>
+                {!!school.prerequisite_names?.length && (
+                  <p className="break-words text-sm text-muted-foreground lg:hidden">
+                    {COLUMNS.prerequisites}: {school.prerequisite_names.join(", ")}
+                  </p>
+                )}
               </TableCell>
               <TableCell className="hidden w-full max-w-0 lg:table-cell">
                 <p className="truncate text-muted-foreground" title={school.description ?? undefined}>
@@ -75,7 +81,7 @@ export function SchoolsTable({ rows, refreshing }: SchoolRowsProps) {
                 </p>
               </TableCell>
               <TableCell className="tabular-nums">{school.lessons_count ?? 0}</TableCell>
-              <TableCell className="min-w-36">{school.prerequisite_names?.join(", ") || "—"}</TableCell>
+              <TableCell className="hidden min-w-36 lg:table-cell">{school.prerequisite_names?.join(", ") || "—"}</TableCell>
               <TableCell>
                 <SchoolStatusBadge active={school.is_active === true} />
               </TableCell>
