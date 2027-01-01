@@ -325,7 +325,11 @@ test("o diretor edita as aulas, reabre e exclui a turma (ESC-09, ESC-22, ESC-23)
   await expect(page.getByRole("button", { name: "Matricular alunos" })).toBeVisible();
 });
 
-for (const width of [360, 768, 1024, 1280]) {
+/** Nenhuma tabela passa da largura dela: a rolagem interna esconderia a última coluna. */
+const expectTablesToFit = async (page: Page) =>
+  expect(await page.locator("table").evaluateAll((tables) => tables.map((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)).filter((extra) => extra > 0))).toEqual([]);
+
+for (const width of [360, 768, 1024, 1100, 1280]) {
   test(`${width} px: sem rolagem horizontal da página, e a barra do lote fica à vista`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     await S.signIn(page, S.DORA);
@@ -335,6 +339,7 @@ for (const width of [360, 768, 1024, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await S.expectNoHorizontalScroll(page);
+      await expectTablesToFit(page);
     }
     await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=3`);
     for (const option of ["Presente", "Ausente", "Reposição"]) {
@@ -344,12 +349,50 @@ for (const width of [360, 768, 1024, 1280]) {
       expect(await presence(page, S.LONG_NAME, option).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0);
     }
     await S.expectNoHorizontalScroll(page);
+    await expectTablesToFit(page);
     await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=students`);
-    if (width < 1024) await page.getByRole("button", { name: "Selecionar", exact: true }).click();
+    if (width < 1280) await page.getByRole("button", { name: "Selecionar", exact: true }).click();
     await page.getByRole("button", { name: /^Selecionar os \d+ em andamento$/ }).click();
     await expect(page.getByRole("button", { name: /^Aprovar \(/ })).toBeInViewport();
   });
 }
+
+test("360×800: a chamada abre com o primeiro aluno à vista, acima do rodapé", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await S.signIn(page, S.PAULO);
+  await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=1`);
+  const first = await presence(page, S.ALINE, "Presente").boundingBox();
+  const footer = await page.getByRole("region", { name: "Salvar a chamada" }).boundingBox();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect((first?.y ?? Infinity) + (first?.height ?? 0)).toBeLessThanOrEqual(footer?.y ?? 0);
+
+  // A busca abre no botão, já com o foco; ficar na aula devolve o foco a quem pediu a troca.
+  await page.getByRole("button", { name: "Buscar aluno" }).click();
+  await expect(page.getByRole("searchbox", { name: "Buscar aluno" })).toBeFocused();
+  await presence(page, S.ALINE, "Ausente").click();
+  const trigger = page.getByRole("button", { name: /Trocar aula$/ });
+  await trigger.click();
+  await page.getByRole("dialog").getByRole("button", { name: /^3/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Continuar editando" }).click();
+  await expect(trigger).toBeFocused();
+});
+
+test("marcar um aluno para matricular não tira a lista do lugar no celular", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await S.signIn(page, S.DORA);
+  await page.goto(`/classes/${S.classId(env, S.EMPTY_CLASS)}?tab=students`);
+  await page.getByRole("button", { name: "Matricular alunos" }).click();
+  await page.getByLabel("Buscar pessoa pelo nome").fill("Escola");
+  // A última linha da primeira página fica abaixo de quem será marcado, seja quem for o primeiro liberado.
+  const options = page.getByRole("dialog").getByRole("checkbox", { name: / Escola / });
+  await expect(options).toHaveCount(20);
+  const free = page.getByRole("dialog").locator('[role="checkbox"]:not([disabled])').first();
+  await free.scrollIntoViewIfNeeded();
+  const before = await options.last().boundingBox();
+  await free.click();
+  await expect(page.getByRole("button", { name: "Matricular 1 aluno" })).toBeEnabled();
+  expect(await options.last().boundingBox()).toEqual(before);
+});
 
 test("as telas não têm violação séria de acessibilidade, fora o contraste dos tokens do tema", async ({ page }) => {
   await S.signIn(page, S.DORA);
