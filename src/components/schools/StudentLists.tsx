@@ -71,7 +71,7 @@ interface StudentRowsProps extends StudentListProps {
   showSelfNote: boolean;
 }
 
-/** Os alunos em cartões, até 1023 px (T8). */
+/** Os alunos em cartões, até 1279 px (T8). */
 export function StudentCards({ rows, refreshing, selecting, selected, onSelect, onOpen, actionsOf, showSelfNote }: StudentRowsProps) {
   return (
     <ul className={cn("divide-y rounded-lg border bg-card", refreshing && "opacity-60")} aria-busy={refreshing}>
@@ -98,7 +98,7 @@ export function StudentCards({ rows, refreshing, selecting, selected, onSelect, 
   );
 }
 
-/** Os alunos em tabela, a partir de 1024 px (T8). */
+/** Os alunos em tabela, a partir de 1280 px (T8). */
 export function StudentsTable({ rows, refreshing, selecting, selected, onSelect, onOpen, actionsOf, showSelfNote }: StudentRowsProps) {
   const showActions = rows.some((student) => actionsOf(student).length > 0);
   return (

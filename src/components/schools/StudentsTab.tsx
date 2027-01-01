@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ClipboardList, Clock, UserMinus, UserPlus, XCircle } from "lucide-react";
 import type { RowAction } from "@/components/RowActionsMenu";
 import { BulkActionBar } from "@/components/schools/BulkActionBar";
@@ -11,7 +11,7 @@ import { StudentSheet, type StudentSheetMode } from "@/components/schools/Studen
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
+import { WIDE_TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useClassStudents } from "@/hooks/use-school-classes";
 import { formatCount } from "@/lib/format";
@@ -57,7 +57,7 @@ export function StudentsTab({
 }: StudentsTabProps) {
   const classId = schoolClass.id ?? "";
   const query = useClassStudents(classId);
-  const showTable = useMinWidth(TABLE_MIN_WIDTH);
+  const showTable = useMinWidth(WIDE_TABLE_MIN_WIDTH);
   const [search, setSearch] = useState("");
   const [visible, setVisible] = useState(STUDENT_BLOCK_SIZE);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -66,6 +66,17 @@ export function StudentsTab({
   const [bulkStatus, setBulkStatus] = useState<EnrollmentStatus | null>(null);
   const [opened, setOpened] = useState<{ id: string; mode: StudentSheetMode } | null>(null);
   const [removing, setRemoving] = useState<EnrollmentRow | null>(null);
+  const selectRef = useRef<HTMLButtonElement>(null);
+  const selectAllRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // "Selecionar" e "Cancelar seleção" somem ao toque: o foco segue para o controle que os substitui.
+  const selectionFocus = useRef<"started" | "cancelled" | null>(null);
+  useEffect(() => {
+    const change = selectionFocus.current;
+    selectionFocus.current = null;
+    if (change === "started") (selectAllRef.current ?? cancelRef.current)?.focus();
+    if (change === "cancelled") (selectRef.current ?? selectAllRef.current ?? noteRef.current)?.focus();
+  }, [selectionMode, picked]);
   const noteRef = useRef<HTMLParagraphElement>(null);
   const focus = useReturnFocus(noteRef, query.data);
 
@@ -197,17 +208,35 @@ export function StudentsTab({
           {canChange && (
             <div className="flex flex-wrap gap-2">
               {!showTable && !selectionMode && (
-                <Button type="button" variant="outline" className="h-11" onClick={() => setSelectionMode(true)}>
+                <Button
+                  ref={selectRef}
+                  type="button"
+                  variant="outline"
+                  className="h-11 md:h-9"
+                  onClick={() => {
+                    selectionFocus.current = "started";
+                    setSelectionMode(true);
+                  }}
+                >
                   {TEXTS.select}
                 </Button>
               )}
               {pendingIds.length > 0 && (showTable || selectionMode) && (
-                <Button type="button" variant="outline" className="h-11 md:h-9" onClick={() => setPicked(new Set(pendingIds))}>
+                <Button ref={selectAllRef} type="button" variant="outline" className="h-11 md:h-9" onClick={() => setPicked(new Set(pendingIds))}>
                   {TEXTS.selectInProgress(pendingIds.length)}
                 </Button>
               )}
               {showBar && (
-                <Button type="button" variant="ghost" className="h-11 md:h-9" onClick={clearSelection}>
+                <Button
+                  ref={cancelRef}
+                  type="button"
+                  variant="ghost"
+                  className="h-11 md:h-9"
+                  onClick={() => {
+                    selectionFocus.current = "cancelled";
+                    clearSelection();
+                  }}
+                >
                   {TEXTS.cancelSelection}
                 </Button>
               )}

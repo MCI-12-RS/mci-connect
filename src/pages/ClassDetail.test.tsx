@@ -127,6 +127,16 @@ describe("quem abre a turma (ESC-30)", () => {
 });
 
 describe("situação dos alunos (T8, ESC-20)", () => {
+  it("no celular, o foco acompanha 'Selecionar' e 'Cancelar seleção'", async () => {
+    setWidth(390);
+    respondClass(classRow());
+    renderClass();
+    fireEvent.click(await screen.findByRole("button", { name: "Selecionar" }));
+    expect(screen.getByRole("button", { name: "Selecionar os 2 em andamento" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar seleção" }));
+    expect(screen.getByRole("button", { name: "Selecionar" })).toHaveFocus();
+  });
+
   it("aprova os escolhidos numa chamada só, com a consequência dita antes", async () => {
     respondClass(classRow());
     respondToRpc("set_enrollment_status", { data: null });
