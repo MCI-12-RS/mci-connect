@@ -181,8 +181,8 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
             <SearchField id={`${formId}-search`} label={TEXTS.search} value={search} onChange={setSearch} />
             {renderPeople()}
           </div>
-          {/* No celular, os escolhidos ficam antes da lista, para a contagem estar à vista. */}
-          <section aria-labelledby={`${formId}-selected`} className={cn("min-w-0 space-y-2 max-md:order-first", selected.size === 0 && "max-md:hidden")}>
+          {/* No celular, os escolhidos ficam depois da lista, que não pode sair do lugar a cada toque; a contagem está no botão. */}
+          <section aria-labelledby={`${formId}-selected`} className={cn("min-w-0 space-y-2", selected.size === 0 && "max-md:hidden")}>
             <h3 id={`${formId}-selected`} role="status" className="font-sans text-sm font-medium">
               {TEXTS.selected(selected.size)}
             </h3>
@@ -192,7 +192,7 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-9 max-w-full gap-1 rounded-full px-3 font-normal"
+                    className="h-11 max-w-full gap-1 rounded-full px-3 font-normal md:h-9"
                     disabled={enroll.isPending}
                     aria-label={TEXTS.removeSelected(name)}
                     onClick={() => toggle(id, name, false)}
