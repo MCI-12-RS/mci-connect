@@ -67,6 +67,14 @@ describe("RN-20 (c): valores legíveis", () => {
     ["cell", "meeting_day", "Quarta", "Quarta"],
     ["cell_report", "theme", "", "(vazio)"],
     ["member", "role_id", "Secretaria", "Secretaria"],
+    ["school", "is_active", false, "Inativa"],
+    ["school_class", "start_date", "2027-03-01", "01/03/2027"],
+    ["school_class", "meeting_time", "19:30:00", "19:30"],
+    ["school_enrollment", "status", "approved", "Aprovado(a)"],
+    ["school_enrollment", "status", "in_progress", "Em andamento"],
+    ["school_enrollment", "status_reason", "approved", "approved"],
+    ["member_certification", "source", "manual", "Concedida manualmente"],
+    ["member_certification", "enrollment_id", "T1 (Escola A)", "T1 (Escola A)"],
   ])("%s.%s = %j → %s", (entity, field, raw, expected) => {
     expect(value(entity, field, raw)).toBe(expected);
   });

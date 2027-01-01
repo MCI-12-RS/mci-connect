@@ -140,6 +140,22 @@ INSERT INTO public.cell_reports (id, cell_id, date, time, theme, visitors) VALUE
 INSERT INTO public.cell_report_participants (report_id, member_id) VALUES
   ('be036000-0000-0000-0000-000000000001', pg_temp.m(4)), ('be036000-0000-0000-0000-000000000001', pg_temp.m(6));
 
+-- Escolas (ESC.01): uma linha para cada uma das seis views. Davi é o professor, Eva a aluna com presença e
+-- Lauro tem uma certificação manual.
+INSERT INTO public.schools (id, name) VALUES ('5c036000-0000-0000-0000-000000000001', 'Escola Gate');
+INSERT INTO public.school_lessons (school_id, position) VALUES ('5c036000-0000-0000-0000-000000000001', 1);
+INSERT INTO public.school_classes (id, school_id, name, start_date, end_date) VALUES
+  ('5c036000-0000-0000-0000-000000000002', '5c036000-0000-0000-0000-000000000001', 'T Gate', public.sp_today(), public.sp_today());
+INSERT INTO public.school_class_teachers (class_id, member_id) VALUES ('5c036000-0000-0000-0000-000000000002', pg_temp.m(5));
+INSERT INTO public.school_class_lessons (id, class_id, position) VALUES
+  ('5c036000-0000-0000-0000-000000000003', '5c036000-0000-0000-0000-000000000002', 1);
+INSERT INTO public.school_enrollments (id, class_id, school_id, member_id) VALUES
+  ('5c036000-0000-0000-0000-000000000004', '5c036000-0000-0000-0000-000000000002', '5c036000-0000-0000-0000-000000000001', pg_temp.m(6));
+INSERT INTO public.school_attendance (enrollment_id, class_lesson_id, class_id, status) VALUES
+  ('5c036000-0000-0000-0000-000000000004', '5c036000-0000-0000-0000-000000000003', '5c036000-0000-0000-0000-000000000002', 'present');
+INSERT INTO public.member_certifications (member_id, school_id, source, completed_on) VALUES
+  (pg_temp.m(9), '5c036000-0000-0000-0000-000000000001', 'manual', public.sp_today());
+
 -- Exclusões feitas por Ana (Administrador), com a sessão dela.
 SELECT pg_temp.api(3, format('SELECT to_jsonb(public.delete_member(%L))', pg_temp.m(7)));
 SELECT pg_temp.api(3, 'SELECT to_jsonb(public.delete_cell(''ce036000-0000-0000-0000-000000000002''))');

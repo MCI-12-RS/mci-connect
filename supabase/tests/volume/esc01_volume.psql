@@ -1,0 +1,200 @@
+-- ESC.01: volume de referência e metas de Escolas.
+-- Spec: docs/specs/escolas-e-eventos.md (repositório apps-mci). 20 mil membros (a árvore do e206_volume),
+-- 50 escolas, 500 turmas, uma turma com 1000 alunos × 20 aulas e a chamada toda, as outras 499 com 30
+-- alunos × 10 aulas, e cerca de 10 mil certificações manuais.
+--
+-- Metas (ms, no banco, o melhor de 5 rodadas): página de lista 300; lista de alunos com as
+-- estatísticas (1000) 500; save_attendance com 1000 itens 1000.
+--
+-- Roda numa transação desfeita no fim (nada fica no banco). Uso (banco local):
+--   docker exec -i supabase_db_<projeto> psql -U postgres -X -q -At -v ON_ERROR_STOP=1 \
+--     < supabase/tests/volume/esc01_volume.psql
+-- A saída traz uma linha "META" por medida.
+
+\set ON_ERROR_STOP on
+\timing off
+BEGIN;
+SET LOCAL session_replication_role = replica;      -- carga: sem triggers
+SET LOCAL synchronous_commit = off;
+
+-- Contas: 2 (Administrador), 3 (um G12, Líder), 4 (Diretor de escolas), 5 (professor, Membro), 6 (Membro).
+INSERT INTO auth.users (id, email)
+SELECT ('a5c10900-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'esc01-vol-' || n || '@teste.invalid' FROM generate_series(2, 6) n;
+INSERT INTO auth.sessions (id, user_id)
+SELECT id, id FROM auth.users WHERE id::text LIKE 'a5c10900%';
+
+CREATE FUNCTION pg_temp.mid(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+$$ SELECT ('c2070900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
+-- A árvore do e206_volume: 2 pastores casados (1 e 2), 10 G12 (3 a 12) sob o pastor 1 e, abaixo de cada
+-- G12, um heap ternário de cerca de 2 mil pessoas, mais uma cadeia que leva a profundidade a 10.
+CREATE FUNCTION pg_temp.leader_of(_n int) RETURNS int LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN _n <= 2 THEN NULL
+              WHEN _n <= 12 THEN 1
+              WHEN _n = 19999 THEN 13 + 500 * 10
+              WHEN _n = 20000 THEN 19999
+              WHEN (_n - 13) / 10 = 0 THEN 3 + (_n - 13) % 10
+              ELSE 13 + (((_n - 13) / 10 - 1) / 3) * 10 + (_n - 13) % 10 END $$;
+
+INSERT INTO public.members (id, name, gender, is_pastor, leader_id, is_active, has_leadership, auth_user_id, role_id, mobile_whatsapp)
+SELECT pg_temp.mid(n), 'Membro Volume ' || n, CASE WHEN n % 2 = 0 THEN 'F' ELSE 'M' END, n <= 2, pg_temp.mid(pg_temp.leader_of(n)),
+       n % 10 <> 0 OR n <= 12, n > 2,
+       CASE WHEN n BETWEEN 2 AND 6 THEN ('a5c10900-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid END,
+       (SELECT id FROM public.roles WHERE name = CASE n WHEN 2 THEN 'Administrador' WHEN 3 THEN 'Líder' WHEN 4 THEN 'Diretor de escolas' ELSE 'Membro' END),
+       '519' || lpad(n::text, 8, '0')
+  FROM generate_series(1, 20000) n;
+
+CREATE FUNCTION pg_temp.sid(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+$$ SELECT ('b5c10900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
+CREATE FUNCTION pg_temp.cid(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+$$ SELECT ('d5c10900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
+INSERT INTO public.schools (id, name, description) SELECT pg_temp.sid(n), 'Escola Volume ' || n, 'Descrição ' || n FROM generate_series(1, 50) n;
+INSERT INTO public.school_lessons (school_id, position, title) SELECT pg_temp.sid(n), p, 'Aula ' || p FROM generate_series(1, 50) n, generate_series(1, 10) p;
+-- Turma 1: a grande (escola 1). 2 a 500: nas escolas 2 a 50.
+INSERT INTO public.school_classes (id, school_id, name, start_date, end_date)
+SELECT pg_temp.cid(n), pg_temp.sid(CASE n WHEN 1 THEN 1 ELSE 2 + n % 49 END), 'Turma ' || n, public.sp_today() - 200 - n % 100, public.sp_today() + 30
+  FROM generate_series(1, 500) n;
+INSERT INTO public.school_class_teachers (class_id, member_id)
+SELECT pg_temp.cid(n), pg_temp.mid(CASE WHEN n <= 5 THEN 5 ELSE 19000 + n END) FROM generate_series(1, 500) n;
+INSERT INTO public.school_class_lessons (class_id, position, title)
+SELECT pg_temp.cid(n), p, 'Aula ' || p FROM generate_series(1, 500) n, generate_series(1, CASE n WHEN 1 THEN 20 ELSE 10 END) p;
+-- Matrículas: a grande com os membros 13 a 1012; cada outra com 30 (sem repetir membro por escola).
+INSERT INTO public.school_enrollments (class_id, school_id, member_id)
+SELECT pg_temp.cid(1), pg_temp.sid(1), pg_temp.mid(n) FROM generate_series(13, 1012) n;
+INSERT INTO public.school_enrollments (class_id, school_id, member_id)
+SELECT c.id, c.school_id, pg_temp.mid(1100 + ((n / 49) * 30 + k))
+  FROM generate_series(2, 500) n
+  JOIN public.school_classes c ON c.id = pg_temp.cid(n), generate_series(1, 30) k;
+INSERT INTO public.school_attendance (enrollment_id, class_lesson_id, class_id, status, recorded_at, recorded_by)
+SELECT e.id, l.id, e.class_id, (ARRAY['present', 'present', 'absent', 'makeup'])[1 + (l.position + abs(hashtext(e.id::text))) % 4]::public.school_attendance_status, now(), pg_temp.mid(4)
+  FROM public.school_enrollments e JOIN public.school_class_lessons l ON l.class_id = e.class_id
+ WHERE e.school_id::text LIKE 'b5c10900%';
+INSERT INTO public.member_certifications (member_id, school_id, source, completed_on, notes)
+SELECT pg_temp.mid(13 + n), pg_temp.sid(2 + n % 49), 'manual', '2020-01-01', 'carga' FROM generate_series(1, 10000) n
+ ON CONFLICT DO NOTHING;
+SET LOCAL session_replication_role = origin;
+SELECT private.rebuild_member_hierarchy();
+ANALYZE public.members; ANALYZE private.member_hierarchy; ANALYZE public.schools; ANALYZE public.school_classes;
+ANALYZE public.school_class_teachers; ANALYZE public.school_class_lessons; ANALYZE public.school_enrollments;
+ANALYZE public.school_attendance; ANALYZE public.member_certifications;
+
+SELECT 'VOLUME members=' || (SELECT count(*) FROM public.members WHERE deleted_at IS NULL)
+    || ' schools=' || (SELECT count(*) FROM public.schools) || ' classes=' || (SELECT count(*) FROM public.school_classes)
+    || ' enrollments=' || (SELECT count(*) FROM public.school_enrollments)
+    || ' attendance=' || (SELECT count(*) FROM public.school_attendance)
+    || ' certifications=' || (SELECT count(*) FROM public.member_certifications);
+
+CREATE FUNCTION pg_temp.ms(_sql text, _rounds int DEFAULT 5) RETURNS numeric LANGUAGE plpgsql AS $$
+DECLARE _t timestamptz; _best numeric := NULL; _x numeric; i int;
+BEGIN
+  FOR i IN 1.._rounds LOOP
+    _t := clock_timestamp();
+    EXECUTE _sql;
+    _x := extract(epoch FROM clock_timestamp() - _t) * 1000;
+    IF _best IS NULL OR _x < _best THEN _best := _x; END IF;
+  END LOOP;
+  RETURN round(_best, 1);
+END $$;
+-- Uma execução só, desfeita depois (escritas): tempo em ms.
+CREATE FUNCTION pg_temp.once(_sql text) RETURNS numeric LANGUAGE plpgsql AS $$
+DECLARE _t timestamptz; _x numeric;
+BEGIN
+  BEGIN
+    _t := clock_timestamp();
+    EXECUTE _sql;
+    _x := extract(epoch FROM clock_timestamp() - _t) * 1000;
+    RAISE EXCEPTION USING ERRCODE = 'P0099', MESSAGE = round(_x, 1)::text;
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN
+    RETURN SQLERRM::numeric;
+  END;
+END $$;
+CREATE FUNCTION pg_temp.as_member(_n int) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('sub', 'a5c10900-0000-0000-0000-' || lpad(_n::text, 12, '0'), 'role', 'authenticated',
+    'session_id', 'a5c10900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::text, true) $$;
+CREATE FUNCTION pg_temp.meta(_label text, _target numeric, _sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE _ms numeric := pg_temp.ms(_sql); _rows bigint;
+BEGIN
+  EXECUTE 'SELECT count(*) FROM (' || _sql || ') q' INTO _rows;
+  RETURN format('META %s: %s ms (meta %s) linhas=%s %s', _label, _ms, coalesce(_target::text, '-'), _rows,
+                CASE WHEN _target IS NULL THEN '' WHEN _ms <= _target THEN 'OK' ELSE 'ACIMA' END);
+END $$;
+SELECT pg_temp.cid(1) AS big \gset
+SELECT id AS aula1 FROM public.school_class_lessons WHERE class_id = :'big' AND position = 1 \gset
+SET auto_explain.log_min_duration = -1;
+
+\echo == ADMINISTRADOR
+SELECT pg_temp.as_member(2); SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.meta('schools_view página', 300, 'SELECT * FROM public.schools_view ORDER BY name, id LIMIT 25');
+SELECT pg_temp.meta('school_classes_view página', 300, 'SELECT * FROM public.school_classes_view ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('school_classes_view count exato', 300, 'SELECT count(*) FROM public.school_classes_view');
+SELECT pg_temp.meta('school_classes_view busca', 300, 'SELECT * FROM public.school_classes_view WHERE search_text LIKE ''%turma 49%'' ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('aulas da turma grande', 300, format('SELECT * FROM public.school_class_lessons_view WHERE class_id = %L ORDER BY position', :'big'));
+SELECT pg_temp.meta('alunos com estatísticas (até 1000)', 500, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id', :'big'));
+SELECT pg_temp.meta('alunos página 25', 300, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id LIMIT 25', :'big'));
+SELECT pg_temp.meta('presenças de uma aula (até 1000)', 500, format('SELECT * FROM public.school_attendance_view WHERE class_lesson_id = %L', :'aula1'));
+SELECT pg_temp.meta('certificações página', 300, 'SELECT * FROM public.member_certifications_view ORDER BY member_name, id LIMIT 25');
+SELECT pg_temp.meta('certificações de um membro', 300, format('SELECT * FROM public.member_certifications_view WHERE member_id = %L', pg_temp.mid(14)));
+SELECT pg_temp.meta('my_access', 300, 'SELECT * FROM public.my_access()');
+RESET ROLE;
+\echo == DIRETOR DE ESCOLAS (gestor, escopo de ministério)
+SELECT pg_temp.as_member(4); SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.meta('schools_view página', 300, 'SELECT * FROM public.schools_view ORDER BY name, id LIMIT 25');
+SELECT pg_temp.meta('school_classes_view página', 300, 'SELECT * FROM public.school_classes_view ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('school_classes_view count exato', 300, 'SELECT count(*) FROM public.school_classes_view');
+SELECT pg_temp.meta('school_classes_view busca', 300, 'SELECT * FROM public.school_classes_view WHERE search_text LIKE ''%turma 49%'' ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('aulas da turma grande', 300, format('SELECT * FROM public.school_class_lessons_view WHERE class_id = %L ORDER BY position', :'big'));
+SELECT pg_temp.meta('alunos com estatísticas (até 1000)', 500, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id', :'big'));
+SELECT pg_temp.meta('alunos página 25', 300, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id LIMIT 25', :'big'));
+SELECT pg_temp.meta('presenças de uma aula (até 1000)', 500, format('SELECT * FROM public.school_attendance_view WHERE class_lesson_id = %L', :'aula1'));
+SELECT pg_temp.meta('certificações página', 300, 'SELECT * FROM public.member_certifications_view ORDER BY member_name, id LIMIT 25');
+SELECT pg_temp.meta('certificações de um membro', 300, format('SELECT * FROM public.member_certifications_view WHERE member_id = %L', pg_temp.mid(14)));
+SELECT pg_temp.meta('my_access', 300, 'SELECT * FROM public.my_access()');
+SELECT pg_temp.meta('person_options aluno', 300, format('SELECT * FROM public.person_options(''student'', ''{%%volume 1%%}'', %L)', :'big'));
+SELECT pg_temp.meta('person_options professor sem busca', 300, 'SELECT * FROM public.person_options(''teacher'')');
+RESET ROLE;
+\echo == LÍDER G12
+SELECT pg_temp.as_member(3); SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.meta('schools_view página', 300, 'SELECT * FROM public.schools_view ORDER BY name, id LIMIT 25');
+SELECT pg_temp.meta('school_classes_view página', 300, 'SELECT * FROM public.school_classes_view ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('school_classes_view count exato', 300, 'SELECT count(*) FROM public.school_classes_view');
+SELECT pg_temp.meta('school_classes_view busca', 300, 'SELECT * FROM public.school_classes_view WHERE search_text LIKE ''%turma 49%'' ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('aulas da turma grande', 300, format('SELECT * FROM public.school_class_lessons_view WHERE class_id = %L ORDER BY position', :'big'));
+SELECT pg_temp.meta('alunos com estatísticas (até 1000)', 500, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id', :'big'));
+SELECT pg_temp.meta('alunos página 25', 300, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id LIMIT 25', :'big'));
+SELECT pg_temp.meta('presenças de uma aula (até 1000)', 500, format('SELECT * FROM public.school_attendance_view WHERE class_lesson_id = %L', :'aula1'));
+SELECT pg_temp.meta('certificações página', 300, 'SELECT * FROM public.member_certifications_view ORDER BY member_name, id LIMIT 25');
+SELECT pg_temp.meta('certificações de um membro', 300, format('SELECT * FROM public.member_certifications_view WHERE member_id = %L', pg_temp.mid(14)));
+SELECT pg_temp.meta('my_access', 300, 'SELECT * FROM public.my_access()');
+RESET ROLE;
+\echo == PROFESSOR
+SELECT pg_temp.as_member(5); SET LOCAL ROLE authenticated;
+SELECT pg_temp.meta('school_classes_view página', 300, 'SELECT * FROM public.school_classes_view ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('alunos com estatísticas (até 1000)', 500, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id', :'big'));
+RESET ROLE;
+
+\echo == ESCRITAS (cada uma desfeita)
+CREATE TEMP TABLE w (label text, target numeric, sql text);
+INSERT INTO w SELECT 'save_attendance 1000 (alteração)', 1000, format('SELECT public.save_attendance(%L, %L::jsonb)', :'aula1',
+  (SELECT jsonb_agg(jsonb_build_object('enrollment_id', id, 'status', 'absent', 'justification', 'volume')) FROM public.school_enrollments WHERE class_id = :'big'));
+INSERT INTO w SELECT 'set_enrollment_status 1000', NULL, format('SELECT public.set_enrollment_status(%L, %L::uuid[], ''approved'')', :'big',
+  (SELECT array_agg(id) FROM public.school_enrollments WHERE class_id = :'big'));
+INSERT INTO w SELECT 'enroll_members 1000', NULL, format('SELECT public.enroll_members(%L, %L::uuid[])', pg_temp.cid(2),
+  (SELECT array_agg(x.id) FROM (SELECT id FROM public.members WHERE name LIKE 'Membro Volume %' AND is_active AND id > pg_temp.mid(12000) ORDER BY id LIMIT 1000) x));
+GRANT SELECT ON w TO authenticated;
+SELECT pg_temp.as_member(4); SET LOCAL ROLE authenticated;
+SELECT format('META %s: %s ms (meta %s)', label, pg_temp.once(sql), coalesce(target::text, '-')) FROM w;
+RESET ROLE;
+-- Chamada 1000 como inserção (aula sem registros)
+DELETE FROM public.school_attendance WHERE class_lesson_id = :'aula1';
+SELECT pg_temp.as_member(4); SET LOCAL ROLE authenticated;
+SELECT format('META save_attendance 1000 (inserção): %s ms (meta 1000)', pg_temp.once(sql)) FROM w WHERE label LIKE 'save_attendance%';
+SELECT public.set_enrollment_status(:'big', (SELECT array_agg(id) FROM public.school_enrollments_view WHERE class_id = :'big'), 'approved') AS aprovados;
+SELECT pg_temp.meta('alunos com estatísticas, turma toda aprovada', 500, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id', :'big'));
+SELECT format('META set_enrollment_status 1000 (desfazer aprovação): %s ms', pg_temp.once(format('SELECT public.set_enrollment_status(%L, %L::uuid[], ''failed'')', :'big', (SELECT array_agg(id) FROM public.school_enrollments_view WHERE class_id = :'big'))));
+SELECT public.set_enrollment_status(:'big', (SELECT array_agg(id) FROM public.school_enrollments_view WHERE class_id = :'big'), 'failed') AS reprovados;
+SELECT format('META close_school_class 1000: %s ms', pg_temp.once(format('SELECT public.close_school_class(%L)', :'big')));
+SELECT format('META delete_school_class 1000: %s ms', pg_temp.once(format('SELECT public.delete_school_class(%L)', :'big')));
+RESET ROLE;
+ROLLBACK;

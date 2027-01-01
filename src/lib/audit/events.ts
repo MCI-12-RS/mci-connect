@@ -6,6 +6,7 @@ import type { Enums, Json, Tables } from "@/integrations/supabase/types";
 import { AUTH_ACTION_LABELS, authEventSecondLine, isAuthEvent } from "@/lib/audit/auth-events";
 import { exportEventSecondLine, isExportEvent } from "@/lib/audit/export-events";
 import { auditField, formatAuditValue, isAuditFieldEntity, type AuditFieldEntity } from "@/lib/audit/fields";
+import { isSchoolEvent, readSchoolChanges, schoolNameLists, schoolSecondLineParts } from "@/lib/audit/school-events";
 import { AUDIT_TEXTS, AUTHORSHIP_TEXTS } from "@/lib/audit/texts";
 import { formatSpDateTime } from "@/lib/dates/sao-paulo";
 import { permissionLabelOf } from "@/lib/access/permissions";
@@ -33,6 +34,11 @@ export const ENTITY_LABELS: Record<ShownEntity, string> = {
   cell: "Célula",
   cell_report: "Relatório",
   role: "Função",
+  school: "Escola",
+  school_class: "Turma",
+  school_enrollment: "Matrícula",
+  school_attendance: "Chamada",
+  member_certification: "Certificação",
   auth: "Autenticação",
 };
 
@@ -264,6 +270,7 @@ const LINE = AUDIT_TEXTS.secondLine;
  * - função criada ou excluída: "{N} permissões"; alterada: os campos e as permissões incluídas e retiradas;
  * - login e senha: a do E1.04 e do E2.03;
  * - exportação: os filtros, até 3, ou "Sem filtros" (E2.13);
+ * - escola e turma: os campos e quantas aulas, pré-requisitos e professores mudaram; chamada: "{N} alunos" (ESC.01);
  * - o resto: nada.
  */
 export function eventSecondLine(event: AuditEvent): string | null {
@@ -280,6 +287,12 @@ export function eventSecondLine(event: AuditEvent): string | null {
       fieldsSummary(changedFieldLabels(event, changes)),
       added > 0 ? LINE.permissionsAdded(added) : null,
       removed > 0 ? LINE.permissionsRemoved(removed) : null,
+    ]);
+  }
+  if (isSchoolEvent(event)) {
+    return joinParts([
+      event.action === "update" ? fieldsSummary(changedFieldLabels(event, changes)) : null,
+      ...schoolSecondLineParts(readSchoolChanges(event.changes)),
     ]);
   }
   if (event.entity === "cell_report_participant") return null;
@@ -334,9 +347,10 @@ function permissionLabels(keys: string[]): string[] {
   });
 }
 
-/** As listas do painel, depois dos campos: participantes do relatório e permissões da função. */
+/** As listas do painel, depois dos campos: participantes do relatório, permissões da função e as de Escolas. */
 export function eventNameLists(event: AuditEvent): NameList[] {
   if (isAuthEvent(event)) return [];
+  if (isSchoolEvent(event)) return schoolNameLists(readSchoolChanges(event.changes));
   const changes = readChanges(event.changes);
   const SHEET = AUDIT_TEXTS.sheet;
   const lists: NameList[] = [];

@@ -81,6 +81,18 @@ const PERMISSION_TEXTS = {
     label: "Visualizar Auditoria",
     hint: "As alterações feitas em toda a igreja, sem limite de ministério.",
   },
+  view_schools: {
+    label: "Ver Escolas",
+    hint: "O menu e o catálogo das escolas. Não abre as turmas.",
+  },
+  create_schools: {
+    label: "Criar Escolas",
+    hint: "Criar e excluir escolas, junto com Gerenciar Escolas. Sozinha, não libera nada.",
+  },
+  manage_schools: {
+    label: "Gerenciar Escolas",
+    hint: "Editar as escolas e cuidar de turmas, alunos, chamada, situações e certificações da igreja toda.",
+  },
   // Aposentadas (RN-22): não aparecem na tela. O rótulo antigo fica só para referência.
   view_members: { label: "Visualizar Membros (legado)", hint: null },
   view_own_ministry_dashboard: { label: "Visualizar Dashboard do seu ministério", hint: null },
@@ -115,6 +127,11 @@ export const PERMISSION_GROUPS = [
       "edit_cell_report",
       "delete_cell_report",
     ],
+  },
+  {
+    id: "schools",
+    label: "Escolas",
+    permissions: ["view_schools", "create_schools", "manage_schools"],
   },
   {
     id: "roles_audit",

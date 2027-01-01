@@ -599,6 +599,185 @@ export type Database = {
         }
         Relationships: []
       }
+      member_certifications: {
+        Row: {
+          completed_on: string
+          created_at: string
+          created_by: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy: string | null
+          enrollment_id: string | null
+          id: string
+          member_id: string
+          notes: string | null
+          school_id: string
+          source: Database["public"]["Enums"]["certification_source"]
+          updated_at: string | null
+          updated_by: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy: string | null
+        }
+        Insert: {
+          completed_on: string
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          enrollment_id?: string | null
+          id?: string
+          member_id: string
+          notes?: string | null
+          school_id: string
+          source: Database["public"]["Enums"]["certification_source"]
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Update: {
+          completed_on?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          enrollment_id?: string | null
+          id?: string
+          member_id?: string
+          notes?: string | null
+          school_id?: string
+          source?: Database["public"]["Enums"]["certification_source"]
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_certifications_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_enrollment_fkey"
+            columns: ["enrollment_id", "member_id", "school_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments"
+            referencedColumns: ["id", "member_id", "school_id"]
+          },
+          {
+            foreignKeyName: "member_certifications_enrollment_fkey"
+            columns: ["enrollment_id", "member_id", "school_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments_view"
+            referencedColumns: ["id", "member_id", "school_id"]
+          },
+          {
+            foreignKeyName: "member_certifications_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       members: {
         Row: {
           auth_user_id: string | null
@@ -910,6 +1089,755 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      school_attendance: {
+        Row: {
+          class_id: string
+          class_lesson_id: string
+          enrollment_id: string
+          justification: string | null
+          recorded_at: string
+          recorded_by: string | null
+          status: Database["public"]["Enums"]["school_attendance_status"]
+        }
+        Insert: {
+          class_id: string
+          class_lesson_id: string
+          enrollment_id: string
+          justification?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          status: Database["public"]["Enums"]["school_attendance_status"]
+        }
+        Update: {
+          class_id?: string
+          class_lesson_id?: string
+          enrollment_id?: string
+          justification?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          status?: Database["public"]["Enums"]["school_attendance_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_attendance_enrollment_fkey"
+            columns: ["enrollment_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_enrollment_fkey"
+            columns: ["enrollment_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments_view"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_lesson_fkey"
+            columns: ["class_lesson_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_class_lessons"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_lesson_fkey"
+            columns: ["class_lesson_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_class_lessons_view"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_attendance_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_attendance_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_class_lessons: {
+        Row: {
+          class_id: string
+          id: string
+          lesson_date: string | null
+          position: number
+          title: string | null
+        }
+        Insert: {
+          class_id: string
+          id?: string
+          lesson_date?: string | null
+          position: number
+          title?: string | null
+        }
+        Update: {
+          class_id?: string
+          id?: string
+          lesson_date?: string | null
+          position?: number
+          title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_class_lessons_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_class_lessons_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_class_teachers: {
+        Row: {
+          class_id: string
+          created_at: string
+          member_id: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          member_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_class_teachers_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_class_teachers_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_class_teachers_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_class_teachers_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_class_teachers_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_classes: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy: string | null
+          end_date: string
+          id: string
+          location: string | null
+          materials: string | null
+          meeting_day: string | null
+          meeting_time: string | null
+          name: string
+          school_id: string
+          start_date: string
+          updated_at: string | null
+          updated_by: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy: string | null
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          end_date: string
+          id?: string
+          location?: string | null
+          materials?: string | null
+          meeting_day?: string | null
+          meeting_time?: string | null
+          name: string
+          school_id: string
+          start_date: string
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          end_date?: string
+          id?: string
+          location?: string | null
+          materials?: string | null
+          meeting_day?: string | null
+          meeting_time?: string | null
+          name?: string
+          school_id?: string
+          start_date?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_classes_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_enrollments: {
+        Row: {
+          approved_on: string | null
+          class_id: string
+          created_at: string
+          created_by: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy: string | null
+          id: string
+          member_id: string
+          school_id: string
+          status: Database["public"]["Enums"]["school_enrollment_status"]
+          status_changed_at: string | null
+          status_changed_by: string | null
+          status_reason: string | null
+          updated_at: string | null
+          updated_by: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy: string | null
+        }
+        Insert: {
+          approved_on?: string | null
+          class_id: string
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          id?: string
+          member_id: string
+          school_id: string
+          status?: Database["public"]["Enums"]["school_enrollment_status"]
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          status_reason?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Update: {
+          approved_on?: string | null
+          class_id?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          id?: string
+          member_id?: string
+          school_id?: string
+          status?: Database["public"]["Enums"]["school_enrollment_status"]
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          status_reason?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_enrollments_class_school_fkey"
+            columns: ["class_id", "school_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes"
+            referencedColumns: ["id", "school_id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_class_school_fkey"
+            columns: ["class_id", "school_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id", "school_id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_status_changed_by_fkey"
+            columns: ["status_changed_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_status_changed_by_fkey"
+            columns: ["status_changed_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_status_changed_by_fkey"
+            columns: ["status_changed_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_lessons: {
+        Row: {
+          position: number
+          school_id: string
+          title: string | null
+        }
+        Insert: {
+          position: number
+          school_id: string
+          title?: string | null
+        }
+        Update: {
+          position?: number
+          school_id?: string
+          title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_lessons_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_lessons_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_prerequisites: {
+        Row: {
+          created_at: string
+          required_school_id: string
+          school_id: string
+        }
+        Insert: {
+          created_at?: string
+          required_school_id: string
+          school_id: string
+        }
+        Update: {
+          created_at?: string
+          required_school_id?: string
+          school_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_prerequisites_required_school_id_fkey"
+            columns: ["required_school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_prerequisites_required_school_id_fkey"
+            columns: ["required_school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_prerequisites_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_prerequisites_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schools: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          primary_color: string | null
+          secondary_color: string | null
+          updated_at: string | null
+          updated_by: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          primary_color?: string | null
+          secondary_color?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_kind?: Database["public"]["Enums"]["author_kind"]
+          created_by_legacy?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          deleted_by_legacy?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          primary_color?: string | null
+          secondary_color?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          updated_by_kind?: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_legacy?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schools_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schools_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -1537,6 +2465,63 @@ export type Database = {
         }
         Relationships: []
       }
+      member_certifications_view: {
+        Row: {
+          class_id: string | null
+          class_name: string | null
+          completed_on: string | null
+          created_at: string | null
+          enrollment_id: string | null
+          granted_by_name: string | null
+          id: string | null
+          member_id: string | null
+          member_name: string | null
+          notes: string | null
+          revoke_fallback_approved_on: string | null
+          revoke_fallback_class_name: string | null
+          school_id: string | null
+          school_is_active: boolean | null
+          school_name: string | null
+          source: Database["public"]["Enums"]["certification_source"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_certifications_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_certifications_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       members_deleted_view: {
         Row: {
           city: string | null
@@ -1750,6 +2735,259 @@ export type Database = {
           name?: string | null
           permissions?: never
           updated_at?: string | null
+        }
+        Relationships: []
+      }
+      school_attendance_view: {
+        Row: {
+          class_id: string | null
+          class_lesson_id: string | null
+          enrollment_id: string | null
+          is_justified: boolean | null
+          justification: string | null
+          member_id: string | null
+          recorded_at: string | null
+          recorded_by_name: string | null
+          status: Database["public"]["Enums"]["school_attendance_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_attendance_enrollment_fkey"
+            columns: ["enrollment_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_enrollment_fkey"
+            columns: ["enrollment_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_enrollments_view"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_lesson_fkey"
+            columns: ["class_lesson_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_class_lessons"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_attendance_lesson_fkey"
+            columns: ["class_lesson_id", "class_id"]
+            isOneToOne: false
+            referencedRelation: "school_class_lessons_view"
+            referencedColumns: ["id", "class_id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_class_lessons_view: {
+        Row: {
+          attendance_open: boolean | null
+          class_id: string | null
+          has_attendance: boolean | null
+          id: string | null
+          lesson_date: string | null
+          opens_on: string | null
+          position: number | null
+          recorded_count: number | null
+          title: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_class_lessons_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_class_lessons_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_classes_view: {
+        Row: {
+          approved_count: number | null
+          closed_at: string | null
+          closed_by_name: string | null
+          created_at: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          created_by_name: string | null
+          end_date: string | null
+          failed_count: number | null
+          has_open_lesson: boolean | null
+          id: string | null
+          in_progress_count: number | null
+          is_closed: boolean | null
+          lessons_count: number | null
+          location: string | null
+          materials: string | null
+          meeting_day: string | null
+          meeting_time: string | null
+          meeting_weekday: number | null
+          name: string | null
+          school_id: string | null
+          school_is_active: boolean | null
+          school_locked: boolean | null
+          school_name: string | null
+          search_text: string | null
+          start_date: string | null
+          students_count: number | null
+          teacher_ids: string[] | null
+          teacher_names: string[] | null
+          updated_at: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_name: string | null
+          viewer_attendance_rate: number | null
+          viewer_enrollment_id: string | null
+          viewer_is_teacher: boolean | null
+          viewer_role: Database["public"]["Enums"]["school_viewer_role"] | null
+          viewer_status:
+            | Database["public"]["Enums"]["school_enrollment_status"]
+            | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_classes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_classes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_enrollments_view: {
+        Row: {
+          absent_count: number | null
+          approved_on: string | null
+          attendance_rate: number | null
+          class_end_date: string | null
+          class_id: string | null
+          class_is_closed: boolean | null
+          class_name: string | null
+          class_start_date: string | null
+          created_at: string | null
+          fallback_approved_on: string | null
+          fallback_class_name: string | null
+          id: string | null
+          is_certification_source: boolean | null
+          is_self: boolean | null
+          lesson_states:
+            | Database["public"]["Enums"]["school_lesson_state"][]
+            | null
+          lessons_count: number | null
+          member_certification_source:
+            | Database["public"]["Enums"]["certification_source"]
+            | null
+          member_certified_on: string | null
+          member_gender: string | null
+          member_id: string | null
+          member_is_active: boolean | null
+          member_name: string | null
+          not_recorded_count: number | null
+          present_count: number | null
+          school_id: string | null
+          school_name: string | null
+          search_text: string | null
+          status: Database["public"]["Enums"]["school_enrollment_status"] | null
+          status_changed_at: string | null
+          status_changed_by_name: string | null
+          status_reason: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_enrollments_class_school_fkey"
+            columns: ["class_id", "school_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes"
+            referencedColumns: ["id", "school_id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_class_school_fkey"
+            columns: ["class_id", "school_id"]
+            isOneToOne: false
+            referencedRelation: "school_classes_view"
+            referencedColumns: ["id", "school_id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_deleted_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_enrollments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schools_view: {
+        Row: {
+          certifications_count: number | null
+          closed_classes_count: number | null
+          created_at: string | null
+          created_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          created_by_name: string | null
+          description: string | null
+          id: string | null
+          is_active: boolean | null
+          lesson_titles: string[] | null
+          lessons_count: number | null
+          name: string | null
+          open_classes_count: number | null
+          prerequisite_ids: string[] | null
+          prerequisite_names: string[] | null
+          primary_color: string | null
+          required_by_names: string[] | null
+          search_text: string | null
+          secondary_color: string | null
+          updated_at: string | null
+          updated_by_kind: Database["public"]["Enums"]["author_kind"] | null
+          updated_by_name: string | null
         }
         Relationships: []
       }
@@ -2172,6 +3410,7 @@ export type Database = {
         }
         Returns: string
       }
+      close_school_class: { Args: { _class_id: string }; Returns: undefined }
       dashboard_first_access: {
         Args: never
         Returns: {
@@ -2220,6 +3459,12 @@ export type Database = {
       delete_cell_report: { Args: { _report_id: string }; Returns: undefined }
       delete_member: { Args: { _member_id: string }; Returns: undefined }
       delete_role: { Args: { _role_id: string }; Returns: undefined }
+      delete_school: { Args: { _id: string }; Returns: undefined }
+      delete_school_class: { Args: { _class_id: string }; Returns: undefined }
+      enroll_members: {
+        Args: { _class_id: string; _member_ids: string[] }
+        Returns: number
+      }
       find_deleted_member_matches: {
         Args: { _cpf: string; _email: string; _mobile: string }
         Returns: {
@@ -2233,6 +3478,15 @@ export type Database = {
       first_distinct_ids: {
         Args: { _ids: string[]; _max: number }
         Returns: string[]
+      }
+      grant_certification: {
+        Args: {
+          _completed_on: string
+          _member_id: string
+          _notes?: string
+          _school_id: string
+        }
+        Returns: string
       }
       is_placeholder_email: { Args: { _email: string }; Returns: boolean }
       is_valid_cpf: { Args: { _digits: string }; Returns: boolean }
@@ -2391,6 +3645,7 @@ export type Database = {
           sees_ministry_reports: boolean
           sees_whole_church: boolean
           sees_whole_church_reports: boolean
+          teaches_class: boolean
         }[]
       }
       my_password_status: {
@@ -2404,8 +3659,33 @@ export type Database = {
       normalize_meeting_time: { Args: { _t: string }; Returns: string }
       normalize_mobile: { Args: { _value: string }; Returns: string }
       normalize_person_name: { Args: { _name: string }; Returns: string }
+      person_options: {
+        Args: {
+          _class_id?: string
+          _limit?: number
+          _offset?: number
+          _patterns?: string[]
+          _purpose: Database["public"]["Enums"]["person_option_purpose"]
+          _school_id?: string
+        }
+        Returns: {
+          already_certified: boolean
+          already_in_class: boolean
+          in_progress_class_name: string
+          last_failed_class_name: string
+          member_id: string
+          missing_prerequisites: string[]
+          name: string
+          teacher_of_class: boolean
+        }[]
+      }
       placeholder_email_domain: { Args: never; Returns: string }
       placeholder_email_domains: { Args: never; Returns: string[] }
+      remove_enrollment: {
+        Args: { _enrollment_id: string }
+        Returns: undefined
+      }
+      reopen_school_class: { Args: { _class_id: string }; Returns: undefined }
       reset_member_password: { Args: { _member_id: string }; Returns: Json }
       restore_cell: { Args: { _cell_id: string }; Returns: undefined }
       restore_cell_report: { Args: { _report_id: string }; Returns: undefined }
@@ -2418,17 +3698,29 @@ export type Database = {
           role_reset_to_default: boolean
         }[]
       }
+      revoke_certification: {
+        Args: { _certification_id: string }
+        Returns: undefined
+      }
       role_effective_permissions: {
         Args: { _role_id: string }
         Returns: Database["public"]["Enums"]["permission_action"][]
       }
       role_options: { Args: { _member_id?: string }; Returns: Json }
+      save_attendance: {
+        Args: { _class_lesson_id: string; _entries: Json }
+        Returns: number
+      }
       save_cell_report: {
         Args: { _participant_ids?: string[]; _report: Json; _report_id: string }
         Returns: {
           changed: boolean
           report_id: string
         }[]
+      }
+      save_class_lessons: {
+        Args: { _class_id: string; _lessons: Json }
+        Returns: undefined
       }
       save_role: {
         Args: {
@@ -2438,6 +3730,33 @@ export type Database = {
           _name: string
           _permissions: Database["public"]["Enums"]["permission_action"][]
           _role_id: string
+        }
+        Returns: string
+      }
+      save_school: {
+        Args: {
+          _description: string
+          _id: string
+          _lesson_titles: string[]
+          _name: string
+          _prerequisite_ids: string[]
+          _primary_color: string
+          _secondary_color: string
+        }
+        Returns: string
+      }
+      save_school_class: {
+        Args: {
+          _end_date: string
+          _id: string
+          _location: string
+          _materials: string
+          _meeting_day: string
+          _meeting_time: string
+          _name: string
+          _school_id: string
+          _start_date: string
+          _teacher_ids: string[]
         }
         Returns: string
       }
@@ -2454,6 +3773,15 @@ export type Database = {
           week_before_last_start: string
         }[]
       }
+      set_enrollment_status: {
+        Args: {
+          _class_id: string
+          _enrollment_ids: string[]
+          _reason?: string
+          _status: Database["public"]["Enums"]["school_enrollment_status"]
+        }
+        Returns: number
+      }
       set_initial_password: {
         Args: {
           _auth_user_id: string
@@ -2464,6 +3792,10 @@ export type Database = {
           _mobile: string
           _password: string
         }
+        Returns: undefined
+      }
+      set_school_active: {
+        Args: { _id: string; _is_active: boolean }
         Returns: undefined
       }
       sign_in_attempt: {
@@ -2531,6 +3863,7 @@ export type Database = {
         Args: { _host: string; _leader: string; _timothy: string }
         Returns: boolean
       }
+      viewer_taught_class_ids: { Args: never; Returns: string[] }
       viewer_tree_roots: { Args: never; Returns: string[] }
       week_start: { Args: { _day: string }; Returns: string }
       weekday_index: { Args: { _meeting_day: string }; Returns: number }
@@ -2545,6 +3878,7 @@ export type Database = {
         | "pending"
         | "next_week"
         | "no_meeting_day"
+      certification_source: "enrollment" | "manual"
       event_action:
         | "create"
         | "update"
@@ -2569,6 +3903,11 @@ export type Database = {
         | "cell_report_participant"
         | "auth"
         | "role"
+        | "school"
+        | "school_class"
+        | "school_enrollment"
+        | "school_attendance"
+        | "member_certification"
       member_cell_link: "leader" | "timothy" | "host" | "attendee" | "none"
       member_leadership_status: "with_leader" | "no_leadership" | "pastor"
       permission_action:
@@ -2597,6 +3936,10 @@ export type Database = {
         | "delete_cell_report"
         | "view_audit_log"
         | "export_cell_reports"
+        | "view_schools"
+        | "create_schools"
+        | "manage_schools"
+      person_option_purpose: "student" | "teacher" | "certification"
       report_launch_status:
         | "can_submit"
         | "already_sent"
@@ -2607,6 +3950,10 @@ export type Database = {
         | "not_allowed"
         | "no_permission"
       report_submit_outcome: "created" | "replayed"
+      school_attendance_status: "present" | "absent" | "makeup"
+      school_enrollment_status: "in_progress" | "approved" | "failed"
+      school_lesson_state: "present" | "absent" | "absent_justified" | "makeup"
+      school_viewer_role: "manager" | "teacher" | "student"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2744,6 +4091,7 @@ export const Constants = {
         "next_week",
         "no_meeting_day",
       ],
+      certification_source: ["enrollment", "manual"],
       event_action: [
         "create",
         "update",
@@ -2769,6 +4117,11 @@ export const Constants = {
         "cell_report_participant",
         "auth",
         "role",
+        "school",
+        "school_class",
+        "school_enrollment",
+        "school_attendance",
+        "member_certification",
       ],
       member_cell_link: ["leader", "timothy", "host", "attendee", "none"],
       member_leadership_status: ["with_leader", "no_leadership", "pastor"],
@@ -2798,7 +4151,11 @@ export const Constants = {
         "delete_cell_report",
         "view_audit_log",
         "export_cell_reports",
+        "view_schools",
+        "create_schools",
+        "manage_schools",
       ],
+      person_option_purpose: ["student", "teacher", "certification"],
       report_launch_status: [
         "can_submit",
         "already_sent",
@@ -2810,6 +4167,10 @@ export const Constants = {
         "no_permission",
       ],
       report_submit_outcome: ["created", "replayed"],
+      school_attendance_status: ["present", "absent", "makeup"],
+      school_enrollment_status: ["in_progress", "approved", "failed"],
+      school_lesson_state: ["present", "absent", "absent_justified", "makeup"],
+      school_viewer_role: ["manager", "teacher", "student"],
     },
   },
 } as const

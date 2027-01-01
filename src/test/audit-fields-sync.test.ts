@@ -1,5 +1,5 @@
 // E2.05 (DT-06): a lista única de campos da Auditoria vive em três lugares que precisam ser iguais:
-// a carga de private.audit_fields (migration e205_02_schema), o JSON compartilhado
+// a carga de private.audit_fields (migrations e205_02_schema e esc01_03_audit), o JSON compartilhado
 // (supabase/tests/fixtures/audit-fields.json) e o pgTAP gerado dele (e205_02_audit_fields). O PR 4
 // acrescenta os rótulos da tela (src/lib/audit/fields.ts), conferidos contra o mesmo JSON.
 // Para corrigir: node supabase/tests/fixtures/generate-audit-fields.mjs
@@ -12,7 +12,8 @@ const root = resolve(__dirname, "../..");
 const generator = resolve(root, "supabase/tests/fixtures/generate-audit-fields.mjs");
 const sqlPath = resolve(root, "supabase/tests/database/e205_02_audit_fields.test.sql");
 const migrationsDir = resolve(root, "supabase/migrations");
-const migrationFile = readdirSync(migrationsDir).find((f) => f.endsWith("_e205_02_schema.sql"));
+/** As migrations que carregam a lista, na ordem em que as entidades aparecem no JSON. */
+const FIELD_MIGRATIONS = ["_e205_02_schema.sql", "_esc01_03_audit.sql"];
 
 interface AuditField {
   field: string;
@@ -33,9 +34,13 @@ describe("E2.05 DT-06: lista única de campos da Auditoria", () => {
     expect(readFileSync(sqlPath, "utf8"), "rode: node supabase/tests/fixtures/generate-audit-fields.mjs").toBe(expected);
   });
 
-  it("o JSON é igual à carga de private.audit_fields na migration (campo, valor, tipo e ordem)", () => {
-    expect(migrationFile, "migration *_e205_02_schema.sql").toBeDefined();
-    const migration = readFileSync(resolve(migrationsDir, migrationFile ?? ""), "utf8");
+  it("o JSON é igual à carga de private.audit_fields nas migrations (campo, valor, tipo e ordem)", () => {
+    const files = readdirSync(migrationsDir);
+    const migration = FIELD_MIGRATIONS.map((suffix) => {
+      const file = files.find((f) => f.endsWith(suffix));
+      expect(file, `migration *${suffix}`).toBeDefined();
+      return readFileSync(resolve(migrationsDir, file ?? ""), "utf8");
+    }).join("\n");
     const rows = [...migration.matchAll(/\('(\w+)', '(\w+)',\s+(true|false),\s+'(\w+)',\s+(\d+)\)/g)].map((m) => ({
       entity: m[1],
       field: m[2],

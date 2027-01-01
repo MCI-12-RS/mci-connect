@@ -49,7 +49,18 @@ describe("UX-18: rótulos de ação e de entidade", () => {
   });
 
   it("'Função' existe e 'Participante' não", () => {
-    expect(Object.values(ENTITY_LABELS)).toEqual(["Membro", "Célula", "Relatório", "Função", "Autenticação"]);
+    expect(Object.values(ENTITY_LABELS)).toEqual([
+      "Membro",
+      "Célula",
+      "Relatório",
+      "Função",
+      "Escola",
+      "Turma",
+      "Matrícula",
+      "Chamada",
+      "Certificação",
+      "Autenticação",
+    ]);
   });
 });
 

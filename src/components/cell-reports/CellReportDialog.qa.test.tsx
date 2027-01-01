@@ -35,6 +35,7 @@ const ACCESS: Access = {
   can_create_member: false,
   can_assign_roles: false,
   can_submit_some_report: true,
+  teaches_class: false,
 };
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ access: ACCESS, hasPermission: (p: string) => ACCESS.permissions.includes(p as never) }),

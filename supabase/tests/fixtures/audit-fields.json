@@ -1,10 +1,10 @@
 {
   "_comment": [
     "E2.05 (DT-06): a lista única de campos de dados da Auditoria, igual a private.audit_fields",
-    "(migration e205_02_schema). Decide o que conta como alteração (RN-04), o que a Auditoria registra",
+    "(migrations e205_02_schema e esc01_03_audit). Decide o que conta como alteração (RN-04), o que a Auditoria registra",
     "(RN-13 c) e o que mostra valor (RN-20 b). O pgTAP e205_02_audit_fields é gerado daqui por",
     "generate-audit-fields.mjs; o PR 4 confere os rótulos da tela (src/lib/audit/fields.ts) contra este arquivo.",
-    "tables: para cada tabela, a entidade e as colunas que não são dado (o teste de classificação falha se uma coluna nova não estiver em nenhuma das duas listas). Os participantes, as permissões e a troca da função padrão entram no evento por fora da lista."
+    "tables: para cada tabela, a entidade e as colunas que não são dado (o teste de classificação falha se uma coluna nova não estiver em nenhuma das duas listas). Os participantes, as permissões, a troca da função padrão e, em Escolas, as aulas, os pré-requisitos, os professores e a chamada entram no evento por fora da lista."
   ],
   "entities": {
     "member": [
@@ -264,6 +264,134 @@
         "show_values": false,
         "value_type": "text"
       }
+    ],
+    "school": [
+      {
+        "field": "name",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "description",
+        "show_values": false,
+        "value_type": "text"
+      },
+      {
+        "field": "primary_color",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "secondary_color",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "is_active",
+        "show_values": true,
+        "value_type": "boolean"
+      }
+    ],
+    "school_class": [
+      {
+        "field": "school_id",
+        "show_values": true,
+        "value_type": "school"
+      },
+      {
+        "field": "name",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "start_date",
+        "show_values": true,
+        "value_type": "date"
+      },
+      {
+        "field": "end_date",
+        "show_values": true,
+        "value_type": "date"
+      },
+      {
+        "field": "meeting_day",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "meeting_time",
+        "show_values": true,
+        "value_type": "time"
+      },
+      {
+        "field": "location",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "materials",
+        "show_values": false,
+        "value_type": "text"
+      },
+      {
+        "field": "closed_at",
+        "show_values": false,
+        "value_type": "date"
+      }
+    ],
+    "school_enrollment": [
+      {
+        "field": "class_id",
+        "show_values": true,
+        "value_type": "school_class"
+      },
+      {
+        "field": "member_id",
+        "show_values": true,
+        "value_type": "member"
+      },
+      {
+        "field": "status",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "status_reason",
+        "show_values": true,
+        "value_type": "text"
+      }
+    ],
+    "member_certification": [
+      {
+        "field": "member_id",
+        "show_values": true,
+        "value_type": "member"
+      },
+      {
+        "field": "school_id",
+        "show_values": true,
+        "value_type": "school"
+      },
+      {
+        "field": "source",
+        "show_values": true,
+        "value_type": "text"
+      },
+      {
+        "field": "enrollment_id",
+        "show_values": true,
+        "value_type": "school_enrollment"
+      },
+      {
+        "field": "completed_on",
+        "show_values": true,
+        "value_type": "date"
+      },
+      {
+        "field": "notes",
+        "show_values": false,
+        "value_type": "text"
+      }
     ]
   },
   "tables": {
@@ -354,6 +482,129 @@
         "id",
         "role_id",
         "permission"
+      ]
+    },
+    "schools": {
+      "entity": "school",
+      "not_data": [
+        "id",
+        "created_at",
+        "created_by",
+        "created_by_kind",
+        "created_by_legacy",
+        "updated_at",
+        "updated_by",
+        "updated_by_kind",
+        "updated_by_legacy",
+        "deleted_at",
+        "deleted_by",
+        "deleted_by_kind",
+        "deleted_by_legacy"
+      ]
+    },
+    "school_classes": {
+      "entity": "school_class",
+      "not_data": [
+        "id",
+        "closed_by",
+        "created_at",
+        "created_by",
+        "created_by_kind",
+        "created_by_legacy",
+        "updated_at",
+        "updated_by",
+        "updated_by_kind",
+        "updated_by_legacy",
+        "deleted_at",
+        "deleted_by",
+        "deleted_by_kind",
+        "deleted_by_legacy"
+      ]
+    },
+    "school_enrollments": {
+      "entity": "school_enrollment",
+      "not_data": [
+        "id",
+        "school_id",
+        "status_changed_at",
+        "status_changed_by",
+        "approved_on",
+        "created_at",
+        "created_by",
+        "created_by_kind",
+        "created_by_legacy",
+        "updated_at",
+        "updated_by",
+        "updated_by_kind",
+        "updated_by_legacy",
+        "deleted_at",
+        "deleted_by",
+        "deleted_by_kind",
+        "deleted_by_legacy"
+      ]
+    },
+    "member_certifications": {
+      "entity": "member_certification",
+      "not_data": [
+        "id",
+        "created_at",
+        "created_by",
+        "created_by_kind",
+        "created_by_legacy",
+        "updated_at",
+        "updated_by",
+        "updated_by_kind",
+        "updated_by_legacy",
+        "deleted_at",
+        "deleted_by",
+        "deleted_by_kind",
+        "deleted_by_legacy"
+      ]
+    },
+    "school_lessons": {
+      "entity": null,
+      "not_data": [
+        "school_id",
+        "position",
+        "title"
+      ]
+    },
+    "school_prerequisites": {
+      "entity": null,
+      "not_data": [
+        "school_id",
+        "required_school_id",
+        "created_at"
+      ]
+    },
+    "school_class_teachers": {
+      "entity": null,
+      "not_data": [
+        "class_id",
+        "member_id",
+        "created_at"
+      ]
+    },
+    "school_class_lessons": {
+      "entity": null,
+      "not_data": [
+        "id",
+        "class_id",
+        "position",
+        "title",
+        "lesson_date"
+      ]
+    },
+    "school_attendance": {
+      "entity": null,
+      "not_data": [
+        "enrollment_id",
+        "class_lesson_id",
+        "class_id",
+        "status",
+        "justification",
+        "recorded_at",
+        "recorded_by"
       ]
     }
   },
