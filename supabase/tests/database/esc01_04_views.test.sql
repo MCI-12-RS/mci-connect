@@ -145,7 +145,8 @@ SELECT is(pg_temp.row(7, 'schools_view', 'name = ''Escola A''') - ARRAY['id', 'c
   '{"name": "Escola A", "description": "Primeiros passos", "primary_color": null, "secondary_color": "#112233", "is_active": true, "lessons_count": 3,
     "lesson_titles": ["a1", null, "a3"], "prerequisite_ids": [], "prerequisite_names": [], "required_by_names": ["Escola B"],
     "open_classes_count": null, "closed_classes_count": null, "certifications_count": null, "search_text": "escola a primeiros passos",
-    "created_by_kind": null, "created_by_name": null, "updated_by_kind": null, "updated_by_name": null}'::jsonb, 'o catálogo de quem só vê: sem os números da gestão nem a autoria');
+    "created_by_kind": null, "created_by_name": null, "updated_by_kind": null, "updated_by_name": null,
+    "image_path": null, "receipt_prefix": null, "has_open_registrations": false}'::jsonb, 'o catálogo de quem só vê: sem os números da gestão nem a autoria');
 SELECT is((SELECT row(r ->> 'open_classes_count', r ->> 'closed_classes_count', r ->> 'certifications_count', r ->> 'created_by_name', r ->> 'created_by_kind')::text
              FROM pg_temp.row(2, 'schools_view', 'name = ''Escola A''') r), '(2,0,1,"Gisele Escola",member)', 'e o do gestor');
 SELECT is(pg_temp.row(7, 'schools_view', 'name = ''Escola B''') -> 'prerequisite_names', '["Escola A"]'::jsonb, 'pré-requisitos pelo nome');
