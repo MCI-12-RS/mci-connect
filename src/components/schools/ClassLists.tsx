@@ -64,6 +64,7 @@ export function ClassCard({ schoolClass, showSchool = true, style, className }: 
       {showSchool && <p className="break-words text-sm text-muted-foreground">{schoolClass.school_name}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
+          data-class-link={schoolClass.id}
           to={classPath(schoolClass.id ?? "")}
           state={showSchool ? FROM_LIST : undefined}
           className={cn(STRETCHED_LINK, "min-w-0 break-words font-semibold")}
@@ -137,7 +138,7 @@ export function ClassesTable({ rows, refreshing }: ClassRowsProps) {
               onClick={rowLink(path, { state: FROM_LIST })}
             >
               <TableCell className="min-w-36 xl:min-w-24">
-                <Link to={path} state={FROM_LIST} className={cn(RECORD_LINK, "break-words font-medium")}>
+                <Link data-class-link={schoolClass.id} to={path} state={FROM_LIST} className={cn(RECORD_LINK, "break-words font-medium")}>
                   {schoolClass.name}
                 </Link>
                 <div className="space-y-0.5 break-words text-xs text-muted-foreground xl:hidden">

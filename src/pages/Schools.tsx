@@ -10,6 +10,7 @@ import { LoadFailed, LoadingBlocks, SearchField } from "@/components/schools/Sch
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
+import { useListReturnFocus } from "@/hooks/use-list-return-focus";
 import { useClampPage, useListSearchParams } from "@/hooks/use-list-search-params";
 import { COMPACT_TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -39,6 +40,8 @@ const Schools = () => {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const returnFocus = useReturnFocus(searchRef, data);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useListReturnFocus("schools", !!data && !isPlaceholderData, headingRef);
   const [creating, setCreating] = useState(false);
 
   const filtered = status !== null || list.params.search !== "" || list.searchInput.trim() !== "";
@@ -87,7 +90,7 @@ const Schools = () => {
       <div className="animate-fade-in space-y-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-2xl font-bold md:text-3xl">{TEXTS.title}</h1>
+            <h1 ref={headingRef} tabIndex={-1} className="text-2xl outline-none font-bold md:text-3xl">{TEXTS.title}</h1>
             <p className="text-sm text-muted-foreground">{TEXTS.subtitle}</p>
           </div>
           {canCreateSchools(access) && (

@@ -13,6 +13,7 @@ import { LoadFailed, LoadingBlocks, SearchField } from "@/components/schools/Sch
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
+import { useListReturnFocus } from "@/hooks/use-list-return-focus";
 import { useClampPage, useListSearchParams } from "@/hooks/use-list-search-params";
 import { COMPACT_TABLE_MIN_WIDTH, TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -55,6 +56,8 @@ const Classes = () => {
   const searchRef = useRef<HTMLInputElement>(null);
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useReturnFocus(searchRef, data);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useListReturnFocus("classes", !!data && !isPlaceholderData, headingRef);
   const [creating, setCreating] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState<ClassFilters>(filters);
@@ -117,7 +120,7 @@ const Classes = () => {
     <AppLayout>
       <div className="animate-fade-in space-y-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <h1 className="text-2xl font-bold md:text-3xl">{TEXTS.title}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-2xl outline-none font-bold md:text-3xl">{TEXTS.title}</h1>
           {canManage && (
             <Button
               className="h-11 w-full sm:w-auto md:h-10"

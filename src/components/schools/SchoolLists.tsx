@@ -30,7 +30,7 @@ export function SchoolCards({ rows, refreshing }: SchoolRowsProps) {
           <span className="w-1 shrink-0 rounded-full bg-primary" style={schoolColorStyle(school.primary_color)} aria-hidden="true" />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Link to={schoolPath(school.id ?? "")} state={FROM_LIST} className={cn(STRETCHED_LINK, "min-w-0 break-words font-semibold")}>
+              <Link data-school-link={school.id} to={schoolPath(school.id ?? "")} state={FROM_LIST} className={cn(STRETCHED_LINK, "min-w-0 break-words font-semibold")}>
                 {school.name}
               </Link>
               {school.is_active === false && <SchoolStatusBadge active={false} />}
@@ -65,7 +65,7 @@ export function SchoolsTable({ rows, refreshing }: SchoolRowsProps) {
           return (
             <TableRow key={school.id} className={cn("cursor-pointer", refreshing && "opacity-60")} onClick={rowLink(path, { state: FROM_LIST })}>
               <TableCell className="min-w-40">
-                <Link to={path} state={FROM_LIST} className={cn(RECORD_LINK, "break-words font-medium")}>
+                <Link data-school-link={school.id} to={path} state={FROM_LIST} className={cn(RECORD_LINK, "break-words font-medium")}>
                   {school.name}
                 </Link>
               </TableCell>

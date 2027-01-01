@@ -65,7 +65,7 @@ export const CellDetailLink = ({
   <Link
     to={cellDetailPath(cell.id)}
     state={FROM_LIST}
-    // O atributo é o `CELL_LINK_ATTRIBUTE`, que a volta procura.
+    // O atributo que a volta procura (`useListReturnFocus`).
     data-cell-link={cell.id}
     onClick={onClick}
     className={stretched ? STRETCHED_LINK : RECORD_LINK}

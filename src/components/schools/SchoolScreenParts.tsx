@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FROM_DETAIL_STATE } from "@/hooks/use-list-return-focus";
 import { cameFromList } from "@/lib/cells/detail";
 import { schoolColorStyle } from "@/lib/schools/school-form";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
@@ -62,7 +63,7 @@ export function BackToList({ path, label }: { path: string; label: string }) {
   }
   return (
     <Button asChild variant="ghost" className={className}>
-      <Link to={path}>{content}</Link>
+      <Link to={path} state={FROM_DETAIL_STATE}>{content}</Link>
     </Button>
   );
 }

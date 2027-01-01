@@ -97,6 +97,17 @@ describe("lista de Escolas (T1)", () => {
     expect(screen.queryByRole("button", { name: "Nova escola" })).not.toBeInTheDocument();
   });
 
+  it("na volta da escola, o foco vai para o link dela", async () => {
+    respondToTable("schools_view", { data: [schoolRow()], count: 1 }, { data: schoolRow() });
+    respondTable("school_classes_view", [], 0);
+    renderAt("/schools");
+    fireEvent.click(await screen.findByRole("link", { name: "Pré-Encontro" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Pré-Encontro" })).toBeInTheDocument();
+    respondToTable("schools_view", { data: [schoolRow()], count: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Escolas" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Pré-Encontro" })).toHaveFocus());
+  });
+
   it("na falha, oferece tentar de novo", async () => {
     respondToTable("schools_view", { error: { code: "500", message: "x" } }, { data: [schoolRow()], count: 1 });
     renderAt("/schools");
