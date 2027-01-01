@@ -1,7 +1,9 @@
 import {
   NO_ACCESS,
   accessFingerprint,
+  canCreateSchools,
   canSeeRoute,
+  createSchoolsNeedsManage,
   dashboardDeniedLines,
   dashboardHeader,
   hasPermission,
@@ -55,14 +57,16 @@ const contaX = NO_ACCESS;
 const keys = (access: Access | null) => menuItems(access).map((item) => item.key);
 
 describe("menuItems (RN-22, UX-08)", () => {
-  it("Rita (Administrador) vê os 7 itens, na ordem do menu", () => {
-    expect(keys(rita)).toEqual(["dashboard", "members", "cells", "reports", "ministries", "roles", "events"]);
+  it("Rita (Administrador) vê os 9 itens, na ordem do menu", () => {
+    expect(keys(rita)).toEqual(["dashboard", "members", "cells", "reports", "ministries", "schools", "classes", "roles", "events"]);
     expect(menuItems(rita).map((i) => i.label)).toEqual([
       "Dashboard",
       "Membros",
       "Células",
       "Relatórios",
       "Ministérios",
+      "Escolas",
+      "Turmas",
       "Funções",
       "Auditoria",
     ]);
@@ -294,5 +298,34 @@ describe("peopleLimitedToMinistry (P11, T7, T8)", () => {
     expect(peopleLimitedToMinistry(pedro)).toBe(true);
     expect(peopleLimitedToMinistry(rita)).toBe(false);
     expect(peopleLimitedToMinistry(null)).toBe(false);
+  });
+});
+
+describe("Escolas e Turmas (ESC.02, ESC-30)", () => {
+  const withPermissions = (...permissions: PermissionAction[]) => persona({ permissions });
+  const teacher = persona({ permissions: [], teaches_class: true });
+
+  it("ver escolas libera Escolas, gerenciar libera as duas e o professor de uma turma vê as duas sem permissão", () => {
+    expect(keys(withPermissions("view_schools"))).toEqual(["schools"]);
+    expect(keys(withPermissions("manage_schools"))).toEqual(["schools", "classes"]);
+    expect(keys(teacher)).toEqual(["schools", "classes"]);
+    expect(keys(withPermissions("create_schools"))).toEqual([]);
+  });
+
+  it("a página da escola segue o item do menu; a da turma abre para quem está logado", () => {
+    expect(canSeeRoute(teacher, "/schools/s-1")).toBe(true);
+    expect(canSeeRoute(NO_ACCESS, "/schools/s-1")).toBe(false);
+    expect(canSeeRoute(NO_ACCESS, "/classes")).toBe(false);
+    expect(canSeeRoute(NO_ACCESS, "/classes/c-1")).toBe(true);
+    expect(canSeeRoute(null, "/classes/c-1")).toBe(false);
+  });
+
+  it("criar escola exige as duas permissões, e a tela de Funções avisa quando falta a de gerenciar (GER-02, T20)", () => {
+    expect(canCreateSchools(withPermissions("create_schools", "manage_schools"))).toBe(true);
+    expect(canCreateSchools(withPermissions("create_schools"))).toBe(false);
+    expect(canCreateSchools(withPermissions("manage_schools"))).toBe(false);
+    expect(createSchoolsNeedsManage(["create_schools"])).toBe(true);
+    expect(createSchoolsNeedsManage(["create_schools", "manage_schools"])).toBe(false);
+    expect(createSchoolsNeedsManage([])).toBe(false);
   });
 });

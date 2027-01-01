@@ -153,12 +153,13 @@ export class FakeRpc extends FakeBuilder {
 
 const responses: FakeResponse[] = [];
 const rpcResponses = new Map<string, FakeResponse[]>();
+const tableResponses = new Map<string, FakeResponse[]>();
 const queries: FakeQuery[] = [];
 const rpcs: FakeRpc[] = [];
 
 export const fakeSupabase = {
   from(table: string): FakeQuery {
-    const query = new FakeQuery(table, responses.shift() ?? {});
+    const query = new FakeQuery(table, tableResponses.get(table)?.shift() ?? responses.shift() ?? {});
     queries.push(query);
     return query;
   },
@@ -182,6 +183,11 @@ export function respondToRpc(fn: string, ...next: FakeResponse[]): void {
   rpcResponses.set(fn, [...(rpcResponses.get(fn) ?? []), ...next]);
 }
 
+/** Como a `respondToRpc`, para as consultas `from` de uma tabela ou view. */
+export function respondToTable(table: string, ...next: FakeResponse[]): void {
+  tableResponses.set(table, [...(tableResponses.get(table) ?? []), ...next]);
+}
+
 /** As consultas `from` criadas desde o último reset, na ordem. */
 export function fakeQueries(): readonly FakeQuery[] {
   return queries;
@@ -195,6 +201,7 @@ export function fakeRpcs(): readonly FakeRpc[] {
 export function resetFakeSupabase(): void {
   responses.length = 0;
   rpcResponses.clear();
+  tableResponses.clear();
   queries.length = 0;
   rpcs.length = 0;
 }

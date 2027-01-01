@@ -51,7 +51,16 @@ export function hasPermission(access: Access | null | undefined, ...permissions:
 
 // --- Menu e rotas (Navegação e rotas, RN-22, UX-08) ---
 
-export type MenuItemKey = "dashboard" | "members" | "cells" | "reports" | "ministries" | "roles" | "events";
+export type MenuItemKey =
+  | "dashboard"
+  | "members"
+  | "cells"
+  | "reports"
+  | "ministries"
+  | "schools"
+  | "classes"
+  | "roles"
+  | "events";
 
 export interface MenuItem {
   key: MenuItemKey;
@@ -75,8 +84,14 @@ export const REPORTS_LIST_PERMISSIONS: readonly PermissionAction[] = [
   "edit_cell",
 ];
 
+interface MenuRule extends MenuItem {
+  anyOf: readonly PermissionAction[];
+  /** O professor de alguma turma também tem o item, sem permissão nenhuma (ESC-30). */
+  orTeacher?: boolean;
+}
+
 /** O que libera cada item do menu (e a rota dele), na ordem do menu. */
-const MENU_RULES: readonly (MenuItem & { anyOf: readonly PermissionAction[] })[] = [
+const MENU_RULES: readonly MenuRule[] = [
   { key: "dashboard", label: MENU_TEXTS.dashboard, path: "/", anyOf: ["view_dashboard"] },
   { key: "members", label: MENU_TEXTS.members, path: "/members", anyOf: SEES_PEOPLE },
   { key: "cells", label: MENU_TEXTS.cells, path: "/cells", anyOf: SEES_PEOPLE },
@@ -87,13 +102,25 @@ const MENU_RULES: readonly (MenuItem & { anyOf: readonly PermissionAction[] })[]
     anyOf: REPORTS_LIST_PERMISSIONS,
   },
   { key: "ministries", label: MENU_TEXTS.ministries, path: "/ministries", anyOf: SEES_PEOPLE },
+  {
+    key: "schools",
+    label: MENU_TEXTS.schools,
+    path: "/schools",
+    anyOf: ["view_schools", "manage_schools"],
+    orTeacher: true,
+  },
+  { key: "classes", label: MENU_TEXTS.classes, path: "/classes", anyOf: ["manage_schools"], orTeacher: true },
   { key: "roles", label: MENU_TEXTS.roles, path: "/roles", anyOf: ["view_roles", "manage_roles"] },
   { key: "events", label: MENU_TEXTS.events, path: "/events", anyOf: ["view_audit_log"] },
 ];
 
+function passesRule(access: Access | null | undefined, rule: MenuRule): boolean {
+  return hasPermission(access, ...rule.anyOf) || (rule.orTeacher === true && access?.teaches_class === true);
+}
+
 /** Os itens do menu de quem está logado, na ordem do menu. Sem acesso lido, nenhum. */
 export function menuItems(access: Access | null | undefined): MenuItem[] {
-  return MENU_RULES.filter((rule) => hasPermission(access, ...rule.anyOf)).map(({ key, label, path }) => ({
+  return MENU_RULES.filter((rule) => passesRule(access, rule)).map(({ key, label, path }) => ({
     key,
     label,
     path,
@@ -128,11 +155,32 @@ export function exportNeedsReportsList(permissions: readonly string[]): boolean 
   return permissions.includes("export_cell_reports") && !permissionsGrantReportsList(permissions);
 }
 
+// --- Escolas e Turmas (ESC.02) ---
+
+/** Cuida das escolas, das turmas e dos alunos. */
+export function canManageSchools(access: Access | null | undefined): boolean {
+  return hasPermission(access, "manage_schools");
+}
+
+/** "Nova escola" e "Excluir": só com as duas permissões (GER-02). */
+export function canCreateSchools(access: Access | null | undefined): boolean {
+  return canManageSchools(access) && hasPermission(access, "create_schools");
+}
+
+/** O aviso da tela de Funções (T20): "Criar Escolas" marcada sem "Gerenciar Escolas". Não impede salvar. */
+export function createSchoolsNeedsManage(permissions: readonly string[]): boolean {
+  return permissions.includes("create_schools") && !permissions.includes("manage_schools");
+}
+
 /** Sufixo das listas de excluídos do E2.01 (`/members/deleted`…). */
 const DELETED_SUFFIX = "/deleted";
 
 /** O detalhe da célula, `/cells/:id` (a lista de excluídas, `/cells/deleted`, já saiu acima). */
 const CELL_DETAIL_PREFIX = "/cells/";
+
+/** A página da turma, `/classes/:id`, e a da escola, `/schools/:id`. */
+const CLASS_DETAIL_PREFIX = "/classes/";
+const SCHOOL_DETAIL_PREFIX = "/schools/";
 
 /** Listas que têm a sub-rota de excluídos. */
 const LISTS_WITH_DELETED: readonly string[] = ["/members", "/cells", "/cell-reports"];
@@ -153,8 +201,12 @@ export function canSeeRoute(access: Access | null | undefined, path: string): bo
   // O detalhe da célula (E2.10, AQ-7): quem abre é decidido pela visibilidade da célula na
   // `cells_view` (RN-14), e não pela lista; "Célula não encontrada." para quem não a vê.
   if (pathname.startsWith(CELL_DETAIL_PREFIX)) return !!access;
+  // A turma também (ESC-30): o aluno abre a dele, e quem decide é a `school_classes_view`. A página
+  // da escola segue o item do menu.
+  if (pathname.startsWith(CLASS_DETAIL_PREFIX)) return !!access;
+  if (pathname.startsWith(SCHOOL_DETAIL_PREFIX)) return canSeeRoute(access, "/schools");
   const rule = MENU_RULES.find((item) => item.path === pathname);
-  return !!rule && hasPermission(access, ...rule.anyOf);
+  return !!rule && passesRule(access, rule);
 }
 
 function normalizePath(path: string): string {
