@@ -16,8 +16,19 @@ export interface AttendanceMark {
   justification: string;
 }
 
-/** As presenças gravadas ou as marcações não salvas, pelo id da matrícula. */
+/** As presenças gravadas, pelo id da matrícula. */
 export type AttendanceMarks = Readonly<Record<string, AttendanceMark>>;
+
+/** Uma marcação não salva. */
+export interface DraftMark extends AttendanceMark {
+  /** O que estava gravado quando a pessoa marcou: se o servidor tiver outra coisa no envio, alguém mudou antes. */
+  replaced: AttendanceMark;
+  /** Veio de "Marcar todos", que só vale para quem ainda não tem presença. */
+  bulk?: boolean;
+}
+
+/** As marcações não salvas, pelo id da matrícula. */
+export type AttendanceDraft = Readonly<Record<string, DraftMark>>;
 
 const NOT_RECORDED: AttendanceMark = { status: null, justification: "" };
 
@@ -29,9 +40,14 @@ export function savedMarks(rows: readonly LessonAttendanceRow[]): AttendanceMark
   );
 }
 
-/** O que a tela mostra para o aluno: a marcação não salva ou, sem ela, a gravada. */
-export function shownMark(draft: AttendanceMarks, saved: AttendanceMarks, enrollmentId: string): AttendanceMark {
-  return draft[enrollmentId] ?? saved[enrollmentId] ?? NOT_RECORDED;
+/**
+ * O que a tela mostra para o aluno: a marcação não salva ou, sem ela, a gravada. A marcação desfeita não
+ * esconde a gravada, que não volta a "Não lançada" (ESC-14).
+ */
+export function shownMark(draft: AttendanceDraft, saved: AttendanceMarks, enrollmentId: string): AttendanceMark {
+  const mark = draft[enrollmentId];
+  const recorded = saved[enrollmentId];
+  return (mark && !mark.status && recorded?.status ? recorded : mark) ?? recorded ?? NOT_RECORDED;
 }
 
 /** O estado que a marcação representa nos badges e na grade. */
@@ -45,37 +61,44 @@ function sameMark(a: AttendanceMark, b: AttendanceMark): boolean {
   return a.status === b.status && (a.status !== "absent" || a.justification.trim() === b.justification.trim());
 }
 
+/** Põe a marcação no rascunho. O valor substituído é o gravado que a pessoa viu antes da primeira mudança. */
+function withMark(draft: AttendanceDraft, saved: AttendanceMarks, id: string, mark: AttendanceMark, bulk = false): AttendanceDraft {
+  const recorded = saved[id] ?? NOT_RECORDED;
+  const current = draft[id];
+  const replaced = current?.status && !sameMark(current, recorded) ? current.replaced : recorded;
+  const { status, justification } = mark;
+  return { ...draft, [id]: { status, justification, replaced, ...(bulk ? { bulk } : {}) } };
+}
+
 /**
  * O toque numa opção: marca, troca ou, na opção já marcada, desfaz. Uma presença gravada muda entre as
  * três, mas nunca volta a "Não lançada" (ESC-14).
  */
-export function toggleMark(draft: AttendanceMarks, saved: AttendanceMarks, enrollmentId: string, option: AttendanceStatus): AttendanceMarks {
+export function toggleMark(draft: AttendanceDraft, saved: AttendanceMarks, enrollmentId: string, option: AttendanceStatus): AttendanceDraft {
   const current = shownMark(draft, saved, enrollmentId);
-  if (current.status !== option) return { ...draft, [enrollmentId]: { ...current, status: option } };
+  if (current.status !== option) return withMark(draft, saved, enrollmentId, { ...current, status: option });
   if (saved[enrollmentId]?.status) return draft;
-  return { ...draft, [enrollmentId]: { ...current, status: null } };
+  return withMark(draft, saved, enrollmentId, { ...current, status: null });
 }
 
-export function writeJustification(draft: AttendanceMarks, saved: AttendanceMarks, enrollmentId: string, justification: string): AttendanceMarks {
-  return { ...draft, [enrollmentId]: { ...shownMark(draft, saved, enrollmentId), justification } };
+export function writeJustification(draft: AttendanceDraft, saved: AttendanceMarks, enrollmentId: string, justification: string): AttendanceDraft {
+  return withMark(draft, saved, enrollmentId, { ...shownMark(draft, saved, enrollmentId), justification });
 }
 
 /** O aluno cuja presença a pessoa lança: nunca a própria (ESC-15). */
 const isMarkable = (student: EnrollmentRow): student is EnrollmentRow & { id: string } => !!student.id && student.is_self !== true;
 
 /** "Marcar todos como presentes": só quem está sem marcação, gravada ou não, e nunca a própria linha. */
-export function markAllPresent(draft: AttendanceMarks, saved: AttendanceMarks, students: readonly EnrollmentRow[]): AttendanceMarks {
-  const next: Record<string, AttendanceMark> = { ...draft };
-  for (const student of students.filter(isMarkable)) {
-    const current = shownMark(draft, saved, student.id);
-    if (!current.status) next[student.id] = { ...current, status: "present" };
-  }
-  return next;
+export function markAllPresent(draft: AttendanceDraft, saved: AttendanceMarks, students: readonly EnrollmentRow[]): AttendanceDraft {
+  return students.filter(isMarkable).reduce((next, { id }) => {
+    const current = shownMark(draft, saved, id);
+    return current.status ? next : withMark(next, saved, id, { ...current, status: "present" }, true);
+  }, draft);
 }
 
 export type AttendanceCounts = Record<AttendanceStatus | "not_recorded", number>;
 
-export function countMarks(draft: AttendanceMarks, saved: AttendanceMarks, students: readonly EnrollmentRow[]): AttendanceCounts {
+export function countMarks(draft: AttendanceDraft, saved: AttendanceMarks, students: readonly EnrollmentRow[]): AttendanceCounts {
   const counts: AttendanceCounts = { present: 0, absent: 0, makeup: 0, not_recorded: 0 };
   for (const student of students) counts[shownMark(draft, saved, student.id ?? "").status ?? "not_recorded"] += 1;
   return counts;
@@ -84,22 +107,87 @@ export function countMarks(draft: AttendanceMarks, saved: AttendanceMarks, stude
 /** Uma linha da `save_attendance`. */
 export type AttendanceEntry = { enrollment_id: string; status: AttendanceStatus; justification: string | null };
 
+function toEntry(id: string, status: AttendanceStatus, justification: string): AttendanceEntry {
+  return { enrollment_id: id, status, justification: status === "absent" ? justification.trim() || null : null };
+}
+
 /** Só os alunos que mudaram e continuam na turma (UX-EE-30). */
-export function changedEntries(draft: AttendanceMarks, saved: AttendanceMarks, students: readonly EnrollmentRow[]): AttendanceEntry[] {
+export function changedEntries(draft: AttendanceDraft, saved: AttendanceMarks, students: readonly EnrollmentRow[]): AttendanceEntry[] {
   return students.filter(isMarkable).flatMap(({ id }): AttendanceEntry[] => {
     const mark = draft[id];
     if (!mark?.status || sameMark(mark, saved[id] ?? NOT_RECORDED)) return [];
-    return [{ enrollment_id: id, status: mark.status, justification: mark.status === "absent" ? mark.justification.trim() || null : null }];
+    return [toEntry(id, mark.status, mark.justification)];
   });
 }
 
-/** O que falta gravar destas linhas: depois de um envio sem resposta, o servidor pode já ter parte delas. */
-export function missingEntries(rows: readonly LessonAttendanceRow[], entries: readonly AttendanceEntry[]): AttendanceEntry[] {
-  const saved = savedMarks(rows);
-  return entries.filter(({ enrollment_id, status, justification }) => {
-    const mark = saved[enrollment_id];
-    return !mark || !sameMark(mark, { status, justification: justification ?? "" });
-  });
+const sameAsEntry = (mark: AttendanceMark, entry: AttendanceEntry): boolean =>
+  sameMark(mark, { status: entry.status, justification: entry.justification ?? "" });
+
+/**
+ * O servidor já tem o que foi enviado sem resposta? Vale o último envio de cada aluno. Sem nada enviado,
+ * não há o que confirmar.
+ */
+export function hasArrived(saved: AttendanceMarks, unanswered: readonly AttendanceEntry[]): boolean {
+  const last = new Map(unanswered.map((entry) => [entry.enrollment_id, entry]));
+  return last.size > 0 && [...last.values()].every((entry) => sameAsEntry(saved[entry.enrollment_id] ?? NOT_RECORDED, entry));
+}
+
+/**
+ * O rascunho sem as marcações que voltaram ao que estava gravado. A de um aluno de um envio sem resposta
+ * fica: o servidor pode ter gravado o envio.
+ */
+export function withoutReverted(draft: AttendanceDraft, unanswered: readonly AttendanceEntry[]): AttendanceDraft {
+  const uncertain = new Set(unanswered.map((entry) => entry.enrollment_id));
+  return Object.fromEntries(
+    Object.entries(draft).filter(([id, mark]) => !mark.status || uncertain.has(id) || !sameMark(mark, mark.replaced)),
+  );
+}
+
+export interface AttendancePlan {
+  /** O que vai na gravação. */
+  entries: AttendanceEntry[];
+  /** Alunos que outra pessoa lançou ou mudou depois da marcação: nada é enviado antes de conferir. */
+  conflicts: string[];
+  /** Marcações desfeitas que um envio sem resposta já tinha gravado: não voltam a "Não lançada" (ESC-14). */
+  alreadyRecorded: string[];
+}
+
+/**
+ * Compara o rascunho com o que o servidor acabou de devolver. Só vai a marcação cujo valor gravado ainda
+ * é o que ela substituiu, ou o de um envio desta tela que ficou sem resposta.
+ */
+export function planSave(
+  draft: AttendanceDraft,
+  saved: AttendanceMarks,
+  students: readonly EnrollmentRow[],
+  unanswered: readonly AttendanceEntry[],
+): AttendancePlan {
+  const isOwn = (id: string) => unanswered.some((entry) => entry.enrollment_id === id && sameAsEntry(saved[id] ?? NOT_RECORDED, entry));
+  const changed = changedEntries(draft, saved, students);
+  const conflicts = changed
+    .map((entry) => entry.enrollment_id)
+    .filter((id) => !isOwn(id) && !sameMark(draft[id].replaced, saved[id] ?? NOT_RECORDED));
+  const alreadyRecorded = students
+    .filter(isMarkable)
+    .map(({ id }) => id)
+    .filter((id) => draft[id] && !draft[id].status && !!saved[id]?.status && isOwn(id));
+  return { entries: changed, conflicts, alreadyRecorded };
+}
+
+/**
+ * O rascunho depois de a pessoa ver o que o servidor tem: dali em diante, é isso que as marcações
+ * substituem. As desfeitas e as de "Marcar todos" cedem à presença gravada.
+ */
+export function rebaseDraft(draft: AttendanceDraft, saved: AttendanceMarks, ids: readonly string[] = Object.keys(draft)): AttendanceDraft {
+  const reviewed = new Set(ids);
+  return Object.fromEntries(
+    Object.entries(draft).flatMap(([id, mark]): [string, DraftMark][] => {
+      if (!reviewed.has(id)) return [[id, mark]];
+      const recorded = saved[id] ?? NOT_RECORDED;
+      if (sameMark(mark, recorded) || (recorded.status && (!mark.status || mark.bulk))) return [];
+      return [[id, { ...mark, replaced: recorded }]];
+    }),
+  );
 }
 
 /** As presenças gravadas depois de enviar estas linhas. */

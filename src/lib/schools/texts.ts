@@ -496,6 +496,17 @@ export const SCHOOLS_TEXTS = {
     save: (position: number) => `Salvar chamada da aula ${position}`,
     saved: (position: number) => `Chamada da aula ${position} salva.`,
     connectionFailed: "Não foi possível salvar a chamada. Nada foi gravado. Verifique a conexão e tente de novo.",
+    unconfirmed: "O último envio ainda não foi confirmado",
+    conflict: (count: number) =>
+      count === 1
+        ? "Outra pessoa mudou a presença de 1 aluno depois que você abriu a chamada. Nada foi salvo. Confira e salve de novo."
+        : `Outra pessoa mudou a presença de ${formatCount(count)} alunos depois que você abriu a chamada. Nada foi salvo. Confira e salve de novo.`,
+    alreadyRecorded: (count: number) =>
+      count === 1
+        ? "A presença que você desfez já tinha sido gravada. Ela pode ser trocada, mas não volta a Não lançada."
+        : "As presenças que você desfez já tinham sido gravadas. Elas podem ser trocadas, mas não voltam a Não lançada.",
+    recordedAs: (name: string, state: string) => `${name}: gravada como ${state}`,
+    closeNotice: "Entendi",
     discard: "Descartar alterações",
     discardTitle: (position: number) => `Descartar as alterações da aula ${position}?`,
     discardDescription: "As marcações que você não salvou serão perdidas.",

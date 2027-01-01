@@ -114,7 +114,8 @@ export function ClassAttendanceTab({
   if (students.isError && !students.data) {
     return <LoadFailed what={SCHOOLS_TEXTS.students.what} onRetry={() => void students.refetch()} />;
   }
-  if (!lessons || !students.data || weeks.isPending) return <LoadingBlocks className="h-24 w-full" />;
+  // A data que falhou e está sendo relida não fecha a aula já aberta, com as marcações dela.
+  if (!lessons || !students.data || (weeks.isPending && !openedLesson.current)) return <LoadingBlocks className="h-24 w-full" />;
 
   if (students.data.length === 0) {
     return (

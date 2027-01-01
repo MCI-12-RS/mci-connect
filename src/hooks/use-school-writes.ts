@@ -1,15 +1,15 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshAccess } from "@/hooks/use-access";
 import { requestGate, requestSessionCheck } from "@/lib/auth/session-check";
 import { refreshAfterClassWrite, refreshAfterSchoolWrite } from "@/lib/query-refresh";
-import { applyEntries, missingEntries, type AttendanceEntry } from "@/lib/schools/attendance";
+import { applyEntries, planSave, savedMarks, type AttendanceDraft, type AttendanceEntry } from "@/lib/schools/attendance";
 import type { GrantRequest } from "@/lib/schools/certifications";
 import { classFormFromRow, sameClassContent, toSaveClassArgs, type SaveClassArgs } from "@/lib/schools/class-form";
 import { classifySchoolError, type SchoolWriteResult } from "@/lib/schools/errors";
 import { fetchLessonAttendance, lessonAttendanceKey } from "@/hooks/use-lesson-attendance";
-import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentStatus, type LessonAttendanceRow } from "@/lib/schools/fields";
+import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentRow, type EnrollmentStatus, type LessonAttendanceRow } from "@/lib/schools/fields";
 import { toClassLessonsPayload, type ClassLessonDraft } from "@/lib/schools/lessons";
 import { sameSchoolContent, schoolFormFromRow, toSaveSchoolArgs, type SaveSchoolArgs } from "@/lib/schools/school-form";
 
@@ -229,30 +229,54 @@ export function useSetEnrollmentStatus() {
 
 // --- Chamada ---
 
+export interface SaveAttendanceRequest {
+  lessonId: string;
+  draft: AttendanceDraft;
+  students: readonly EnrollmentRow[];
+}
+
+export interface SaveAttendanceOutcome {
+  /** O que o servidor tinha antes deste envio. */
+  rows: LessonAttendanceRow[];
+  /** Quantos alunos foram enviados. */
+  sent: number;
+  /** Outra pessoa mudou a presença destes: nada foi enviado. */
+  conflicts: string[];
+  /** Desfeitas na tela, mas gravadas por um envio que tinha ficado sem resposta. */
+  alreadyRecorded: string[];
+}
+
 /**
- * Grava a chamada de uma aula, só com os alunos que mudaram, tudo ou nada (ESC-15). Gravada, a tela já
- * mostra as presenças enquanto a recarga não chega. Se a tentativa anterior ficou sem resposta, relê
- * antes o que ela pode ter gravado e só manda o que ainda falta.
+ * Grava a chamada de uma aula, só com os alunos que mudaram, tudo ou nada (ESC-15). Antes de todo envio,
+ * relê a aula: se outra pessoa mudou a presença de alguém marcado, nada vai, e a tela pede para
+ * conferir. `unanswered` é o que foi enviado e ficou sem resposta: o servidor pode ter gravado ou não.
  */
 export function useSaveAttendance() {
   const queryClient = useQueryClient();
-  const unanswered = useRef(false);
-  return useSchoolWrite(async ({ lessonId, entries }: { lessonId: string; entries: AttendanceEntry[] }, signal) => {
-    const missing = unanswered.current ? missingEntries(await fetchLessonAttendance(lessonId, signal), entries) : entries;
-    if (missing.length > 0) {
-      unanswered.current = true;
+  const [unanswered, setUnanswered] = useState<readonly AttendanceEntry[]>([]);
+  const write = useSchoolWrite(async ({ lessonId, draft, students }: SaveAttendanceRequest, signal): Promise<SaveAttendanceOutcome> => {
+    const key = lessonAttendanceKey(lessonId);
+    // Uma recarga mais antiga que ainda não chegou não passa por cima desta leitura.
+    await queryClient.cancelQueries({ queryKey: key });
+    const rows = await fetchLessonAttendance(lessonId, signal);
+    queryClient.setQueryData<LessonAttendanceRow[]>(key, rows);
+    const { entries, conflicts, alreadyRecorded } = planSave(draft, savedMarks(rows), students, unanswered);
+    if (conflicts.length === 0 && entries.length > 0) {
+      setUnanswered([...unanswered, ...entries]);
       const { error } = await supabase
-        .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: missing })
+        .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: entries })
         .abortSignal(signal);
       if (error) {
-        // Uma recusa do servidor é certa: nada foi gravado.
-        if (classifySchoolError(error).kind !== "connection") unanswered.current = false;
+        // Uma recusa do servidor é certa: este envio não gravou nada.
+        if (classifySchoolError(error).kind !== "connection") setUnanswered(unanswered);
         throw error;
       }
+      queryClient.setQueryData<LessonAttendanceRow[]>(key, applyEntries(rows, entries));
     }
-    unanswered.current = false;
-    queryClient.setQueryData<LessonAttendanceRow[]>(lessonAttendanceKey(lessonId), (rows) => applyEntries(rows ?? [], entries));
+    setUnanswered([]);
+    return { rows, sent: conflicts.length === 0 ? entries.length : 0, conflicts, alreadyRecorded };
   }, refreshAfterSchoolWrite);
+  return { ...write, unanswered, forgetUnanswered: () => setUnanswered([]) };
 }
 
 // --- Certificações ---

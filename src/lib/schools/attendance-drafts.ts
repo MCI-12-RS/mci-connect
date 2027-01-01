@@ -1,7 +1,7 @@
 // As marcações da Chamada que ainda não foram salvas, guardadas no aparelho (T9, AQ-12): por pessoa
 // logada e por aula, por até 7 dias, e apagadas ao salvar, ao descartar e ao sair. Sem React.
 
-import { ATTENDANCE_OPTIONS, type AttendanceMark, type AttendanceMarks } from "./attendance";
+import { ATTENDANCE_OPTIONS, type AttendanceDraft, type AttendanceMark, type DraftMark } from "./attendance";
 
 const PREFIX = "mci:attendance-draft:";
 export const ATTENDANCE_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -9,7 +9,7 @@ export const ATTENDANCE_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export interface StoredAttendanceDraft {
   /** Quando foi guardado, em milissegundos. */
   savedAt: number;
-  marks: AttendanceMarks;
+  marks: AttendanceDraft;
 }
 
 export const attendanceDraftKey = (userId: string, lessonId: string): string => `${PREFIX}${userId}:${lessonId}`;
@@ -31,11 +31,17 @@ function readMark(value: unknown): AttendanceMark | null {
   return status === undefined ? null : { status, justification: value.justification };
 }
 
+function readDraftMark(value: unknown): DraftMark | null {
+  const mark = readMark(value);
+  const replaced = isRecord(value) ? readMark(value.replaced) : null;
+  return mark && replaced && { ...mark, replaced, ...(isRecord(value) && value.bulk === true ? { bulk: true } : {}) };
+}
+
 function parseDraft(raw: string): StoredAttendanceDraft | null {
   const value: unknown = JSON.parse(raw);
   if (!isRecord(value) || typeof value.savedAt !== "number" || !isRecord(value.marks)) return null;
-  const marks = Object.entries(value.marks).map(([id, mark]): [string, AttendanceMark | null] => [id, readMark(mark)]);
-  const valid = marks.filter((entry): entry is [string, AttendanceMark] => entry[1] !== null);
+  const marks = Object.entries(value.marks).map(([id, mark]): [string, DraftMark | null] => [id, readDraftMark(mark)]);
+  const valid = marks.filter((entry): entry is [string, DraftMark] => entry[1] !== null);
   return valid.length === marks.length ? { savedAt: value.savedAt, marks: Object.fromEntries(valid) } : null;
 }
 

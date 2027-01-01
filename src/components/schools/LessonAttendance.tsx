@@ -16,7 +16,7 @@ import { formatSpDateTime } from "@/lib/dates/sao-paulo";
 import { DELETION_TEXTS } from "@/lib/deletion/texts";
 import { SAVE_TEXTS } from "@/lib/hierarchy/texts";
 import { requestLeave } from "@/lib/navigation/leave-guard";
-import { missingEntries, type AttendanceEntry } from "@/lib/schools/attendance";
+import { hasArrived, markState, savedMarks } from "@/lib/schools/attendance";
 import { filterStudents, STUDENT_SEARCH_THRESHOLD } from "@/lib/schools/enrollments";
 import type { ClassLessonRow, EnrollmentRow, LessonAttendanceRow } from "@/lib/schools/fields";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
@@ -37,6 +37,12 @@ interface LessonAttendanceProps {
   focusStudent: MutableRefObject<string | null>;
 }
 
+/** O que o servidor tinha, e a pessoa precisa conferir, com cada aluno. */
+interface RecordedNotice {
+  message: string;
+  students: { id: string; text: string }[];
+}
+
 /**
  * A chamada de uma aula liberada (T9): as marcações ficam na tela e no aparelho até "Salvar chamada",
  * que envia numa vez só os alunos que mudaram.
@@ -45,16 +51,19 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
   const position = lesson.position ?? 1;
   const lessonId = lesson.id ?? "";
   const { toast } = useToast();
-  const editor = useAttendanceEditor({ userId, lessonId, rows, students, enabled: !readOnly });
   const save = useSaveAttendance();
+  const { unanswered, forgetUnanswered } = save;
+  const editor = useAttendanceEditor({ userId, lessonId, rows, students, unanswered, enabled: !readOnly });
   const [search, setSearch] = useState("");
-  const [failure, setFailure] = useState<{ message: string; unanswered?: readonly AttendanceEntry[] } | null>(null);
+  const [failure, setFailure] = useState<{ message: string; retry?: boolean } | null>(null);
+  const [notice, setNotice] = useState<RecordedNotice | null>(null);
   const busy = save.isPending;
   const slow = useSlowPending(busy);
   const saveRef = useRef<HTMLButtonElement>(null);
 
   const unsaved = editor.changed.length;
-  const dirty = !readOnly && unsaved > 0;
+  // Um envio sem resposta também está por resolver, mesmo que a pessoa tenha desfeito tudo.
+  const dirty = !readOnly && (unsaved > 0 || unanswered.length > 0);
   const leave = useLeaveConfirmation({ active: dirty, busy });
   const counters = TEXTS.counters(editor.counts);
   const announced = useDebouncedValue(counters, COUNTERS_DELAY_MS);
@@ -67,40 +76,86 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
   }, [failure, busy]);
 
   const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const row = contentRef.current?.querySelector<HTMLElement>(`[data-attendance-row="${focusStudent.current}"]`);
-    focusStudent.current = null;
+  const showRow = (enrollmentId: string | null) => {
+    const row = contentRef.current?.querySelector<HTMLElement>(`[data-attendance-row="${enrollmentId}"]`);
     if (!row) return;
     row.scrollIntoView?.({ block: "center" });
     const control = row.querySelector<HTMLElement>("button");
     if (!control) row.tabIndex = -1;
     (control ?? row).focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    showRow(focusStudent.current);
+    focusStudent.current = null;
   }, [focusStudent]);
 
-  const finish = () => {
-    editor.clear();
-    setFailure(null);
-    toast({ title: TEXTS.saved(position) });
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // O aviso pode vir de uma recarga: quem está escrevendo uma justificativa não perde o campo.
+    if (!notice || contentRef.current?.querySelector("input:focus")) return;
+    noticeRef.current?.scrollIntoView?.({ block: "center" });
+    noticeRef.current?.focus({ preventScroll: true });
+  }, [notice]);
+  const closeNotice = () => {
+    showRow(notice?.students[0]?.id ?? null);
+    setNotice(null);
+  };
+  /** Mostra o que está gravado para estes alunos, com a lista inteira à vista. */
+  const notify = (message: string, ids: readonly string[], read: readonly LessonAttendanceRow[]) => {
+    const recorded = savedMarks(read);
+    setSearch("");
+    setNotice({
+      message,
+      students: students
+        .filter((student) => student.id && ids.includes(student.id))
+        .map((student) => ({
+          id: student.id ?? "",
+          text: TEXTS.recordedAs(
+            student.member_name ?? "",
+            SCHOOLS_TEXTS.badges.attendance[recorded[student.id ?? ""] ? markState(recorded[student.id ?? ""]) : "not_recorded"],
+          ),
+        })),
+    });
   };
 
   // A tela recarregou depois de um envio sem resposta: se ele já estava gravado, não há o que repetir.
   // O que a pessoa marcou depois dele continua por salvar.
-  const arrived = !busy && failure?.unanswered !== undefined && missingEntries(rows, failure.unanswered).length === 0;
-  useEffect(() => {
-    if (!arrived) return;
+  const arrived = !busy && hasArrived(editor.saved, unanswered);
+  const settle = () => {
+    const ids = unanswered.map((entry) => entry.enrollment_id);
+    const undone = ids.filter((id) => editor.draft[id] && !editor.draft[id].status);
+    editor.rebase(rows, ids);
+    forgetUnanswered();
     setFailure(null);
-    toast({ title: TEXTS.saved(position) });
-  }, [arrived, position, toast]);
+    if (undone.length > 0) notify(TEXTS.alreadyRecorded(undone.length), undone, rows);
+    else toast({ title: TEXTS.saved(position) });
+  };
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+  useEffect(() => {
+    if (arrived) settleRef.current();
+  }, [arrived]);
 
   const submit = async () => {
-    if (busy || unsaved === 0) return;
-    const entries = editor.changed;
+    if (busy || !dirty) return;
     setFailure(null);
-    const result = await save.send({ lessonId, entries });
+    setNotice(null);
+    const result = await save.send({ lessonId, draft: editor.draft, students });
     switch (result.kind) {
-      case "done":
-        finish();
+      case "done": {
+        const { rows: read, sent, conflicts, alreadyRecorded } = result.value;
+        if (conflicts.length > 0) {
+          editor.rebase(read);
+          const undone = alreadyRecorded.length;
+          const message = undone > 0 ? `${TEXTS.conflict(conflicts.length)} ${TEXTS.alreadyRecorded(undone)}` : TEXTS.conflict(conflicts.length);
+          notify(message, [...conflicts, ...alreadyRecorded], read);
+          return;
+        }
+        editor.finish();
+        if (alreadyRecorded.length > 0) notify(TEXTS.alreadyRecorded(alreadyRecorded.length), alreadyRecorded, read);
+        if (sent > 0 || alreadyRecorded.length === 0) toast({ title: TEXTS.saved(position) });
         return;
+      }
       case "gate":
         return;
       case "forbidden":
@@ -113,7 +168,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
         setFailure({ message: result.refusal.message });
         return;
       case "connection":
-        setFailure({ message: TEXTS.connectionFailed, unanswered: entries });
+        setFailure({ message: TEXTS.connectionFailed, retry: true });
     }
   };
 
@@ -134,6 +189,27 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
                 {TEXTS.discardDraft}
               </Button>
             </div>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {notice && (
+        <Alert ref={noticeRef} tabIndex={-1} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          <AlertDescription className="space-y-3">
+            <p>{notice.message}</p>
+            <ul className="max-h-60 overflow-y-auto">
+              {notice.students.map(({ id, text }) => (
+                <li key={id}>
+                  <Button type="button" variant="link" className="h-auto min-h-11 justify-start whitespace-normal px-0 text-left text-foreground underline md:min-h-9" onClick={() => showRow(id)}>
+                    {text}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <Button type="button" variant="outline" className="h-11 md:h-9" onClick={closeNotice}>
+              {TEXTS.closeNotice}
+            </Button>
           </AlertDescription>
         </Alert>
       )}
@@ -200,7 +276,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
             aria-label={TEXTS.footerLabel}
             className="fixed inset-x-0 bottom-0 z-40 space-y-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_hsl(var(--foreground)/0.08)] md:left-64 md:px-6"
           >
-            {failure && (dirty || !failure.unanswered) && (
+            {failure && (dirty || !failure.retry) && (
               <p role="alert" className="flex items-start gap-1.5 text-sm font-medium">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
                 <span>{failure.message}</span>
@@ -213,7 +289,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
             )}
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
               <div className="flex min-h-9 items-center justify-between gap-3">
-                <p className="text-sm">{TEXTS.unsaved(unsaved)}</p>
+                <p className="text-sm">{dirty && unsaved === 0 ? TEXTS.unconfirmed : TEXTS.unsaved(unsaved)}</p>
                 {dirty && (
                   <Button type="button" variant="ghost" className="-my-1 h-11 px-3 md:h-9" disabled={busy} onClick={() => requestLeave(() => saveRef.current?.focus())}>
                     {TEXTS.discard}
@@ -225,11 +301,11 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
                 type="button"
                 className="h-auto min-h-11 whitespace-normal aria-disabled:opacity-50 md:min-h-10"
                 // `aria-disabled`: depois de salvar, o foco continua no botão.
-                aria-disabled={busy || unsaved === 0 || undefined}
+                aria-disabled={busy || !dirty || undefined}
                 onClick={() => void submit()}
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                {busy ? SCHOOLS_TEXTS.saving : failure?.unanswered ? SCHOOLS_TEXTS.tryAgain : TEXTS.save(position)}
+                {busy ? SCHOOLS_TEXTS.saving : failure?.retry ? SCHOOLS_TEXTS.tryAgain : TEXTS.save(position)}
               </Button>
             </div>
           </div>
@@ -240,8 +316,10 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
         open={leave.asking}
         onOpenChange={(open) => !open && leave.stay()}
         onDiscard={() => {
-          editor.clear();
+          editor.discard();
+          forgetUnanswered();
           setFailure(null);
+          setNotice(null);
           leave.leave();
         }}
         texts={{ title: TEXTS.discardTitle(position), description: TEXTS.discardDescription, confirm: TEXTS.discard }}

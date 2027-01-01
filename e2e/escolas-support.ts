@@ -26,7 +26,7 @@ export const LEO: Person = { n: 4, name: "Leo Escola Nunes", gender: "M" };
 export const NOVO: Person = { n: 5, name: "Novo Escola Batista", gender: "M" };
 export const LONG_NAME: Person = { n: 6, name: "Maria Aparecida Escola do Nascimento Vasconcelos de Albuquerque", gender: "F" };
 /** Mais de 15 alunos, para a busca local aparecer. */
-const CROWD: Person[] = Array.from({ length: 16 }, (_, index) => ({
+export const CROWD: Person[] = Array.from({ length: 16 }, (_, index) => ({
   n: 10 + index,
   name: `Turma Escola ${String.fromCharCode(65 + index)}${String.fromCharCode(97 + index)}`,
   gender: index % 2 === 0 ? "M" : "F",

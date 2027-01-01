@@ -7,8 +7,12 @@ import {
   defaultLesson,
   markAllPresent,
   markState,
+  planSave,
+  rebaseDraft,
   savedMarks,
+  shownMark,
   toggleMark,
+  withoutReverted,
   writeJustification,
 } from "./attendance";
 import {
@@ -56,7 +60,7 @@ describe("marcações da chamada", () => {
   });
 
   it("quem saiu da turma e a própria linha não vão no envio", () => {
-    const draft = { e9: { status: "present" as const, justification: "" }, e3: { status: "present" as const, justification: "" } };
+    const draft = toggleMark(toggleMark({}, SAVED, "e9", "present"), SAVED, "e3", "present");
     expect(changedEntries(draft, SAVED, STUDENTS)).toEqual([]);
   });
 
@@ -69,6 +73,48 @@ describe("marcações da chamada", () => {
   it("depois de enviar, as linhas gravadas trocam as de antes", () => {
     const rows = applyEntries([{ enrollment_id: "e1", status: "absent", justification: "Viagem" }], [{ enrollment_id: "e1", status: "present", justification: null }]);
     expect(rows).toEqual([{ enrollment_id: "e1", status: "present", justification: null }]);
+  });
+});
+
+describe("conferir antes de enviar", () => {
+  const present = (id: string) => ({ enrollment_id: id, status: "present" as const, justification: null });
+  const absent = (id: string) => ({ enrollment_id: id, status: "absent" as const, justification: null });
+  const saved = (...rows: Parameters<typeof savedMarks>[0][number][]) => savedMarks(rows);
+
+  it("só envia se o servidor ainda tem o que a marcação substituiu", () => {
+    const draft = toggleMark({}, {}, "e2", "present");
+    expect(planSave(draft, {}, STUDENTS, [])).toMatchObject({ entries: [present("e2")], conflicts: [] });
+    expect(planSave(draft, saved(absent("e2")), STUDENTS, []).conflicts).toEqual(["e2"]);
+    // Outra pessoa já gravou o mesmo: nada a enviar nem a conferir.
+    expect(planSave(draft, saved(present("e2")), STUDENTS, [])).toMatchObject({ entries: [], conflicts: [] });
+    // O valor substituído é o da primeira mudança, e não o da última recarga.
+    const again = toggleMark(draft, saved(absent("e2")), "e2", "makeup");
+    expect(planSave(again, saved(absent("e2")), STUDENTS, []).conflicts).toEqual(["e2"]);
+  });
+
+  it("conferido, a marcação feita à mão vale; a de 'Marcar todos' cede à gravada", () => {
+    const draft = markAllPresent(toggleMark({}, {}, "e1", "present"), {}, STUDENTS);
+    const server = saved(absent("e1"), absent("e2"));
+    expect(planSave(draft, server, STUDENTS, []).conflicts).toEqual(["e1", "e2"]);
+    const reviewed = rebaseDraft(draft, server);
+    expect(Object.keys(reviewed)).toEqual(["e1"]);
+    expect(planSave(reviewed, server, STUDENTS, [])).toMatchObject({ entries: [present("e1")], conflicts: [] });
+  });
+
+  it("o que esta tela enviou sem resposta não é mudança de outra pessoa", () => {
+    const recorded = saved(present("e2"));
+    const unanswered = [absent("e2")];
+    const back = withoutReverted(toggleMark(toggleMark({}, recorded, "e2", "absent"), recorded, "e2", "present"), unanswered);
+    expect(planSave(back, saved(absent("e2")), STUDENTS, unanswered)).toMatchObject({ entries: [present("e2")], conflicts: [] });
+    // Sem envio pendente, a marcação que voltou ao gravado sai do rascunho.
+    expect(withoutReverted(back, [])).toEqual({});
+  });
+
+  it("a desfeita que já estava gravada é avisada e não esconde a presença (ESC-14)", () => {
+    const undone = toggleMark(toggleMark({}, {}, "e2", "present"), {}, "e2", "present");
+    const server = saved(present("e2"));
+    expect(planSave(undone, server, STUDENTS, [present("e2")])).toEqual({ entries: [], conflicts: [], alreadyRecorded: ["e2"] });
+    expect(shownMark(undone, server, "e2").status).toBe("present");
   });
 });
 
@@ -89,7 +135,7 @@ describe("aula padrão (T9)", () => {
 
 describe("rascunho no aparelho (AQ-12)", () => {
   const KEY = attendanceDraftKey("u1", "l1");
-  const marks = { e1: { status: "present" as const, justification: "" } };
+  const marks = { e1: { status: "present" as const, justification: "", replaced: { status: null, justification: "" } } };
   beforeEach(() => localStorage.clear());
 
   it("volta como foi guardado, por pessoa e por aula", () => {

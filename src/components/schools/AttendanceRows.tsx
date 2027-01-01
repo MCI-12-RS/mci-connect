@@ -11,6 +11,7 @@ import {
   JUSTIFICATION_MAX,
   markState,
   shownMark,
+  type AttendanceDraft,
   type AttendanceMark,
   type AttendanceMarks,
 } from "@/lib/schools/attendance";
@@ -199,7 +200,7 @@ const AttendanceRow = memo(function AttendanceRow({ student, mark, readOnlyState
 interface AttendanceRowsProps {
   students: readonly EnrollmentRow[];
   position: number;
-  draft: AttendanceMarks;
+  draft: AttendanceDraft;
   saved: AttendanceMarks;
   /** A turma encerrada: só os badges. */
   readOnly: boolean;

@@ -138,7 +138,7 @@ describe("marcar e salvar", () => {
     await ready();
     fireEvent.click(option("Leo Nunes", "Presente"));
     respondToRpc("save_attendance", { error: { code: "", message: "Failed to fetch" } });
-    resetTable("school_attendance_view", {
+    resetTable("school_attendance_view", { data: [{ enrollment_id: "e1", status: "present", justification: null }] }, {
       data: [
         { enrollment_id: "e1", status: "present", justification: null },
         { enrollment_id: "e2", status: "present", justification: null },
@@ -152,17 +152,100 @@ describe("marcar e salvar", () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  const row = (id: string, status: "present" | "absent" | "makeup") => ({ enrollment_id: id, status, justification: null });
+  const E1 = row("e1", "present");
+  const DROPPED = { error: { code: "", message: "Failed to fetch" } };
+  const sent = (index: number) => saves()[index]?.args;
+
   it("se a recarga também falhou, a nova tentativa relê e não reenvia o que já está gravado", async () => {
     renderTab();
     await ready();
     fireEvent.click(option("Leo Nunes", "Presente"));
-    respondToRpc("save_attendance", { error: { code: "", message: "Failed to fetch" } });
-    const failed = { error: { code: "", message: "Failed to fetch" } };
-    resetTable("school_attendance_view", failed, { data: [{ enrollment_id: "e2", status: "present", justification: null }] });
+    respondToRpc("save_attendance", DROPPED);
+    resetTable("school_attendance_view", { data: [E1] }, DROPPED, { data: [E1, row("e2", "present")] });
     fireEvent.click(saveButton());
     fireEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
     expect(saves()).toHaveLength(1);
+  });
+
+  it("a presença que outra pessoa mudou não é apagada: nada vai, e a tela mostra quem conferir", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar todos como presentes" }));
+    fireEvent.click(option("Aline Moraes", "Ausente"));
+    const server = { data: [row("e1", "makeup"), row("e2", "absent")] };
+    resetTable("school_attendance_view", server, server, server);
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(/^Outra pessoa mudou a presença de 2 alunos/)).toBeInTheDocument();
+    expect(saves()).toHaveLength(0);
+    // "Marcar todos" cede à falta gravada; a marcação feita à mão continua por salvar.
+    expect(option("Leo Nunes", "Ausente")).toHaveAttribute("aria-pressed", "true");
+    expect(option("Aline Moraes", "Ausente")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Aline Moraes: gravada como Reposição" }));
+    expect(option("Aline Moraes", "Presente")).toHaveFocus();
+    respondToRpc("save_attendance", { data: 1 });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(sent(0)).toMatchObject({ _entries: [row("e1", "absent")] });
+  });
+
+  describe("marca desfeita depois de um envio sem resposta que foi gravado", () => {
+    it("com a recarga falhando: avisa que já estava gravada, mostra-a e salva a outra", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      respondToRpc("save_attendance", DROPPED, { data: 1 });
+      resetTable("school_attendance_view", { data: [E1] }, DROPPED, { data: [E1, row("e2", "present")] }, {
+        data: [row("e1", "makeup"), row("e2", "present")],
+      });
+      fireEvent.click(saveButton());
+      await screen.findByRole("button", { name: "Tentar de novo" });
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(option("Aline Moraes", "Reposição"));
+      fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+      expect(await screen.findByText(/^A presença que você desfez já tinha sido gravada/)).toBeInTheDocument();
+      expect(sent(1)).toMatchObject({ _entries: [row("e1", "makeup")] });
+      expect(screen.getByRole("button", { name: "Leo Nunes: gravada como Presente" })).toBeInTheDocument();
+      expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("com a recarga funcionando: o aviso sai sozinho, e a outra continua por salvar", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      respondToRpc("save_attendance", DROPPED);
+      let release: () => void = () => {};
+      const until = new Promise<void>((resolve) => (release = resolve));
+      resetTable("school_attendance_view", { data: [E1] }, { data: [E1, row("e2", "present")], until });
+      fireEvent.click(saveButton());
+      await screen.findByRole("button", { name: "Tentar de novo" });
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      fireEvent.click(option("Aline Moraes", "Reposição"));
+      await act(async () => release());
+      expect(await screen.findByText(/^A presença que você desfez já tinha sido gravada/)).toBeInTheDocument();
+      expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it("Presente gravado, Ausente sem resposta e de volta a Presente: o Presente é reenviado", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Aline Moraes", "Ausente"));
+      respondToRpc("save_attendance", DROPPED, { data: 1 });
+      resetTable("school_attendance_view", { data: [E1] }, DROPPED, { data: [row("e1", "absent")] });
+      fireEvent.click(saveButton());
+      await screen.findByRole("button", { name: "Tentar de novo" });
+      fireEvent.click(option("Aline Moraes", "Presente"));
+      expect(screen.getByText("O último envio ainda não foi confirmado")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+      await waitFor(() => expect(saves()).toHaveLength(2));
+      expect(sent(1)).toMatchObject({ _entries: [E1] });
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+    });
   });
 
   it("a recusa da regra aparece com a mensagem do servidor", async () => {
@@ -179,7 +262,7 @@ describe("marcar e salvar", () => {
 
 describe("rascunho", () => {
   it("oferece o guardado, recupera junto do que já foi marcado e apaga ao descartar", async () => {
-    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "" } } }));
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "", replaced: { status: null, justification: "" } } } }));
     renderTab();
     await ready();
     expect(screen.getByText(/^Há uma chamada não salva desta aula, de \d\d\/\d\d às \d\d:\d\d\.$/)).toBeInTheDocument();
@@ -192,15 +275,33 @@ describe("rascunho", () => {
   });
 
   it("o que já está gravado não é oferecido e sai do aparelho", async () => {
-    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e1: { status: "present", justification: "" } } }));
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e1: { status: "present", justification: "", replaced: { status: null, justification: "" } } } }));
     renderTab();
     await ready();
     expect(screen.queryByRole("button", { name: "Recuperar" })).not.toBeInTheDocument();
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it("salvar ou descartar as marcações novas não apaga o guardado ainda não recuperado", async () => {
+    const kept = (status: string) => ({ status, justification: "", replaced: { status: null, justification: "" } });
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e1: { ...kept("absent"), replaced: { status: "present", justification: "" } }, e2: kept("makeup") } }));
+    renderTab();
+    await ready();
+    const keptIds = () => Object.keys(JSON.parse(localStorage.getItem(KEY) ?? '{"marks":{}}').marks);
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    act(() => requestLeave(() => {}));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Descartar alterações" }));
+    expect(keptIds()).toEqual(["e1", "e2"]);
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    respondToRpc("save_attendance", { data: 1 });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+    expect(keptIds()).toEqual(["e1"]);
+    expect(screen.getByRole("button", { name: "Recuperar" })).toBeInTheDocument();
+  });
+
   it("descartar o guardado o apaga", async () => {
-    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "" } } }));
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "", replaced: { status: null, justification: "" } } } }));
     renderTab();
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
@@ -246,6 +347,20 @@ describe("estados", () => {
     expect(screen.queryByRole("group", { name: /^Presença de/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/lança a sua presença/)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Salvar a chamada" })).not.toBeInTheDocument();
+  });
+
+  it("a data do servidor que falhou e é relida não fecha a aula aberta", async () => {
+    resetFakeSupabase();
+    const failed = { error: { code: "500", message: "x" } };
+    respondToRpc("server_weeks", failed, failed, { ...failed, until: new Promise(() => {}) });
+    renderTab();
+    await screen.findByRole("group", { name: "Presença de Leo Nunes" }, { timeout: 4000 });
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    const reads = () => fakeRpcs().filter((call) => call.fn === "server_weeks").length;
+    const before = reads();
+    act(() => void window.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("sem alunos, oferece a matrícula", async () => {

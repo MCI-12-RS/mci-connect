@@ -186,6 +186,59 @@ test("o rascunho volta depois de recarregar, e sair com alterações pergunta (A
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes("attendance-draft")))).toEqual([]);
 });
 
+test("a marca desfeita depois de um envio sem resposta continua gravada, e a tela avisa (ESC-14)", async ({ page }) => {
+  await S.signIn(page, S.PAULO);
+  await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=3`);
+  await presence(page, S.LONG_NAME, "Presente").click();
+  // O servidor grava, mas a resposta se perde, e as recargas falham até a rede voltar.
+  await page.route(/rpc\/save_attendance/, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await page.route(/school_attendance_view/, (route) => (attendance(3).includes(S.LONG_NAME.name) ? route.abort() : route.continue()));
+  await page.getByRole("button", { name: "Salvar chamada da aula 3" }).click();
+  const retry = page.getByRole("button", { name: "Tentar de novo" });
+  await expect(retry).toBeVisible();
+  await presence(page, S.LONG_NAME, "Presente").click();
+  await expect(page.getByText("O último envio ainda não foi confirmado")).toBeVisible();
+
+  await page.unrouteAll({ behavior: "wait" });
+  await retry.click();
+  await expect(page.getByText(/^A presença que você desfez já tinha sido gravada/)).toBeVisible();
+  await expect(presence(page, S.LONG_NAME, "Presente")).toHaveAttribute("aria-pressed", "true");
+  expect(attendance(3)).toBe([`${S.ALINE.name}:absent`, `${S.LONG_NAME.name}:present`].join(","));
+});
+
+test("duas pessoas na mesma aula: a falta que o diretor lançou não é apagada pelo professor", async ({ page, browser }) => {
+  const ABSENTEE = S.CROWD[0] ?? S.LONG_NAME;
+  const openThird = async (target: Page, person: S.Person) => {
+    await S.signIn(target, person);
+    await target.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=3`);
+    await expect(presence(target, ABSENTEE, "Presente")).toBeVisible();
+  };
+  const SAVED = { name: "Salvar chamada da aula 3" };
+  await openThird(page, S.PAULO);
+  await page.getByRole("button", { name: "Marcar todos como presentes" }).click();
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await openThird(other, S.DORA);
+  await presence(other, ABSENTEE, "Ausente").click();
+  await other.getByRole("button", SAVED).click();
+  await expect(other.getByText("Chamada da aula 3 salva.", { exact: true })).toBeVisible();
+  await context.close();
+
+  await page.getByRole("button", SAVED).click();
+  await expect(page.getByText(/^Outra pessoa mudou a presença de 1 aluno /)).toBeVisible();
+  await page.getByRole("button", { name: `${ABSENTEE.name}: gravada como Ausente` }).click();
+  await expect(presence(page, ABSENTEE, "Ausente")).toHaveAttribute("aria-pressed", "true");
+  expect(attendance(3)).toBe([`${S.ALINE.name}:absent`, `${S.LONG_NAME.name}:present`, `${ABSENTEE.name}:absent`].join(","));
+  // Conferido, o resto é salvo, e a falta continua.
+  await page.getByRole("button", SAVED).click();
+  await expect(page.getByText("Chamada da aula 3 salva.", { exact: true })).toBeVisible();
+  expect(attendance(3)).toContain(`${ABSENTEE.name}:absent`);
+});
+
 test("a aprovação aparece em 'Escolas concluídas'; o gestor concede e revoga a manual (ESC-25 a ESC-27)", async ({ page }) => {
   await S.signIn(page, S.DORA);
   const lists: string[] = [];
