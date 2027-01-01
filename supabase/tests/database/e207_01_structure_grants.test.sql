@@ -19,12 +19,12 @@ CREATE FUNCTION pg_temp.cols(_rel regclass) RETURNS text[] LANGUAGE sql STABLE A
 -- Assinaturas
 CREATE TEMP TABLE sig (k text PRIMARY KEY, p regprocedure);
 INSERT INTO sig VALUES
-  ('list',  'public.members_list(text[], uuid[], text, text, boolean, public.member_leadership_status[], boolean, integer[], public.member_cell_link[], date, date, integer, integer)'),
-  ('count', 'public.members_list_count(text[], uuid[], text, text, boolean, public.member_leadership_status[], boolean, integer[], public.member_cell_link[], date, date)'),
+  ('list',  'public.members_list(text[], uuid[], text, text, boolean, public.member_leadership_status[], boolean, integer[], public.member_cell_link[], date, date, integer, integer, public.member_registration_source[])'),
+  ('count', 'public.members_list_count(text[], uuid[], text, text, boolean, public.member_leadership_status[], boolean, integer[], public.member_cell_link[], date, date, public.member_registration_source[])'),
   ('links', 'public.cell_links_or_none(public.member_cell_link[], integer, boolean)'),
   ('day',   'public.sp_day_start(date)'),
   ('key',   'private.text_key(text)'),
-  ('norm',  'private.member_filter_normalize(text[], uuid[], text, text, boolean, public.member_leadership_status[], boolean, integer[], public.member_cell_link[], date, date)'),
+  ('norm',  'private.member_filter_normalize(text[], uuid[], text, text, boolean, public.member_leadership_status[], boolean, integer[], public.member_cell_link[], date, date, public.member_registration_source[])'),
   ('sql',   'private.member_filter_sql(private.member_filter)');
 CREATE FUNCTION pg_temp.p(_k text) RETURNS regprocedure LANGUAGE sql STABLE AS $$ SELECT p FROM sig WHERE k = _k $$;
 
@@ -40,8 +40,9 @@ SELECT has_type('private', 'member_filter', 'tipo interno private.member_filter'
 -- ===========================================================================
 -- 2. members_view (DA-7, DT-15)
 -- ===========================================================================
-SELECT is((pg_temp.cols('public.members_view'))[array_length(pg_temp.cols('public.members_view'), 1) - 1 :],
-  ARRAY['leadership_status', 'cell_links'], 'members_view: leadership_status e cell_links no fim');
+SELECT is((pg_temp.cols('public.members_view'))[array_length(pg_temp.cols('public.members_view'), 1) - 4 :],
+  ARRAY['leadership_status', 'cell_links', 'registration_source', 'registration_source_id', 'registration_source_name'],
+  'members_view: leadership_status e cell_links no fim, antes das três da origem do CON.01');
 SELECT is(pg_temp.cols('public.members_view') && ARRAY['is_cell_leader', 'is_cell_timothy', 'is_cell_host', 'attended_last_30_days'],
   false, 'members_view: as quatro colunas de vínculo do E1.08 saíram');
 SELECT is((SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'public.members_view'::regclass AND attname = 'cell_links'),
@@ -123,7 +124,7 @@ CREATE FUNCTION pg_temp.norm(_search text[] DEFAULT NULL, _neighborhood text DEF
   _cell_links public.member_cell_link[] DEFAULT NULL, _from date DEFAULT NULL, _to date DEFAULT NULL)
 RETURNS private.member_filter LANGUAGE sql STABLE AS $$
   SELECT private.member_filter_normalize(_search, NULL, _neighborhood, _city, NULL, _leadership, NULL, _levels,
-                                         _cell_links, _from, _to) $$;
+                                         _cell_links, _from, _to, NULL) $$;
 
 SELECT is((pg_temp.norm(_search => ARRAY['', NULL, '%a%', '%b%', '%c%', '%d%', '%e%', '%f%'])).search,
   ARRAY['%a%', '%b%', '%c%', '%d%', '%e%'], 'DA-1: a busca usa os 5 primeiros padrões, sem os vazios');

@@ -51,6 +51,7 @@ describe("RN-20 (c): valores legíveis", () => {
     ["cell", "is_active", false, "Inativa"],
     ["cell", "is_active", true, "Ativa"],
     ["member", "is_baptized", true, "Sim"],
+    ["member", "in_consolidation", false, "Não"],
     ["member", "has_leadership", false, "Não"],
     ["member", "gender", "M", "Masculino"],
     ["member", "gender", "F", "Feminino"],

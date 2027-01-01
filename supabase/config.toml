@@ -16,6 +16,11 @@ verify_jwt = false
 [functions.change-own-password]
 verify_jwt = false
 
+# Conclusão da consolidação (CON.01). O JWT é conferido dentro da função
+# (auth.getUser), como na create-user-admin.
+[functions.consolidation-conclude]
+verify_jwt = false
+
 # Só para a stack local (E1.04, DT-13). A configuração do Auth de produção é
 # feita pela Management API, no roteiro de implantação, e conferida pelo
 # "Deploy: banco". Nunca use `supabase config push`: este arquivo não tem as

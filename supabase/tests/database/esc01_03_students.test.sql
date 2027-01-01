@@ -279,13 +279,13 @@ SELECT is((SELECT array_agg(o ->> 'name') FROM jsonb_array_elements(pg_temp.opts
   ARRAY['Cris Escola', 'Davi Escola', 'Ivo Escola', 'Lia Escola', 'Nina Escola'], 'ESC-27: com o inativo e sem a própria; todos os padrões casam');
 SELECT is((SELECT array_agg(o ->> 'name') FROM jsonb_array_elements(pg_temp.opts('''teacher'', ''{%escola%}'', NULL, NULL, 2, 2')) o), ARRAY['Cris Escola', 'Davi Escola'], 'página');
 SELECT is((pg_temp.opts(format('''student'', ''{%%bruno%%}'', %L', pg_temp.x('B1'))) -> 0) - 'member_id',
-  '{"name": "Bruno Escola", "already_in_class": true, "teacher_of_class": false, "in_progress_class_name": null, "missing_prerequisites": ["Escola A"], "last_failed_class_name": null, "already_certified": false}',
+  '{"name": "Bruno Escola", "already_in_class": true, "in_consolidation": false, "teacher_of_class": false, "in_progress_class_name": null, "missing_prerequisites": ["Escola A"], "last_failed_class_name": null, "already_certified": false}',
   'aluno: os indicadores da turma');
 SELECT is(pg_temp.opts(format('''student'', ''{%%bruno%%}'', %L', pg_temp.x('A1'))) -> 0 ->> 'last_failed_class_name', 'T1', 'a reprovação mais recente na escola');
 SELECT is(pg_temp.opts(format('''teacher'', ''{%%davi%%}'', %L', pg_temp.x('A1'))) -> 0 ->> 'teacher_of_class', 'true', 'já é professor');
 SELECT is(pg_temp.opts(format('''certification'', ''{%%bruno%%}'', NULL, %L', pg_temp.x('Z'))) -> 0 ->> 'already_certified', 'true', 'já tem a certificação');
 SELECT is((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(pg_temp.opts('''teacher''') -> 0) k),
-  ARRAY['already_certified', 'already_in_class', 'in_progress_class_name', 'last_failed_class_name', 'member_id', 'missing_prerequisites', 'name', 'teacher_of_class'],
+  ARRAY['already_certified', 'already_in_class', 'in_consolidation', 'in_progress_class_name', 'last_failed_class_name', 'member_id', 'missing_prerequisites', 'name', 'teacher_of_class'],
   'ESC-29: nada além do nome sai do cadastro');
 
 SELECT * FROM finish();

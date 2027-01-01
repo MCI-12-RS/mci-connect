@@ -13,6 +13,11 @@ export const CHECK_VIOLATION = "23514";
 /** O código de regra de um dado em uso por outro cadastro (RN-09). */
 export const VALUE_IN_USE_CODE = "value_in_use";
 
+/** No cadastro novo, o dado é de alguém Em Consolidação (CON.01; GER-07). Cita os campos em `fields`. */
+export const PERSON_IN_CONSOLIDATION_CODE = "person_in_consolidation";
+
+const CODES_WITH_FIELDS: ReadonlySet<string> = new Set([VALUE_IN_USE_CODE, PERSON_IN_CONSOLIDATION_CODE]);
+
 /** Os códigos de regra do E2.04, no `code` dos detalhes do `app_error`. */
 export const MEMBER_RULE_CODES = [
   "name_invalid",
@@ -31,6 +36,7 @@ export const MEMBER_RULE_CODES = [
   "leader_cycle",
   "baptism_date_without_baptism",
   VALUE_IN_USE_CODE,
+  PERSON_IN_CONSOLIDATION_CODE,
   "deleted_account_email",
   "attempt_already_used",
   "too_many_ids",
@@ -96,13 +102,14 @@ function toMemberField(value: unknown): MemberField | null {
 /**
  * Os campos da tela em que a recusa aparece, na ordem da tela, sem repetir:
  * - `value_in_use` cita um ou mais (`fields`), e cada um recebe a própria mensagem;
+ * - `person_in_consolidation` também, todos com a mensagem do servidor;
  * - `identifier_required` aponta o grupo (`field: "identification"`);
  * - as demais apontam um campo (`field`).
  * Vazio quando o servidor não aponta um campo conhecido: a recusa vai para o `Alert` do topo.
  */
 export function memberRefusalFields(error: AppError): MemberField[] {
   const raw: unknown[] = [error.detail.field];
-  if (error.code === VALUE_IN_USE_CODE && Array.isArray(error.detail.fields)) raw.push(...error.detail.fields);
+  if (CODES_WITH_FIELDS.has(error.code) && Array.isArray(error.detail.fields)) raw.push(...error.detail.fields);
   const fields = new Set(raw.map(toMemberField).filter((field): field is MemberField => field !== null));
   return MEMBER_FIELDS.filter((field) => fields.has(field));
 }

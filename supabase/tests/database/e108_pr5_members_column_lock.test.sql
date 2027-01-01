@@ -131,6 +131,7 @@ CREATE FUNCTION pg_temp.masked_columns(_id uuid, _table_row jsonb) RETURNS text[
   SELECT coalesce(array_agg(t.key ORDER BY t.key), '{}')
     FROM jsonb_each(_table_row) t
    WHERE t.value <> 'null'::jsonb
+     AND t.key <> 'in_consolidation'   -- CON.01: fora da members_view de propósito (quem tem a marca não aparece nela)
      AND coalesce((SELECT to_jsonb(v) -> t.key FROM public.members_view v WHERE v.id = _id), 'null'::jsonb)
          = 'null'::jsonb
 $$;

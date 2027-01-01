@@ -39,6 +39,7 @@ SELECT results_eq(
     ('member', 'baptism_date', false, 'date', 23),
     ('member', 'is_active', true, 'boolean', 24),
     ('member', 'role_id', true, 'role', 25),
+    ('member', 'in_consolidation', true, 'boolean', 26),
     ('cell', 'leader_id', true, 'member', 1),
     ('cell', 'timothy_id', true, 'member', 2),
     ('cell', 'host_id', true, 'member', 3),
@@ -94,23 +95,23 @@ SELECT results_eq(
 SELECT is(
   (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
     WHERE a.attrelid = 'public.members'::regclass AND a.attnum > 0 AND NOT a.attisdropped
-      AND a.attname::text <> ALL (ARRAY['name', 'gender', 'birth_date', 'cpf', 'email', 'mobile_whatsapp', 'phone', 'instagram', 'avatar_url', 'notes', 'zip_code', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'leader_id', 'has_leadership', 'is_pastor', 'spouse_id', 'is_baptized', 'baptism_date', 'is_active', 'role_id', 'id', 'auth_user_id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'legacy_id']::text[])),
+      AND a.attname::text <> ALL (ARRAY['name', 'gender', 'birth_date', 'cpf', 'email', 'mobile_whatsapp', 'phone', 'instagram', 'avatar_url', 'notes', 'zip_code', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'leader_id', 'has_leadership', 'is_pastor', 'spouse_id', 'is_baptized', 'baptism_date', 'is_active', 'role_id', 'in_consolidation', 'id', 'auth_user_id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'legacy_id', 'registration_source', 'registration_source_id']::text[])),
   NULL,
   'classificação: toda coluna de members está na lista de campos ou na de "não é dado"');
 
 SELECT is(
-  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['name', 'gender', 'birth_date', 'cpf', 'email', 'mobile_whatsapp', 'phone', 'instagram', 'avatar_url', 'notes', 'zip_code', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'leader_id', 'has_leadership', 'is_pastor', 'spouse_id', 'is_baptized', 'baptism_date', 'is_active', 'role_id', 'id', 'auth_user_id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'legacy_id']::text[]) c
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['name', 'gender', 'birth_date', 'cpf', 'email', 'mobile_whatsapp', 'phone', 'instagram', 'avatar_url', 'notes', 'zip_code', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'leader_id', 'has_leadership', 'is_pastor', 'spouse_id', 'is_baptized', 'baptism_date', 'is_active', 'role_id', 'in_consolidation', 'id', 'auth_user_id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'legacy_id', 'registration_source', 'registration_source_id']::text[]) c
     WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.members'::regclass
                        AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
   NULL,
   'classificação: as duas listas de members só citam colunas que existem');
 
 SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.members'::regclass AND t.tgname = 'zz_stamp_authorship'),
-  ARRAY['avatar_url', 'baptism_date', 'birth_date', 'city', 'complement', 'cpf', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'email', 'gender', 'has_leadership', 'instagram', 'is_active', 'is_baptized', 'is_pastor', 'leader_id', 'mobile_whatsapp', 'name', 'neighborhood', 'notes', 'number', 'phone', 'role_id', 'spouse_id', 'state', 'street', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'zip_code']::text[],
+  ARRAY['avatar_url', 'baptism_date', 'birth_date', 'city', 'complement', 'cpf', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'email', 'gender', 'has_leadership', 'in_consolidation', 'instagram', 'is_active', 'is_baptized', 'is_pastor', 'leader_id', 'mobile_whatsapp', 'name', 'neighborhood', 'notes', 'number', 'phone', 'role_id', 'spouse_id', 'state', 'street', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'zip_code']::text[],
   'DT-05: o UPDATE OF do zz_stamp_authorship de members é a lista mais as colunas de autoria e de exclusão');
 
 SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.members'::regclass AND t.tgname = 'aa_audit_record'),
-  ARRAY['avatar_url', 'baptism_date', 'birth_date', 'city', 'complement', 'cpf', 'deleted_at', 'email', 'gender', 'has_leadership', 'instagram', 'is_active', 'is_baptized', 'is_pastor', 'leader_id', 'mobile_whatsapp', 'name', 'neighborhood', 'notes', 'number', 'phone', 'role_id', 'spouse_id', 'state', 'street', 'zip_code']::text[],
+  ARRAY['avatar_url', 'baptism_date', 'birth_date', 'city', 'complement', 'cpf', 'deleted_at', 'email', 'gender', 'has_leadership', 'in_consolidation', 'instagram', 'is_active', 'is_baptized', 'is_pastor', 'leader_id', 'mobile_whatsapp', 'name', 'neighborhood', 'notes', 'number', 'phone', 'role_id', 'spouse_id', 'state', 'street', 'zip_code']::text[],
   'DT-06: o UPDATE OF do aa_audit_record de members é a lista mais deleted_at');
 
 SELECT is(

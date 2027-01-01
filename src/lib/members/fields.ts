@@ -58,6 +58,10 @@ export type MemberRow = Omit<
   | "created_by_name"
   | "updated_by_kind"
   | "updated_by_name"
+  // A origem (CON.01, GER-08) é do filtro e do registro aberto, não da linha.
+  | "registration_source"
+  | "registration_source_id"
+  | "registration_source_name"
 > &
   Partial<Pick<MemberViewRow, "password_reset_status" | "updated_at">>;
 

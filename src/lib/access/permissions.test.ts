@@ -10,22 +10,23 @@ import {
 const ALL = Constants.public.Enums.permission_action;
 
 describe("PERMISSION_CATALOG (RN-22, T3, UX-01)", () => {
-  it("tem as 26 permissões ativas, cada uma uma vez, sem as aposentadas", () => {
+  it("tem as 27 permissões ativas, cada uma uma vez, sem as aposentadas", () => {
     const values = PERMISSION_CATALOG.map((p) => p.value);
-    expect(values).toHaveLength(26);
-    expect(new Set(values).size).toBe(26);
+    expect(values).toHaveLength(27);
+    expect(new Set(values).size).toBe(27);
     const active = ALL.filter((p) => !isRetiredPermission(p));
     expect([...values].sort()).toEqual([...active].sort());
     for (const retired of RETIRED_PERMISSIONS) expect(values).not.toContain(retired);
   });
 
-  it("segue os 5 grupos da T3 e o de Escolas (ESC.01), nesta ordem", () => {
+  it("segue os 5 grupos da T3 e os de Escolas (ESC.01) e Consolidação (CON.01), nesta ordem", () => {
     expect(PERMISSION_GROUPS.map((g) => g.label)).toEqual([
       "O que a pessoa vê",
       "Membros",
       "Células",
       "Relatórios",
       "Escolas",
+      "Consolidação",
       "Funções e auditoria",
     ]);
     // Grupos contíguos, na ordem dos grupos.

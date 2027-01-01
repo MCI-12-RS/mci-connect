@@ -246,16 +246,16 @@ SELECT is(
             ORDER BY t.tgname DESC LIMIT 1) = 'zz_stamp_authorship'),
   ARRAY['cell_reports', 'cells', 'members'],
   'DT-05: o carimbo é o último BEFORE de cada tabela (compara o valor final, já normalizado)');
-SELECT is((pg_temp.cols('public.members_view'))[array_length(pg_temp.cols('public.members_view'), 1) - 5 : array_length(pg_temp.cols('public.members_view'), 1) - 2],
-  ARRAY['created_by_kind', 'created_by_name', 'updated_by_kind', 'updated_by_name'], 'AQ-1: members_view com a autoria no fim (antes das duas colunas do E2.07)');
+SELECT is((pg_temp.cols('public.members_view'))[array_length(pg_temp.cols('public.members_view'), 1) - 8 : array_length(pg_temp.cols('public.members_view'), 1) - 5],
+  ARRAY['created_by_kind', 'created_by_name', 'updated_by_kind', 'updated_by_name'], 'AQ-1: members_view com a autoria no fim (antes das duas colunas do E2.07 e das três da origem do CON.01)');
 SELECT is((pg_temp.cols('public.cells_view'))[array_length(pg_temp.cols('public.cells_view'), 1) - 3 :],
   ARRAY['created_by_kind', 'created_by_name', 'updated_by_kind', 'updated_by_name'], 'AQ-1: cells_view com a autoria no fim');
 SELECT is((pg_temp.cols('public.cell_reports_view'))[array_length(pg_temp.cols('public.cell_reports_view'), 1) - 18 : array_length(pg_temp.cols('public.cell_reports_view'), 1) - 15],
   ARRAY['created_by_kind', 'created_by_name', 'updated_by_kind', 'updated_by_name'], 'AQ-1: cell_reports_view com a autoria no fim (antes das onze colunas do retrato do E2.11 e das quatro do E2.12)');
 SELECT is(
   (SELECT array_agg(v ORDER BY v) FROM unnest(ARRAY['public.members_deleted_view', 'public.cells_deleted_view', 'public.cell_reports_deleted_view']) v
-    WHERE (pg_temp.cols(v))[array_length(pg_temp.cols(v), 1)] <> 'deleted_by_kind'),
-  NULL, 'RN-11: as três views de excluídos com deleted_by_kind no fim');
+    WHERE (array_remove(pg_temp.cols(v), 'in_consolidation'))[array_length(array_remove(pg_temp.cols(v), 'in_consolidation'), 1)] <> 'deleted_by_kind'),
+  NULL, 'RN-11: as três views de excluídos com deleted_by_kind no fim (só in_consolidation, do CON.01, vem depois, na de membros)');
 SELECT is(
   (SELECT array_agg(v ORDER BY v) FROM unnest(ARRAY['public.members_view', 'public.cells_view', 'public.cell_reports_view',
                                                     'public.members_deleted_view', 'public.cells_deleted_view',
