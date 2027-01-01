@@ -8,10 +8,30 @@ import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
 import { AUDIT_TEXTS } from "@/lib/audit/texts";
 
 /** As entidades com campos de dados na Auditoria. */
-export type AuditFieldEntity = "member" | "cell" | "cell_report" | "role";
+export type AuditFieldEntity =
+  | "member"
+  | "cell"
+  | "cell_report"
+  | "role"
+  | "school"
+  | "school_class"
+  | "school_enrollment"
+  | "member_certification";
 
 /** O tipo do valor gravado em `changes.fields[].from/to` (o `value_type` da lista). */
-export type AuditValueType = "text" | "date" | "time" | "number" | "boolean" | "member" | "role" | "cell" | "text_list";
+export type AuditValueType =
+  | "text"
+  | "date"
+  | "time"
+  | "number"
+  | "boolean"
+  | "member"
+  | "role"
+  | "cell"
+  | "text_list"
+  | "school"
+  | "school_class"
+  | "school_enrollment";
 
 export interface AuditFieldInfo {
   field: string;
@@ -84,22 +104,53 @@ export const AUDIT_FIELDS: Record<AuditFieldEntity, readonly AuditFieldInfo[]> =
     f("visitors", "Visitantes", false, "text_list"),
   ],
   role: [f("name", "Nome", true, "text"), f("description", "Descrição", false, "text")],
+  school: [
+    f("name", "Nome da escola", true, "text"),
+    f("description", "Descrição", false, "text"),
+    f("primary_color", "Cor primária", true, "text"),
+    f("secondary_color", "Cor secundária", true, "text"),
+    f("is_active", "Situação", true, "boolean"),
+  ],
+  school_class: [
+    f("school_id", "Escola", true, "school"),
+    f("name", "Nome da turma", true, "text"),
+    f("start_date", "Início das aulas", true, "date"),
+    f("end_date", "Fim das aulas", true, "date"),
+    f("meeting_day", "Dia da semana", true, "text"),
+    f("meeting_time", "Horário", true, "time"),
+    f("location", "Local", true, "text"),
+    f("materials", "Material", false, "text"),
+    f("closed_at", "Encerramento", false, "date"),
+  ],
+  school_enrollment: [
+    f("class_id", "Turma", true, "school_class"),
+    f("member_id", "Aluno", true, "member"),
+    f("status", "Situação", true, "text"),
+    f("status_reason", "Motivo", true, "text"),
+  ],
+  member_certification: [
+    f("member_id", "Membro", true, "member"),
+    f("school_id", "Escola", true, "school"),
+    f("source", "Origem", true, "text"),
+    f("enrollment_id", "Turma de origem", true, "school_enrollment"),
+    f("completed_on", "Concluída em", true, "date"),
+    f("notes", "Observação", false, "text"),
+  ],
 };
 
-const INDEX: Record<AuditFieldEntity, ReadonlyMap<string, AuditFieldInfo>> = {
-  member: new Map(AUDIT_FIELDS.member.map((info) => [info.field, info])),
-  cell: new Map(AUDIT_FIELDS.cell.map((info) => [info.field, info])),
-  cell_report: new Map(AUDIT_FIELDS.cell_report.map((info) => [info.field, info])),
-  role: new Map(AUDIT_FIELDS.role.map((info) => [info.field, info])),
+/** Os valores gravados como código (ESC.01), com o texto da tela. */
+const CODE_LABELS: Partial<Record<AuditFieldEntity, Record<string, Readonly<Record<string, string>>>>> = {
+  school_enrollment: { status: { in_progress: "Em andamento", approved: "Aprovado(a)", failed: "Reprovado(a)" } },
+  member_certification: { source: { enrollment: "Turma", manual: "Concedida manualmente" } },
 };
 
 export function isAuditFieldEntity(value: string): value is AuditFieldEntity {
-  return value === "member" || value === "cell" || value === "cell_report" || value === "role";
+  return Object.prototype.hasOwnProperty.call(AUDIT_FIELDS, value);
 }
 
 /** O campo na lista; `null` para um campo fora dela (de um passo futuro): a tela não o mostra pelo nome técnico. */
 export function auditField(entity: AuditFieldEntity, field: string): AuditFieldInfo | null {
-  return INDEX[entity].get(field) ?? null;
+  return AUDIT_FIELDS[entity].find((info) => info.field === field) ?? null;
 }
 
 /** A posição do campo na lista (a ordem do painel). */
@@ -111,7 +162,7 @@ export function auditFieldOrder(entity: AuditFieldEntity, field: string): number
 const TEXTS = AUDIT_TEXTS.change;
 
 function formatBoolean(entity: AuditFieldEntity, field: string, value: boolean): string {
-  if (field === "is_active" && (entity === "member" || entity === "cell")) {
+  if (field === "is_active" && (entity === "member" || entity === "cell" || entity === "school")) {
     return value ? TEXTS.active[entity] : TEXTS.inactive[entity];
   }
   // "Não houve célula" é o inverso do valor gravado (AQ-4).
@@ -143,6 +194,8 @@ export function formatAuditValue(entity: AuditFieldEntity, info: AuditFieldInfo,
     if (value === "M") return TEXTS.male;
     if (value === "F") return TEXTS.female;
   }
+  const code = CODE_LABELS[entity]?.[info.field]?.[value];
+  if (code) return code;
   if (info.valueType === "number") {
     const amount = Number(value);
     return Number.isFinite(amount) ? formatCurrency(amount) : value;

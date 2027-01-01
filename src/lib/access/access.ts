@@ -37,6 +37,7 @@ export const NO_ACCESS: Access = {
   can_create_member: false,
   can_assign_roles: false,
   can_submit_some_report: false,
+  teaches_class: false,
 };
 
 /**

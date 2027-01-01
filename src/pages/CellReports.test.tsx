@@ -241,6 +241,7 @@ describe("Relatórios: quem lança e o alcance (E2.02)", () => {
     can_create_member: false,
     can_assign_roles: false,
     can_submit_some_report: false,
+    teaches_class: false,
   };
 
   beforeEach(() => {
