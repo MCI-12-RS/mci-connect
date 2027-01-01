@@ -25,6 +25,10 @@ import CellDetail from "./pages/CellDetail";
 import CellReports from "./pages/CellReports";
 import CellReportsDeleted from "./pages/CellReportsDeleted";
 import Events from "./pages/Events";
+import Schools from "./pages/Schools";
+import SchoolDetail from "./pages/SchoolDetail";
+import Classes from "./pages/Classes";
+import ClassDetail from "./pages/ClassDetail";
 import NotFound from "./pages/NotFound";
 
 // Toda recusa 42501 de leitura ou gravação pede:
@@ -68,6 +72,11 @@ const App = () => (
             <Route path="/cell-reports" element={<ProtectedRoute><RouteAccess path="/cell-reports" title={SCREEN_TITLES.cellReports}><CellReports /></RouteAccess></ProtectedRoute>} />
             <Route path="/cell-reports/deleted" element={<ProtectedRoute><CellReportsDeleted /></ProtectedRoute>} />
             <Route path="/events" element={<ProtectedRoute><RouteAccess path="/events" title={SCREEN_TITLES.events}><Events /></RouteAccess></ProtectedRoute>} />
+            <Route path="/schools" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><Schools /></RouteAccess></ProtectedRoute>} />
+            <Route path="/schools/:id" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><SchoolDetail /></RouteAccess></ProtectedRoute>} />
+            <Route path="/classes" element={<ProtectedRoute><RouteAccess path="/classes" title={SCREEN_TITLES.classes}><Classes /></RouteAccess></ProtectedRoute>} />
+            {/* O aluno também abre a turma (ESC.02, T10): quem entra é decidido pela visibilidade da turma na view. */}
+            <Route path="/classes/:id" element={<ProtectedRoute><ClassDetail /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
