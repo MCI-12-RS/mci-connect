@@ -9,12 +9,14 @@ interface MemberSchoolsSectionProps {
   member: NamedRef;
   /** O cadastro tem alterações: "Ver turma" pede antes "Descartar as alterações?". */
   isDirty: () => boolean;
+  /** O cadastro está sendo gravado: nada o fecha (P44). */
+  busy: boolean;
   /** Fecha o cadastro ao abrir a turma. */
   onClose: () => void;
 }
 
 /** "Escolas" no cadastro de um membro (T13), fora do que o "Salvar" do cadastro grava. */
-export function MemberSchoolsSection({ member, isDirty, onClose }: MemberSchoolsSectionProps) {
+export function MemberSchoolsSection({ member, isDirty, busy, onClose }: MemberSchoolsSectionProps) {
   const navigate = useNavigate();
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
   return (
@@ -23,6 +25,10 @@ export function MemberSchoolsSection({ member, isDirty, onClose }: MemberSchools
       <MemberSchoolsPanel
         member={member}
         onOpenClass={(event, path) => {
+          if (busy) {
+            event.preventDefault();
+            return;
+          }
           if (!isDirty()) {
             onClose();
             return;

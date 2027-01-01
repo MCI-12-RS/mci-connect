@@ -4,11 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { refreshAccess } from "@/hooks/use-access";
 import { requestGate, requestSessionCheck } from "@/lib/auth/session-check";
 import { refreshAfterClassWrite, refreshAfterSchoolWrite } from "@/lib/query-refresh";
-import { applyEntries, type AttendanceEntry } from "@/lib/schools/attendance";
+import { applyEntries, missingEntries, type AttendanceEntry } from "@/lib/schools/attendance";
 import type { GrantRequest } from "@/lib/schools/certifications";
 import { classFormFromRow, sameClassContent, toSaveClassArgs, type SaveClassArgs } from "@/lib/schools/class-form";
 import { classifySchoolError, type SchoolWriteResult } from "@/lib/schools/errors";
-import { lessonAttendanceKey } from "@/hooks/use-lesson-attendance";
+import { fetchLessonAttendance, lessonAttendanceKey } from "@/hooks/use-lesson-attendance";
 import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentStatus, type LessonAttendanceRow } from "@/lib/schools/fields";
 import { toClassLessonsPayload, type ClassLessonDraft } from "@/lib/schools/lessons";
 import { sameSchoolContent, schoolFormFromRow, toSaveSchoolArgs, type SaveSchoolArgs } from "@/lib/schools/school-form";
@@ -231,15 +231,26 @@ export function useSetEnrollmentStatus() {
 
 /**
  * Grava a chamada de uma aula, só com os alunos que mudaram, tudo ou nada (ESC-15). Gravada, a tela já
- * mostra as presenças enquanto a recarga não chega.
+ * mostra as presenças enquanto a recarga não chega. Se a tentativa anterior ficou sem resposta, relê
+ * antes o que ela pode ter gravado e só manda o que ainda falta.
  */
 export function useSaveAttendance() {
   const queryClient = useQueryClient();
+  const unanswered = useRef(false);
   return useSchoolWrite(async ({ lessonId, entries }: { lessonId: string; entries: AttendanceEntry[] }, signal) => {
-    const { error } = await supabase
-      .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: entries })
-      .abortSignal(signal);
-    if (error) throw error;
+    const missing = unanswered.current ? missingEntries(await fetchLessonAttendance(lessonId, signal), entries) : entries;
+    if (missing.length > 0) {
+      unanswered.current = true;
+      const { error } = await supabase
+        .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: missing })
+        .abortSignal(signal);
+      if (error) {
+        // Uma recusa do servidor é certa: nada foi gravado.
+        if (classifySchoolError(error).kind !== "connection") unanswered.current = false;
+        throw error;
+      }
+    }
+    unanswered.current = false;
     queryClient.setQueryData<LessonAttendanceRow[]>(lessonAttendanceKey(lessonId), (rows) => applyEntries(rows ?? [], entries));
   }, refreshAfterSchoolWrite);
 }

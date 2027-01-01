@@ -470,6 +470,7 @@ const MemberForm = ({
               <MemberSchoolsSection
                 member={{ id: member.id, name: member.name }}
                 isDirty={() => !readOnly && isDirty()}
+                busy={busy}
                 onClose={onClose}
               />
             </>

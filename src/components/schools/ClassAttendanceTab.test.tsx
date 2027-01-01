@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable } from "@/test/fake-supabase";
+import { fakeRpcs, resetFakeSupabase, resetTable, respondToRpc, respondToTable } from "@/test/fake-supabase";
 import { classRow, enrollmentRow, lessonRow } from "@/test/schools-fixture";
 import { requestLeave } from "@/lib/navigation/leave-guard";
 import { attendanceDraftKey } from "@/lib/schools/attendance-drafts";
@@ -131,6 +131,38 @@ describe("marcar e salvar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
     expect(saves()).toHaveLength(2);
+  });
+
+  it("se o envio sem resposta foi gravado, a recarga encerra o aviso e nada é reenviado", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    respondToRpc("save_attendance", { error: { code: "", message: "Failed to fetch" } });
+    resetTable("school_attendance_view", {
+      data: [
+        { enrollment_id: "e1", status: "present", justification: null },
+        { enrollment_id: "e2", status: "present", justification: null },
+      ],
+    });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+    expect(saves()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(saveButton()).toHaveAttribute("aria-disabled", "true");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("se a recarga também falhou, a nova tentativa relê e não reenvia o que já está gravado", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    respondToRpc("save_attendance", { error: { code: "", message: "Failed to fetch" } });
+    const failed = { error: { code: "", message: "Failed to fetch" } };
+    resetTable("school_attendance_view", failed, { data: [{ enrollment_id: "e2", status: "present", justification: null }] });
+    fireEvent.click(saveButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+    expect(saves()).toHaveLength(1);
   });
 
   it("a recusa da regra aparece com a mensagem do servidor", async () => {

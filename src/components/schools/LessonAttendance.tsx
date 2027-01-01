@@ -16,7 +16,7 @@ import { formatSpDateTime } from "@/lib/dates/sao-paulo";
 import { DELETION_TEXTS } from "@/lib/deletion/texts";
 import { SAVE_TEXTS } from "@/lib/hierarchy/texts";
 import { requestLeave } from "@/lib/navigation/leave-guard";
-import { changedEntries, savedMarks } from "@/lib/schools/attendance";
+import { missingEntries, type AttendanceEntry } from "@/lib/schools/attendance";
 import { filterStudents, STUDENT_SEARCH_THRESHOLD } from "@/lib/schools/enrollments";
 import type { ClassLessonRow, EnrollmentRow, LessonAttendanceRow } from "@/lib/schools/fields";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
@@ -35,24 +35,21 @@ interface LessonAttendanceProps {
   asTable: boolean;
   /** O aluno tocado na grade: recebe o foco ao abrir a aula. */
   focusStudent: MutableRefObject<string | null>;
-  /** Relê as presenças gravadas; `null` se a leitura falhou. */
-  onReread: () => Promise<readonly LessonAttendanceRow[] | null>;
 }
 
 /**
  * A chamada de uma aula liberada (T9): as marcações ficam na tela e no aparelho até "Salvar chamada",
  * que envia numa vez só os alunos que mudaram.
  */
-export function LessonAttendance({ userId, lesson, rows, students, readOnly, asTable, focusStudent, onReread }: LessonAttendanceProps) {
+export function LessonAttendance({ userId, lesson, rows, students, readOnly, asTable, focusStudent }: LessonAttendanceProps) {
   const position = lesson.position ?? 1;
   const lessonId = lesson.id ?? "";
   const { toast } = useToast();
   const editor = useAttendanceEditor({ userId, lessonId, rows, students, enabled: !readOnly });
   const save = useSaveAttendance();
   const [search, setSearch] = useState("");
-  const [failure, setFailure] = useState<{ message: string; retry: boolean } | null>(null);
-  const [rereading, setRereading] = useState(false);
-  const busy = save.isPending || rereading;
+  const [failure, setFailure] = useState<{ message: string; unanswered?: readonly AttendanceEntry[] } | null>(null);
+  const busy = save.isPending;
   const slow = useSlowPending(busy);
   const saveRef = useRef<HTMLButtonElement>(null);
 
@@ -86,24 +83,18 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
     toast({ title: TEXTS.saved(position) });
   };
 
+  // A tela recarregou depois de um envio sem resposta: se ele já estava gravado, não há o que repetir.
+  // O que a pessoa marcou depois dele continua por salvar.
+  const arrived = !busy && failure?.unanswered !== undefined && missingEntries(rows, failure.unanswered).length === 0;
+  useEffect(() => {
+    if (!arrived) return;
+    setFailure(null);
+    toast({ title: TEXTS.saved(position) });
+  }, [arrived, position, toast]);
+
   const submit = async () => {
     if (busy || unsaved === 0) return;
-    let entries = editor.changed;
-    if (failure?.retry) {
-      // A tentativa sem resposta pode ter gravado: só vai de novo o que ainda falta.
-      setRereading(true);
-      const current = await onReread();
-      setRereading(false);
-      if (!current) {
-        setFailure({ message: TEXTS.connectionFailed, retry: true });
-        return;
-      }
-      entries = changedEntries(editor.draft, savedMarks(current), students);
-      if (entries.length === 0) {
-        finish();
-        return;
-      }
-    }
+    const entries = editor.changed;
     setFailure(null);
     const result = await save.send({ lessonId, entries });
     switch (result.kind) {
@@ -113,16 +104,16 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
       case "gate":
         return;
       case "forbidden":
-        setFailure({ message: DELETION_TEXTS.permissionDenied, retry: false });
+        setFailure({ message: DELETION_TEXTS.permissionDenied });
         return;
       case "gone":
-        setFailure({ message: result.message, retry: false });
+        setFailure({ message: result.message });
         return;
       case "refused":
-        setFailure({ message: result.refusal.message, retry: false });
+        setFailure({ message: result.refusal.message });
         return;
       case "connection":
-        setFailure({ message: TEXTS.connectionFailed, retry: true });
+        setFailure({ message: TEXTS.connectionFailed, unanswered: entries });
     }
   };
 
@@ -209,7 +200,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
             aria-label={TEXTS.footerLabel}
             className="fixed inset-x-0 bottom-0 z-40 space-y-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_hsl(var(--foreground)/0.08)] md:left-64 md:px-6"
           >
-            {failure && (
+            {failure && dirty && (
               <p role="alert" className="flex items-start gap-1.5 text-sm font-medium">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
                 <span>{failure.message}</span>
@@ -238,7 +229,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
                 onClick={() => void submit()}
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                {busy ? SCHOOLS_TEXTS.saving : failure?.retry ? SCHOOLS_TEXTS.tryAgain : TEXTS.save(position)}
+                {busy ? SCHOOLS_TEXTS.saving : failure?.unanswered ? SCHOOLS_TEXTS.tryAgain : TEXTS.save(position)}
               </Button>
             </div>
           </div>

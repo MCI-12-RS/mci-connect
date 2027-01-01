@@ -52,10 +52,6 @@ function LessonContent({ lesson, ...props }: LessonContentProps) {
         userId={user?.id ?? ""}
         lesson={lesson}
         rows={query.data}
-        onReread={async () => {
-          const { data, isSuccess } = await query.refetch();
-          return isSuccess ? (data ?? null) : null;
-        }}
         {...props}
       />
     );
@@ -107,6 +103,12 @@ export function ClassAttendanceTab({
     focusTitle.current = false;
     titleRef.current.focus();
   });
+
+  // A tela estreita não tem a grade: o endereço acompanha, para ela não abrir por cima das marcações ao girar.
+  const gridUnavailable = view === "grid" && !canShowGrid;
+  useEffect(() => {
+    if (gridUnavailable) onViewChange("lesson");
+  }, [gridUnavailable, onViewChange]);
 
   if (lessonsFailed && !lessons) return <LoadFailed what={SCHOOLS_TEXTS.class.lessonsWhat} onRetry={onRetryLessons} />;
   if (students.isError && !students.data) {

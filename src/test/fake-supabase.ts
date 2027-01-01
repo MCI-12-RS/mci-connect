@@ -188,6 +188,11 @@ export function respondToTable(table: string, ...next: FakeResponse[]): void {
   tableResponses.set(table, [...(tableResponses.get(table) ?? []), ...next]);
 }
 
+/** Troca as respostas que ainda faltam de uma tabela ou view. */
+export function resetTable(table: string, ...next: FakeResponse[]): void {
+  tableResponses.set(table, next);
+}
+
 /** As consultas `from` criadas desde o último reset, na ordem. */
 export function fakeQueries(): readonly FakeQuery[] {
   return queries;

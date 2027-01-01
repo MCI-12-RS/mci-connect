@@ -93,6 +93,15 @@ export function changedEntries(draft: AttendanceMarks, saved: AttendanceMarks, s
   });
 }
 
+/** O que falta gravar destas linhas: depois de um envio sem resposta, o servidor pode já ter parte delas. */
+export function missingEntries(rows: readonly LessonAttendanceRow[], entries: readonly AttendanceEntry[]): AttendanceEntry[] {
+  const saved = savedMarks(rows);
+  return entries.filter(({ enrollment_id, status, justification }) => {
+    const mark = saved[enrollment_id];
+    return !mark || !sameMark(mark, { status, justification: justification ?? "" });
+  });
+}
+
 /** As presenças gravadas depois de enviar estas linhas. */
 export function applyEntries(rows: readonly LessonAttendanceRow[], entries: readonly AttendanceEntry[]): LessonAttendanceRow[] {
   const sent = new Set(entries.map((entry) => entry.enrollment_id));

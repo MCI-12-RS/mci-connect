@@ -35,11 +35,12 @@ const Address = () => <output data-testid="address">{useLocation().pathname}</ou
 const submitMember = vi.fn();
 const onClose = vi.fn();
 
-function renderPanel({ id = "m1", certifications = [MANUAL, FROM_CLASS], classes = { data: [IN_PROGRESS] }, dirty = false }: {
+function renderPanel({ id = "m1", certifications = [MANUAL, FROM_CLASS], classes = { data: [IN_PROGRESS] }, dirty = false, busy = false }: {
   id?: string;
   certifications?: CertificationRow[];
   classes?: FakeResponse;
   dirty?: boolean;
+  busy?: boolean;
 } = {}) {
   for (let times = 0; times < 3; times += 1) {
     respondToTable("member_certifications_view", { data: certifications });
@@ -56,7 +57,7 @@ function renderPanel({ id = "m1", certifications = [MANUAL, FROM_CLASS], classes
             submitMember();
           }}
         >
-          <MemberSchoolsSection member={{ id, name: "Aline Moraes" }} isDirty={() => dirty} onClose={onClose} />
+          <MemberSchoolsSection member={{ id, name: "Aline Moraes" }} isDirty={() => dirty} busy={busy} onClose={onClose} />
         </form>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -117,6 +118,13 @@ describe("o que cada um vê (ESC-30)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Descartar" }));
     expect(screen.getByTestId("address")).toHaveTextContent("/classes/t1");
   });
+});
+
+it("enquanto o cadastro é gravado, 'Ver turma' não o fecha (P44)", async () => {
+  renderPanel({ busy: true });
+  fireEvent.click(await screen.findByRole("link", { name: /^Ver turma 2027.1/ }));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByTestId("address")).toHaveTextContent("/members");
 });
 
 describe("conceder e revogar", () => {
