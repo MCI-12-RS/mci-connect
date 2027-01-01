@@ -4,10 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { refreshAccess } from "@/hooks/use-access";
 import { requestGate, requestSessionCheck } from "@/lib/auth/session-check";
 import { refreshAfterClassWrite, refreshAfterSchoolWrite } from "@/lib/query-refresh";
-import { applyEntries, planSave, savedMarks, type AttendanceDraft, type AttendanceEntry } from "@/lib/schools/attendance";
+import { applyEntries, planSave, savedMarks, withExpected, type AttendanceDraft, type AttendanceEntry } from "@/lib/schools/attendance";
 import type { GrantRequest } from "@/lib/schools/certifications";
 import { classFormFromRow, sameClassContent, toSaveClassArgs, type SaveClassArgs } from "@/lib/schools/class-form";
-import { classifySchoolError, type SchoolWriteResult } from "@/lib/schools/errors";
+import { classifySchoolError, isAttendanceChanged, type SchoolWriteResult } from "@/lib/schools/errors";
 import { fetchLessonAttendance, lessonAttendanceKey } from "@/hooks/use-lesson-attendance";
 import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentRow, type EnrollmentStatus, type LessonAttendanceRow } from "@/lib/schools/fields";
 import { toClassLessonsPayload, type ClassLessonDraft } from "@/lib/schools/lessons";
@@ -246,35 +246,45 @@ export interface SaveAttendanceOutcome {
   alreadyRecorded: string[];
 }
 
+/** Quantas vezes o mesmo "Salvar" lê a aula e envia: a segunda é para quando alguém grava entre as duas coisas. */
+const ATTENDANCE_ATTEMPTS = 2;
+
 /**
  * Grava a chamada de uma aula, só com os alunos que mudaram, tudo ou nada (ESC-15). Antes de todo envio,
  * relê a aula: se outra pessoa mudou a presença de alguém marcado, nada vai, e a tela pede para
- * conferir. `unanswered` é o que foi enviado e ficou sem resposta: o servidor pode ter gravado ou não.
+ * conferir. Se a mudança chega depois da leitura, o servidor recusa o envio, e a aula é relida e
+ * comparada de novo. `unanswered` é o que foi enviado e ficou sem resposta: o servidor pode ter gravado ou não.
  */
 export function useSaveAttendance() {
   const queryClient = useQueryClient();
   const [unanswered, setUnanswered] = useState<readonly AttendanceEntry[]>([]);
   const write = useSchoolWrite(async ({ lessonId, draft, students }: SaveAttendanceRequest, signal): Promise<SaveAttendanceOutcome> => {
     const key = lessonAttendanceKey(lessonId);
-    // Uma recarga mais antiga que ainda não chegou não passa por cima desta leitura.
-    await queryClient.cancelQueries({ queryKey: key });
-    const rows = await fetchLessonAttendance(lessonId, signal);
-    queryClient.setQueryData<LessonAttendanceRow[]>(key, rows);
-    const { entries, conflicts, alreadyRecorded } = planSave(draft, savedMarks(rows), students, unanswered);
-    if (conflicts.length === 0 && entries.length > 0) {
+    for (let attempt = 1; ; attempt += 1) {
+      // Uma recarga mais antiga que ainda não chegou não passa por cima desta leitura.
+      await queryClient.cancelQueries({ queryKey: key });
+      const rows = await fetchLessonAttendance(lessonId, signal);
+      queryClient.setQueryData<LessonAttendanceRow[]>(key, rows);
+      const saved = savedMarks(rows);
+      const { entries, conflicts, alreadyRecorded } = planSave(draft, saved, students, unanswered);
+      if (conflicts.length > 0 || entries.length === 0) {
+        setUnanswered([]);
+        return { rows, sent: 0, conflicts, alreadyRecorded };
+      }
       setUnanswered([...unanswered, ...entries]);
       const { error } = await supabase
-        .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: entries })
+        .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: withExpected(entries, saved) })
         .abortSignal(signal);
-      if (error) {
-        // Uma recusa do servidor é certa: este envio não gravou nada.
-        if (classifySchoolError(error).kind !== "connection") setUnanswered(unanswered);
-        throw error;
+      if (!error) {
+        queryClient.setQueryData<LessonAttendanceRow[]>(key, applyEntries(rows, entries));
+        setUnanswered([]);
+        return { rows, sent: entries.length, conflicts, alreadyRecorded };
       }
-      queryClient.setQueryData<LessonAttendanceRow[]>(key, applyEntries(rows, entries));
+      // Uma recusa do servidor é certa: este envio não gravou nada.
+      const failure = classifySchoolError(error);
+      if (failure.kind !== "connection") setUnanswered(unanswered);
+      if (!isAttendanceChanged(failure) || attempt === ATTENDANCE_ATTEMPTS) throw error;
     }
-    setUnanswered([]);
-    return { rows, sent: conflicts.length === 0 ? entries.length : 0, conflicts, alreadyRecorded };
   }, refreshAfterSchoolWrite);
   return { ...write, unanswered, forgetUnanswered: () => setUnanswered([]) };
 }

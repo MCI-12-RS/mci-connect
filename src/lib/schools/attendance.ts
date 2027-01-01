@@ -192,6 +192,16 @@ export function rebaseDraft(draft: AttendanceDraft, saved: AttendanceMarks, ids:
   );
 }
 
+/** Uma linha do envio: a presença nova e a que a tela tinha lido. O servidor recusa a chamada se ela já for outra. */
+export type AttendanceSaveEntry = AttendanceEntry & { expected: { status: AttendanceStatus | null; justification: string | null } };
+
+export function withExpected(entries: readonly AttendanceEntry[], saved: AttendanceMarks): AttendanceSaveEntry[] {
+  return entries.map((entry) => {
+    const { status, justification } = saved[entry.enrollment_id] ?? NOT_RECORDED;
+    return { ...entry, expected: { status, justification: status === "absent" ? justification || null : null } };
+  });
+}
+
 /** As presenças gravadas depois de enviar estas linhas. */
 export function applyEntries(rows: readonly LessonAttendanceRow[], entries: readonly AttendanceEntry[]): LessonAttendanceRow[] {
   const sent = new Set(entries.map((entry) => entry.enrollment_id));

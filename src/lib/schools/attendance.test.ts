@@ -12,6 +12,7 @@ import {
   savedMarks,
   shownMark,
   toggleMark,
+  withExpected,
   withoutReverted,
   writeJustification,
 } from "./attendance";
@@ -108,6 +109,15 @@ describe("conferir antes de enviar", () => {
     expect(planSave(back, saved(absent("e2")), STUDENTS, unanswered)).toMatchObject({ entries: [present("e2")], conflicts: [] });
     // Sem envio pendente, a marcação que voltou ao gravado sai do rascunho.
     expect(withoutReverted(back, [])).toEqual({});
+  });
+
+  it("o envio diz o que estava gravado na leitura, com a justificativa só na falta", () => {
+    const expected = (id: string, recorded: Parameters<typeof saved>[0] | null) =>
+      withExpected([present(id)], recorded ? saved(recorded) : {})[0];
+    expect(expected("e2", null)).toEqual({ ...present("e2"), expected: { status: null, justification: null } });
+    expect(expected("e1", absent("e1"))).toEqual({ ...present("e1"), expected: { status: "absent", justification: null } });
+    expect(expected("e1", { ...absent("e1"), justification: "Viagem" }).expected).toEqual({ status: "absent", justification: "Viagem" });
+    expect(expected("e1", { enrollment_id: "e1", status: "makeup", justification: null }).expected).toEqual({ status: "makeup", justification: null });
   });
 
   it("a desfeita que já estava gravada é avisada e não esconde a presença (ESC-14)", () => {

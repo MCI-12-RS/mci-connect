@@ -101,7 +101,10 @@ describe("marcar e salvar", () => {
     fireEvent.click(saveButton());
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
     expect(saves().map((call) => call.args)).toEqual([
-      { _class_lesson_id: "lesson-1", _entries: [{ enrollment_id: "e2", status: "absent", justification: "Plantão" }] },
+      {
+        _class_lesson_id: "lesson-1",
+        _entries: [{ enrollment_id: "e2", status: "absent", justification: "Plantão", expected: { status: null, justification: null } }],
+      },
     ]);
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(screen.getByText("Aula 1 de 2")).toBeInTheDocument();
@@ -189,6 +192,79 @@ describe("marcar e salvar", () => {
     fireEvent.click(saveButton());
     await waitFor(() => expect(saves()).toHaveLength(1));
     expect(sent(0)).toMatchObject({ _entries: [row("e1", "absent")] });
+  });
+
+  describe("a presença que outra pessoa muda entre a leitura e o envio", () => {
+    const MESSAGE = "A presença de alguns alunos mudou depois que você abriu a chamada. Nada foi salvo. Confira e salve de novo.";
+    const CHANGED = {
+      error: {
+        code: "22023",
+        message: MESSAGE,
+        hint: "app_error",
+        details: JSON.stringify({ code: "attendance_changed", field: "entries", items: [{ id: "e1", name: "Aline Moraes" }] }),
+      },
+    };
+    const expectedOf = (index: number) => (sent(index) as { _entries: { expected: unknown }[] })._entries.map((entry) => entry.expected);
+
+    it("o servidor recusa: a aula é relida, as marcações ficam e a tela mostra quem conferir", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Aline Moraes", "Ausente"));
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      respondToRpc("save_attendance", CHANGED, { data: 2 });
+      const server = { data: [row("e1", "makeup")] };
+      resetTable("school_attendance_view", { data: [E1] }, server, server, server);
+      fireEvent.click(saveButton());
+      expect(await screen.findByText(/^Outra pessoa mudou a presença de 1 aluno .* Confira e salve de novo\.$/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Aline Moraes: gravada como Reposição" })).toBeInTheDocument();
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+      expect(saves()).toHaveLength(1);
+      expect(option("Aline Moraes", "Ausente")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("2 alterações não salvas")).toBeInTheDocument();
+      expect(Object.keys(JSON.parse(localStorage.getItem(KEY) ?? "{}").marks)).toEqual(["e1", "e2"]);
+      expect(toast).not.toHaveBeenCalled();
+      // Conferido, o novo envio espera o que a tela passou a mostrar.
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+      expect(expectedOf(1)).toEqual([{ status: "makeup", justification: null }, { status: null, justification: null }]);
+    });
+
+    it("se a mudança foi desfeita antes da releitura, o mesmo toque salva", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      respondToRpc("save_attendance", CHANGED, { data: 1 });
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+      expect(saves()).toHaveLength(2);
+    });
+
+    it("se o envio anterior, sem resposta, chega nesse meio tempo, ele não conta como mudança de outra pessoa", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      respondToRpc("save_attendance", DROPPED, CHANGED, { data: 1 });
+      resetTable("school_attendance_view", { data: [E1] }, DROPPED, { data: [E1] }, { data: [E1, row("e2", "present")] });
+      fireEvent.click(saveButton());
+      await screen.findByRole("button", { name: "Tentar de novo" });
+      fireEvent.click(option("Leo Nunes", "Ausente"));
+      fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+      expect(sent(2)).toMatchObject({ _entries: [{ ...row("e2", "absent"), expected: { status: "present", justification: null } }] });
+      expect(screen.queryByText(/^Outra pessoa mudou/)).not.toBeInTheDocument();
+    });
+
+    it("recusado duas vezes, para, com a mensagem do servidor e as marcações na tela", async () => {
+      renderTab();
+      await ready();
+      fireEvent.click(option("Leo Nunes", "Presente"));
+      respondToRpc("save_attendance", CHANGED, CHANGED);
+      fireEvent.click(saveButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent(MESSAGE);
+      expect(saves()).toHaveLength(2);
+      expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+    });
   });
 
   it("digitar um espaço na justificativa gravada não desfaz a digitação", async () => {

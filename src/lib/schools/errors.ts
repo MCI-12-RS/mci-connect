@@ -68,6 +68,10 @@ export function classifySchoolError(error: unknown): SchoolWriteFailure {
   return isGone(refusal) ? { kind: "gone", message: refusal.message } : { kind: "refused", refusal };
 }
 
+/** Alguém mudou a presença entre a leitura da aula e o envio da chamada: nada foi gravado. */
+export const isAttendanceChanged = (failure: SchoolWriteFailure): boolean =>
+  failure.kind === "refused" && failure.refusal.code === "attendance_changed";
+
 /** A recusa por campo, só nos campos que o formulário conhece; senão, a mensagem vai para o topo. */
 export function refusalField<Field extends string>(refusal: SchoolRefusal, fields: readonly Field[]): Field | null {
   return fields.find((field) => field === refusal.field) ?? null;
