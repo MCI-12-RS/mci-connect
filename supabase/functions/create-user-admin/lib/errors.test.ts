@@ -159,6 +159,13 @@ describe('appErrorToHttp', () => {
     }])
   })
 
+  it('person_in_consolidation → 409 com os fields e a mensagem do banco (CON.01)', () => {
+    const http = appErrorToHttp(appError({ code: 'person_in_consolidation', field: 'mobile', fields: ['mobile'] }, 'Esta pessoa já está em consolidação.'))
+    expect([http?.status, http?.body()]).toEqual([409, {
+      error: 'Esta pessoa já está em consolidação.', code: 'person_in_consolidation', field: 'mobile', fields: ['mobile'],
+    }])
+  })
+
   it('identifier_required → 400 com field e fields', () => {
     const http = appErrorToHttp(appError({
       code: 'identifier_required', field: 'identification', fields: ['mobile_whatsapp', 'email', 'cpf'],
