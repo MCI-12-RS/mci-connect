@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { LeaveGuard } from "@/components/LeaveGuard";
 import ScrollToTopOnPush from "@/components/ScrollToTopOnPush";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -55,31 +56,33 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <ScrollToTopOnPush />
-        <AuthProvider>
-          <Routes>
-            <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-            <Route path={CHANGE_PASSWORD_PATH} element={<ChangePasswordRoute><ChangePassword /></ChangePasswordRoute>} />
-            <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-            <Route path="/members" element={<ProtectedRoute><RouteAccess path="/members" title={SCREEN_TITLES.members}><Members /></RouteAccess></ProtectedRoute>} />
-            <Route path="/members/deleted" element={<ProtectedRoute><MembersDeleted /></ProtectedRoute>} />
-            <Route path="/roles" element={<ProtectedRoute><RouteAccess path="/roles" title={SCREEN_TITLES.roles}><Roles /></RouteAccess></ProtectedRoute>} />
-            <Route path="/ministries" element={<ProtectedRoute><RouteAccess path="/ministries" title={SCREEN_TITLES.ministries}><Ministries /></RouteAccess></ProtectedRoute>} />
-            <Route path="/cells" element={<ProtectedRoute><RouteAccess path="/cells" title={SCREEN_TITLES.cells}><Cells /></RouteAccess></ProtectedRoute>} />
-            <Route path="/cells/deleted" element={<ProtectedRoute><CellsDeleted /></ProtectedRoute>} />
-            {/* Depois da rota fixa de excluídas (E2.10, AQ-7): quem abre é decidido pela visibilidade da célula. */}
-            <Route path="/cells/:id" element={<ProtectedRoute><CellDetail /></ProtectedRoute>} />
-            <Route path="/cell-reports" element={<ProtectedRoute><RouteAccess path="/cell-reports" title={SCREEN_TITLES.cellReports}><CellReports /></RouteAccess></ProtectedRoute>} />
-            <Route path="/cell-reports/deleted" element={<ProtectedRoute><CellReportsDeleted /></ProtectedRoute>} />
-            <Route path="/events" element={<ProtectedRoute><RouteAccess path="/events" title={SCREEN_TITLES.events}><Events /></RouteAccess></ProtectedRoute>} />
-            <Route path="/schools" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><Schools /></RouteAccess></ProtectedRoute>} />
-            <Route path="/schools/:id" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><SchoolDetail /></RouteAccess></ProtectedRoute>} />
-            <Route path="/classes" element={<ProtectedRoute><RouteAccess path="/classes" title={SCREEN_TITLES.classes}><Classes /></RouteAccess></ProtectedRoute>} />
-            {/* O aluno também abre a turma (ESC.02, T10): quem entra é decidido pela visibilidade da turma na view. */}
-            <Route path="/classes/:id" element={<ProtectedRoute><ClassDetail /></ProtectedRoute>} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
+        <LeaveGuard>
+          <ScrollToTopOnPush />
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+              <Route path={CHANGE_PASSWORD_PATH} element={<ChangePasswordRoute><ChangePassword /></ChangePasswordRoute>} />
+              <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/members" element={<ProtectedRoute><RouteAccess path="/members" title={SCREEN_TITLES.members}><Members /></RouteAccess></ProtectedRoute>} />
+              <Route path="/members/deleted" element={<ProtectedRoute><MembersDeleted /></ProtectedRoute>} />
+              <Route path="/roles" element={<ProtectedRoute><RouteAccess path="/roles" title={SCREEN_TITLES.roles}><Roles /></RouteAccess></ProtectedRoute>} />
+              <Route path="/ministries" element={<ProtectedRoute><RouteAccess path="/ministries" title={SCREEN_TITLES.ministries}><Ministries /></RouteAccess></ProtectedRoute>} />
+              <Route path="/cells" element={<ProtectedRoute><RouteAccess path="/cells" title={SCREEN_TITLES.cells}><Cells /></RouteAccess></ProtectedRoute>} />
+              <Route path="/cells/deleted" element={<ProtectedRoute><CellsDeleted /></ProtectedRoute>} />
+              {/* Depois da rota fixa de excluídas (E2.10, AQ-7): quem abre é decidido pela visibilidade da célula. */}
+              <Route path="/cells/:id" element={<ProtectedRoute><CellDetail /></ProtectedRoute>} />
+              <Route path="/cell-reports" element={<ProtectedRoute><RouteAccess path="/cell-reports" title={SCREEN_TITLES.cellReports}><CellReports /></RouteAccess></ProtectedRoute>} />
+              <Route path="/cell-reports/deleted" element={<ProtectedRoute><CellReportsDeleted /></ProtectedRoute>} />
+              <Route path="/events" element={<ProtectedRoute><RouteAccess path="/events" title={SCREEN_TITLES.events}><Events /></RouteAccess></ProtectedRoute>} />
+              <Route path="/schools" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><Schools /></RouteAccess></ProtectedRoute>} />
+              <Route path="/schools/:id" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><SchoolDetail /></RouteAccess></ProtectedRoute>} />
+              <Route path="/classes" element={<ProtectedRoute><RouteAccess path="/classes" title={SCREEN_TITLES.classes}><Classes /></RouteAccess></ProtectedRoute>} />
+              {/* O aluno também abre a turma (ESC.02, T10): quem entra é decidido pela visibilidade da turma na view. */}
+              <Route path="/classes/:id" element={<ProtectedRoute><ClassDetail /></ProtectedRoute>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
+        </LeaveGuard>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

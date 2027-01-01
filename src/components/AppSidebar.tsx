@@ -11,6 +11,7 @@ import MemberForm from "@/components/MemberForm";
 import { ChangeOwnPasswordDialog } from "@/components/auth/ChangeOwnPasswordDialog";
 import { OWN_CHANGE_TEXTS } from "@/lib/auth/password-texts";
 import { isNavItemActive } from "@/lib/navigation";
+import { requestLeave } from "@/lib/navigation/leave-guard";
 import { menuItems, ownDataMode, roleDisplayName, type MenuItemKey } from "@/lib/access/access";
 import { ACCESS_TEXTS, MENU_TEXTS, OWN_DATA_TEXTS } from "@/lib/access/texts";
 import { MEMBER_FORM_LAYOUT_TEXTS } from "@/lib/members/texts";
@@ -134,7 +135,7 @@ const AppSidebar = () => {
           </button>
         )}
         <button
-          onClick={() => { signOut(); setOpen(false); }}
+          onClick={() => { requestLeave(() => void signOut()); setOpen(false); }}
           className="w-full flex items-center gap-3 min-h-11 md:min-h-10 px-3 py-2.5 rounded-md text-sm text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground transition-colors"
         >
           <LogOut className="w-4 h-4" aria-hidden="true" />
