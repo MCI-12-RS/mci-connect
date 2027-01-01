@@ -1,3 +1,4 @@
+import { RECORD_LINK, STRETCHED_LINK } from "@/components/record-link";
 import type { MouseEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import LevelSuffix from "@/components/hierarchy/LevelSuffix";
@@ -67,11 +68,7 @@ export const CellDetailLink = ({
     // O atributo é o `CELL_LINK_ATTRIBUTE`, que a volta procura.
     data-cell-link={cell.id}
     onClick={onClick}
-    className={
-      stretched
-        ? "rounded-sm outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background hover:underline"
-        : "rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-    }
+    className={stretched ? STRETCHED_LINK : RECORD_LINK}
   >
     <span className="sr-only">{CELL_DETAIL_TEXTS.listLinkPrefix}</span>
     <CellLeader cell={cell} className={className} />

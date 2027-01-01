@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useReloadRoles, useSaveRole } from "@/hooks/use-roles";
 import { PERMISSION_CATALOG, PERMISSION_GROUPS, type ActivePermission, type PermissionGroupId } from "@/lib/access/permissions";
 import { ACCESS_TEXTS, ROLE_TEXTS } from "@/lib/access/texts";
-import { exportNeedsReportsList } from "@/lib/access/access";
+import { createSchoolsNeedsManage, exportNeedsReportsList } from "@/lib/access/access";
 import {
   buildSaveRoleArgs,
   classifyRoleWriteError,
@@ -52,6 +52,16 @@ interface PermissionRowProps {
    * quando ele não vale agora (a região `role="status"` fica no DOM, vazia).
    */
   warning?: string | null;
+}
+
+/**
+ * O aviso da permissão que depende de outra (P121, E2.13; T20, ESC.02): `undefined` na linha sem
+ * aviso possível e `null` quando ele não vale agora.
+ */
+function permissionWarning(permission: ActivePermission, marked: readonly string[]): string | null | undefined {
+  if (permission === "export_cell_reports") return exportNeedsReportsList(marked) ? ROLE_TEXTS.exportNeedsReportsList : null;
+  if (permission === "create_schools") return createSchoolsNeedsManage(marked) ? ROLE_TEXTS.createSchoolsNeedsManage : null;
+  return undefined;
 }
 
 /** Uma permissão (P14): a linha inteira é clicável, com 44 px no celular e a dica ligada ao checkbox. */
@@ -221,9 +231,7 @@ const RoleForm = ({ role, roles, onClose, onCloseAutoFocus }: RoleFormProps) => 
           checked={marked.has(permission)}
           disabled={saving}
           onChange={setPermission}
-          {...(permission === "export_cell_reports"
-            ? { warning: exportNeedsReportsList(values.permissions) ? ROLE_TEXTS.exportNeedsReportsList : null }
-            : {})}
+          warning={permissionWarning(permission, values.permissions)}
         />
       ))}
     </fieldset>
