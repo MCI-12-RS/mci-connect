@@ -200,7 +200,7 @@ export function LessonAttendance({ userId, lesson, rows, students, readOnly, asT
             aria-label={TEXTS.footerLabel}
             className="fixed inset-x-0 bottom-0 z-40 space-y-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_hsl(var(--foreground)/0.08)] md:left-64 md:px-6"
           >
-            {failure && dirty && (
+            {failure && (dirty || !failure.unanswered) && (
               <p role="alert" className="flex items-start gap-1.5 text-sm font-medium">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
                 <span>{failure.message}</span>
