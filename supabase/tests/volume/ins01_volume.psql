@@ -1,0 +1,169 @@
+-- INS.01: volume de referência e metas de Eventos e Inscrição.
+-- Spec: docs/specs/escolas-e-eventos.md (repositório apps-mci). 20 mil membros (a árvore do e206_volume), 200
+-- eventos, um deles com 5 mil inscrições, e uma turma com inscrições e mil alunos.
+--
+-- Metas (ms, no banco, o melhor de 5 rodadas): página de lista e página de inscrição 300; inscrever uma pessoa,
+-- identificar e enviar pela página pública 300.
+--
+-- Roda numa transação desfeita no fim (nada fica no banco). Uso (banco local):
+--   docker exec -i supabase_db_<projeto> psql -U postgres -X -q -At -v ON_ERROR_STOP=1 \
+--     < supabase/tests/volume/ins01_volume.psql
+-- A saída traz uma linha "META" por medida.
+
+\set ON_ERROR_STOP on
+\timing off
+BEGIN;
+SET LOCAL session_replication_role = replica;      -- carga: sem triggers
+SET LOCAL synchronous_commit = off;
+
+-- CPF válido e único por número.
+CREATE FUNCTION pg_temp.cpf(_n int) RETURNS text LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE _b text := lpad((715000000 + _n)::text, 9, '0'); _s int; _d int;
+BEGIN
+  FOR _r IN 10..11 LOOP
+    SELECT sum(substr(_b, i, 1)::int * (_r + 1 - i)) INTO _s FROM generate_series(1, _r - 1) i;
+    _d := (_s * 10) % 11 % 10;
+    _b := _b || _d;
+  END LOOP;
+  RETURN _b;
+END $$;
+
+-- Contas: 2 (Administrador), 3 (um G12, Líder), 4 (Gerenciador de eventos), 5 e 6 (Membro).
+INSERT INTO auth.users (id, email)
+SELECT ('15010900-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'ins01-vol-' || n || '@teste.invalid' FROM generate_series(2, 6) n;
+INSERT INTO auth.sessions (id, user_id) SELECT id, id FROM auth.users WHERE id::text LIKE '15010900%';
+
+CREATE FUNCTION pg_temp.mid(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+$$ SELECT ('c2070900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
+-- A árvore do e206_volume: 2 pastores casados (1 e 2), 10 G12 (3 a 12) sob o pastor 1 e, abaixo de cada
+-- G12, um heap ternário de cerca de 2 mil pessoas, mais uma cadeia que leva a profundidade a 10.
+CREATE FUNCTION pg_temp.leader_of(_n int) RETURNS int LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN _n <= 2 THEN NULL
+              WHEN _n <= 12 THEN 1
+              WHEN _n = 19999 THEN 13 + 500 * 10
+              WHEN _n = 20000 THEN 19999
+              WHEN (_n - 13) / 10 = 0 THEN 3 + (_n - 13) % 10
+              ELSE 13 + (((_n - 13) / 10 - 1) / 3) * 10 + (_n - 13) % 10 END $$;
+
+INSERT INTO public.members (id, name, gender, is_pastor, leader_id, is_active, has_leadership, auth_user_id, role_id, mobile_whatsapp, cpf, birth_date)
+SELECT pg_temp.mid(n), 'Membro Volume ' || n, CASE WHEN n % 2 = 0 THEN 'F' ELSE 'M' END, n <= 2, pg_temp.mid(pg_temp.leader_of(n)),
+       n % 10 <> 0 OR n <= 12, n > 2,
+       CASE WHEN n BETWEEN 2 AND 6 THEN ('15010900-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid END,
+       (SELECT id FROM public.roles WHERE name = CASE n WHEN 2 THEN 'Administrador' WHEN 3 THEN 'Líder' WHEN 4 THEN 'Gerenciador de eventos' ELSE 'Membro' END),
+       '519' || lpad(n::text, 8, '0'), pg_temp.cpf(n), '1990-01-01'
+  FROM generate_series(1, 20000) n;
+
+
+INSERT INTO public.cells (id, leader_id, timothy_id, host_id, type, meeting_day, meeting_time, neighborhood)
+SELECT gen_random_uuid(), pg_temp.mid(n * 10 + 3), pg_temp.mid(n * 10 + 4), pg_temp.mid(n * 10 + 5), 'Evangelística', 'Quarta', '20:00', 'Bairro ' || n % 40 FROM generate_series(1, 1500) n;
+CREATE FUNCTION pg_temp.eid(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT ('e5010900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::uuid $$;
+-- Evento 1: o grande. Os outros, um por dia daqui para a frente.
+INSERT INTO public.church_events (id, title, description, starts_at) SELECT pg_temp.eid(n), 'Evento Volume ' || n, 'Descrição', now() + n * interval '1 day' + interval '30 days' FROM generate_series(1, 200) n;
+INSERT INTO public.registration_settings (id, event_id, is_open, accepts_guests, capacity) SELECT pg_temp.eid(1000 + n), pg_temp.eid(n), true, true, 10000 FROM generate_series(1, 200) n;
+INSERT INTO public.registration_prices (settings_id, position, amount) SELECT pg_temp.eid(1000 + n), 1, 0 FROM generate_series(1, 200) n;
+INSERT INTO public.registrations (id, event_id, member_id, channel, registered_by, status, amount, expires_at, confirmed_at, created_at)
+SELECT pg_temp.eid(10000 + n), pg_temp.eid(1), pg_temp.mid(n), 'self', pg_temp.mid(n), 'confirmed', 0, now(), now(), now() - n * interval '1 second' FROM generate_series(1001, 6000) n;
+INSERT INTO public.receipts (registration_id, number, amount, method) SELECT id, 'VOL-2027-' || right(id::text, 6), 0, 'free' FROM public.registrations WHERE event_id = pg_temp.eid(1);
+-- Vinte inscrições de outros eventos por pessoa, para 1000 pessoas
+INSERT INTO public.registrations (id, event_id, member_id, channel, registered_by, status, amount, expires_at, confirmed_at)
+SELECT gen_random_uuid(), pg_temp.eid(2 + (n + k) % 199), pg_temp.mid(n), 'self', pg_temp.mid(n), 'confirmed', 0, now(), now() FROM generate_series(1, 1000) n, generate_series(1, 20) k;
+-- A turma, com mil alunos por inscrição
+INSERT INTO public.schools (id, name) VALUES (pg_temp.eid(30001), 'Escola Volume');
+INSERT INTO public.school_classes (id, school_id, name, start_date, end_date) VALUES (pg_temp.eid(30002), pg_temp.eid(30001), 'Turma Volume', public.sp_today() + 10, public.sp_today() + 60);
+INSERT INTO public.registration_settings (id, class_id, is_open, enrollment_mode) VALUES (pg_temp.eid(30003), pg_temp.eid(30002), true, 'automatic');
+INSERT INTO public.registration_prices (settings_id, position, amount) VALUES (pg_temp.eid(30003), 1, 0);
+INSERT INTO public.school_enrollments (id, class_id, school_id, member_id) SELECT pg_temp.eid(40000 + n), pg_temp.eid(30002), pg_temp.eid(30001), pg_temp.mid(n) FROM generate_series(7001, 8000) n;
+INSERT INTO public.registrations (id, class_id, member_id, channel, registered_by, status, amount, expires_at, confirmed_at, enrollment_step, enrollment_id)
+SELECT pg_temp.eid(50000 + n), pg_temp.eid(30002), pg_temp.mid(n), 'self', pg_temp.mid(n), 'confirmed', 0, now(), now(), 'enrolled', pg_temp.eid(40000 + n) FROM generate_series(7001, 8000) n;
+SET LOCAL session_replication_role = origin;
+SELECT private.rebuild_member_hierarchy();
+ANALYZE public.members; ANALYZE private.member_hierarchy; ANALYZE public.cells; ANALYZE public.church_events; ANALYZE public.registration_settings;
+ANALYZE public.registration_prices; ANALYZE public.registrations; ANALYZE public.receipts; ANALYZE public.school_enrollments; ANALYZE public.school_classes;
+
+SELECT 'VOLUME members=' || (SELECT count(*) FROM public.members) || ' events=' || (SELECT count(*) FROM public.church_events)
+    || ' registrations=' || (SELECT count(*) FROM public.registrations) || ' cells=' || (SELECT count(*) FROM public.cells);
+
+CREATE FUNCTION pg_temp.ms(_sql text, _rounds int DEFAULT 5) RETURNS numeric LANGUAGE plpgsql AS $$
+DECLARE _t timestamptz; _best numeric := NULL; _x numeric; i int;
+BEGIN
+  FOR i IN 1.._rounds LOOP
+    _t := clock_timestamp();
+    EXECUTE _sql;
+    _x := extract(epoch FROM clock_timestamp() - _t) * 1000;
+    IF _best IS NULL OR _x < _best THEN _best := _x; END IF;
+  END LOOP;
+  RETURN round(_best, 1);
+END $$;
+-- Uma execução só, desfeita depois (escritas): tempo em ms.
+CREATE FUNCTION pg_temp.once(_sql text) RETURNS numeric LANGUAGE plpgsql AS $$
+DECLARE _t timestamptz; _x numeric;
+BEGIN
+  BEGIN
+    _t := clock_timestamp();
+    EXECUTE _sql;
+    _x := extract(epoch FROM clock_timestamp() - _t) * 1000;
+    RAISE EXCEPTION USING ERRCODE = 'P0099', MESSAGE = round(_x, 1)::text;
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN
+    RETURN SQLERRM::numeric;
+  END;
+END $$;
+CREATE FUNCTION pg_temp.as_member(_n int) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('sub', '15010900-0000-0000-0000-' || lpad(_n::text, 12, '0'), 'role', 'authenticated',
+    'session_id', '15010900-0000-0000-0000-' || lpad(_n::text, 12, '0'))::text, true) $$;
+CREATE FUNCTION pg_temp.meta(_label text, _target numeric, _sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE _ms numeric := pg_temp.ms(_sql); _rows bigint;
+BEGIN
+  EXECUTE 'SELECT count(*) FROM (' || _sql || ') q' INTO _rows;
+  RETURN format('META %s: %s ms (meta %s) linhas=%s %s', _label, _ms, coalesce(_target::text, '-'), _rows,
+                CASE WHEN _target IS NULL THEN '' WHEN _ms <= _target THEN 'OK' ELSE 'ACIMA' END);
+END $$;
+
+SELECT pg_temp.eid(1) AS big, pg_temp.eid(30002) AS turma \gset
+SET auto_explain.log_min_duration = -1;
+
+\echo == GERENCIADOR DE EVENTOS
+SELECT pg_temp.as_member(4); SET LOCAL ROLE authenticated;
+SELECT pg_temp.meta('church_events_list', 300, 'SELECT * FROM public.church_events_list()');
+SELECT pg_temp.meta('registration_page', 300, format('SELECT public.registration_page(''event'', %L)', :'big'));
+SELECT pg_temp.meta('registrations_list página', 300, format('SELECT * FROM public.registrations_list(''event'', %L)', :'big'));
+SELECT pg_temp.meta('registrations_list última página', 300, format('SELECT * FROM public.registrations_list(''event'', %L, _offset => 4975)', :'big'));
+SELECT pg_temp.meta('registrations_list busca', 300, format('SELECT * FROM public.registrations_list(''event'', %L, ''{%%volume 15%%}'')', :'big'));
+SELECT pg_temp.meta('registrations_list_count', 300, format('SELECT public.registrations_list_count(''event'', %L)', :'big'));
+SELECT pg_temp.meta('registration_target_summary', 300, format('SELECT public.registration_target_summary(''event'', %L)', :'big'));
+SELECT pg_temp.meta('person_options inscrição sem busca', 300, format('SELECT * FROM public.person_options(''registration'', _event_id => %L)', :'big'));
+SELECT pg_temp.meta('person_options inscrição com busca', 300, format('SELECT * FROM public.person_options(''registration'', ''{%%volume 19%%}'', _event_id => %L)', :'big'));
+SELECT format('META inscrever pelo gestor: %s ms (meta 300)', pg_temp.once(format('SELECT public.registration_submit(gen_random_uuid(), ''event'', %L, ''staff'', %L)', :'big', pg_temp.mid(9000))));
+SELECT format('META cancel_church_event com 5 mil: %s ms', pg_temp.once(format('SELECT public.cancel_church_event(%L)', :'big')));
+RESET ROLE;
+\echo == ADMINISTRADOR
+SELECT pg_temp.as_member(2); SET LOCAL ROLE authenticated;
+SELECT pg_temp.meta('registrations_list da turma', 300, format('SELECT * FROM public.registrations_list(''class'', %L)', :'turma'));
+SELECT pg_temp.meta('school_classes_view página', 300, 'SELECT * FROM public.school_classes_view ORDER BY start_date DESC, id LIMIT 25');
+SELECT pg_temp.meta('alunos da turma (até 1000)', 500, format('SELECT * FROM public.school_enrollments_view WHERE class_id = %L ORDER BY member_name, id', :'turma'));
+SELECT format('META cancel_class_registrations com mil alunos: %s ms', pg_temp.once(format('SELECT public.cancel_class_registrations(%L)', :'turma')));
+RESET ROLE;
+\echo == MEMBRO
+SELECT pg_temp.as_member(5); SET LOCAL ROLE authenticated;
+SELECT pg_temp.meta('my_registrations', 300, 'SELECT * FROM public.my_registrations()');
+SELECT pg_temp.meta('church_events_list', 300, 'SELECT * FROM public.church_events_list()');
+SELECT pg_temp.meta('g12_couple_options', 300, 'SELECT * FROM public.g12_couple_options()');
+SELECT pg_temp.meta('g12_cell_options', 300, format('SELECT * FROM public.g12_cell_options(%L)', pg_temp.mid(3)));
+SELECT format('META minha inscrição: %s ms (meta 300)', pg_temp.once(format('SELECT public.registration_submit(gen_random_uuid(), ''event'', %L, ''self'')', :'big')));
+SELECT format('META outra pessoa, cadastro novo: %s ms (meta 300)', pg_temp.once(format('SELECT public.registration_submit(gen_random_uuid(), ''event'', %L, ''other'', NULL, %L::jsonb, ''v1'')', :'big',
+  jsonb_build_object('name', 'Nova Pessoa', 'gender', 'F', 'birth_date', '2000-01-01', 'cpf', pg_temp.cpf(30001), 'declared_guest', true))));
+RESET ROLE;
+\echo == PÁGINA PÚBLICA (service_role)
+SELECT set_config('request.jwt.claims', '{"role": "service_role"}', true) \g /dev/null
+SET LOCAL ROLE service_role;
+SELECT pg_temp.meta('registration_public_page', 300, format('SELECT public.registration_public_page(''event'', %L)', :'big'));
+SELECT format('META identificar: %s ms (meta 300)', pg_temp.once(format('SELECT public.registration_public_identify(''event'', %L, %L, ''1990-01-01'', ''203.0.113.1'')', :'big', pg_temp.cpf(9001))));
+SELECT public.registration_public_identify('event', :'big', pg_temp.cpf(30002), '2000-01-01', '203.0.113.1') ->> 'token' AS token \gset
+SELECT format('META enviar, cadastro novo: %s ms (meta 300)', pg_temp.once(format('SELECT public.registration_public_submit(%L, ''event'', %L, gen_random_uuid(), %L, ''v1'', ''203.0.113.1'')', :'token', :'big',
+  jsonb_build_object('name', 'Nova Pessoa', 'gender', 'F', 'birth_date', '2000-01-01', 'cpf', pg_temp.cpf(30002), 'mobile_whatsapp', '51988887777'))));
+RESET ROLE;
+\echo == AGENDADOR
+SELECT pg_temp.meta('registration_expire_due sem vencidas', 300, 'SELECT private.registration_expire_due()');
+UPDATE public.registrations SET status = 'pending_payment', confirmed_at = NULL, expires_at = now() - interval '1 minute' WHERE event_id = :'big' AND member_id < pg_temp.mid(2001);
+DELETE FROM public.receipts c USING public.registrations r WHERE r.id = c.registration_id AND r.status = 'pending_payment';
+SELECT format('META registration_expire_due com mil vencidas: %s ms', pg_temp.once('SELECT private.registration_expire_due()'));
+ROLLBACK;
