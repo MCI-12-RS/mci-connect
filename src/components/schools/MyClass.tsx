@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { DetailSection } from "@/components/cells/detail/DetailSection";
 import { ClassFacts, ClassMaterials } from "@/components/schools/ClassInfoTab";
@@ -17,15 +17,16 @@ const TEXTS = SCHOOLS_TEXTS.myClass;
 /** "Minha turma" (T10): o que o aluno vê da turma, sem os outros alunos, os motivos e as justificativas. */
 export function MyClass({ schoolClass }: { schoolClass: ClassDetailRow }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const headingRef = useHeadingFocus("my_class");
   const lessons = useClassLessons(schoolClass.id ?? "");
   const enrollment = useOwnEnrollment(schoolClass.viewer_enrollment_id);
   const failed = lessons.isError || enrollment.isError;
   const ready = !!lessons.data && enrollment.data !== undefined;
 
-  // Aberta por um endereço, não há para onde voltar: o início.
+  // Aberta por um endereço, a entrada anterior pode ser outro site: o início.
   const goBack = () => {
-    if (window.history.length > 1) navigate(-1);
+    if (location.key !== "default") navigate(-1);
     else navigate("/");
   };
 

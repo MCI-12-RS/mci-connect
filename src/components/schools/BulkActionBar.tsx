@@ -6,6 +6,7 @@ interface BulkAction {
   label: string;
   icon?: LucideIcon;
   variant?: "default" | "outline";
+  disabled?: boolean;
   onClick: (opener: HTMLElement) => void;
 }
 
@@ -41,13 +42,13 @@ export function BulkActionBar({ label, countText, actions, disabled, more, moreL
             {countText}
           </p>
           <div className="flex items-center gap-2">
-            {actions.map(({ label: text, icon: Icon, variant = "default", onClick }) => (
+            {actions.map(({ label: text, icon: Icon, variant = "default", disabled: unavailable, onClick }) => (
               <Button
                 key={text}
                 type="button"
                 variant={variant}
                 className="h-auto min-h-11 flex-1 whitespace-normal px-3 sm:flex-none"
-                disabled={disabled}
+                disabled={disabled || unavailable}
                 onClick={(event) => onClick(event.currentTarget)}
               >
                 {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}

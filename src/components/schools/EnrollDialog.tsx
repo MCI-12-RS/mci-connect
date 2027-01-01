@@ -48,6 +48,15 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
       else next.delete(id);
       return next;
     });
+  // A recusa traz um item por problema; a pessoa aparece uma vez, com todos os motivos.
+  const showRefused = (items: readonly RefusedItem[]) => {
+    const byPerson = new Map<string, RefusedItem>();
+    for (const item of items) {
+      const previous = byPerson.get(item.id);
+      byPerson.set(item.id, previous ? { ...previous, message: `${previous.message} ${item.message}` } : item);
+    }
+    setRefused([...byPerson.values()]);
+  };
   // Os recusados que continuam na seleção: o aviso some quando o último sai.
   const pendingRefused = refused.filter((item) => selected.has(item.id));
   const removeRefused = () => {
@@ -64,7 +73,7 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
     setRefused([]);
     const response = await enroll.send({ classId, memberIds: [...selected.keys()] });
     if (response.kind === "refused" && response.refusal.items.length > 0) {
-      setRefused(response.refusal.items);
+      showRefused(response.refusal.items);
       return;
     }
     result.settle(response, (count) => {

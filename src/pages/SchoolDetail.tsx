@@ -31,6 +31,7 @@ import { isUuid } from "@/lib/ids";
 import { refreshAfterSchoolWrite } from "@/lib/query-refresh";
 import type { SchoolDetailRow } from "@/lib/schools/fields";
 import { classPath, schoolClassesPath, SCHOOLS_PATH } from "@/lib/schools/filters";
+import { schoolColorStyle } from "@/lib/schools/school-form";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,8 @@ type SchoolDialog = "edit" | "active" | "delete" | "new_class";
 function SchoolClasses({ school, canManage, onNewClass }: { school: SchoolDetailRow; canManage: boolean; onNewClass: (opener: HTMLElement) => void }) {
   const query = useClassesOfSchool(school.id ?? "");
   const rows = query.data?.rows ?? [];
+  const color = schoolColorStyle(school.primary_color)?.backgroundColor;
+  const borderStyle = color ? { borderLeftColor: color } : undefined;
   if (!canManage && rows.length === 0 && !query.isError) return null;
   return (
     <section aria-labelledby="school-classes" className="space-y-3 border-t pt-6">
@@ -66,7 +69,7 @@ function SchoolClasses({ school, canManage, onNewClass }: { school: SchoolDetail
         <>
           <ul className={cn("grid gap-3 lg:grid-cols-2", query.isRefetching && "opacity-60")} aria-busy={query.isRefetching}>
             {rows.map((schoolClass) => (
-              <ClassCard key={schoolClass.id} schoolClass={schoolClass} showSchool={false} className="rounded-lg border bg-card" />
+              <ClassCard key={schoolClass.id} schoolClass={schoolClass} showSchool={false} style={borderStyle} className="rounded-lg border border-l-4 border-l-primary bg-card" />
             ))}
           </ul>
           {(query.data?.total ?? 0) > rows.length && (

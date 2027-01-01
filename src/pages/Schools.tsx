@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClampPage, useListSearchParams } from "@/hooks/use-list-search-params";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { COMPACT_TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useSchoolsList } from "@/hooks/use-schools";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -28,7 +28,7 @@ const Schools = () => {
   const list = useListSearchParams();
   const { access } = useAuth();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
+  const showTable = useMinWidth(COMPACT_TABLE_MIN_WIDTH);
   const { params, update } = useUrlState();
   const status = readSchoolStatus(params);
   const query = useSchoolsList(list.params, status);
@@ -64,10 +64,10 @@ const Schools = () => {
       );
     }
     if (data && data.rows.length > 0) {
-      return isMobile ? (
-        <SchoolCards rows={data.rows} refreshing={refreshing} />
-      ) : (
+      return showTable ? (
         <SchoolsTable rows={data.rows} refreshing={refreshing} />
+      ) : (
+        <SchoolCards rows={data.rows} refreshing={refreshing} />
       );
     }
     return (

@@ -104,7 +104,15 @@ export function ClassForm({ mode, onClose, onCreated, onCloseAutoFocus }: ClassF
       onClose();
       return;
     }
-    result.settle(await save.send(toSaveClassArgs(classId, values)), (savedId) => {
+    const response = await save.send(toSaveClassArgs(classId, values));
+    if (response.kind === "refused" && response.refusal.code === "school_locked") {
+      // Alguém entrou na turma com o formulário aberto: a escola vira só leitura, então volta a gravada,
+      // e a recusa vai para o topo.
+      update({ school: opening.school }, "school_id");
+      result.settle({ kind: "refused", refusal: { ...response.refusal, field: null } }, () => undefined);
+      return;
+    }
+    result.settle(response, (savedId) => {
       toast({ title: editing ? TEXTS.saved : TEXTS.created });
       onClose();
       if (!editing) onCreated?.(savedId);

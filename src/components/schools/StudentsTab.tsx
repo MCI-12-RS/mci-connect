@@ -80,6 +80,12 @@ export function StudentsTab({
   const pendingIds = inProgressIds(students);
   const openedStudent = opened ? students.find((student) => student.id === opened.id) : undefined;
 
+  // Quem já está na situação fica fora do lote: regravar apagaria o motivo dele.
+  const changingTo = (status: EnrollmentStatus) => selectedStudents.filter((student) => student.status !== status);
+  const toApprove = changingTo("approved").length;
+  const toFail = changingTo("failed").length;
+  const toProgress = changingTo("in_progress").length;
+
   const clearSelection = () => {
     setPicked(new Set());
     setSelectionMode(false);
@@ -235,10 +241,10 @@ export function StudentsTab({
               countText={TEXTS.selected(selected.size)}
               disabled={selected.size === 0}
               actions={[
-                { label: TEXTS.approve(selected.size), icon: CheckCircle2, onClick: startBulk("approved") },
-                { label: TEXTS.fail(selected.size), icon: XCircle, variant: "outline", onClick: startBulk("failed") },
+                { label: TEXTS.approve(toApprove), icon: CheckCircle2, disabled: toApprove === 0, onClick: startBulk("approved") },
+                { label: TEXTS.fail(toFail), icon: XCircle, variant: "outline", disabled: toFail === 0, onClick: startBulk("failed") },
               ]}
-              more={[{ label: TEXTS.backToProgress(selected.size), icon: Clock, onSelect: startBulk("in_progress") }]}
+              more={toProgress > 0 ? [{ label: TEXTS.backToProgress(toProgress), icon: Clock, onSelect: startBulk("in_progress") }] : []}
               moreLabel={TEXTS.bulkMore}
             />
           )}
@@ -249,7 +255,7 @@ export function StudentsTab({
       {bulkStatus && (
         <BulkStatusDialog
           classId={classId}
-          students={selectedStudents}
+          students={changingTo(bulkStatus)}
           status={bulkStatus}
           today={today}
           onClose={() => setBulkStatus(null)}

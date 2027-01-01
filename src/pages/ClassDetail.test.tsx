@@ -175,6 +175,65 @@ describe("situação dos alunos (T8, ESC-20)", () => {
   });
 });
 
+describe("motivo, lote misto e foco", () => {
+  const FAILED = enrollmentRow("e2", "Leo Nunes", { status: "failed", status_reason: "Desistiu" });
+
+  it("o motivo gravado sai quando a situação muda e volta com ela", async () => {
+    respondClass(classRow(), [FAILED]);
+    renderClass();
+    fireEvent.click(await screen.findByRole("button", { name: "Leo Nunes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Definir situação" }));
+    const reason = screen.getByLabelText("Motivo (opcional)");
+    expect(reason).toHaveValue("Desistiu");
+    fireEvent.click(screen.getByRole("radio", { name: "Aprovado(a)" }));
+    expect(reason).toHaveValue("");
+    fireEvent.click(screen.getByRole("radio", { name: "Reprovado(a)" }));
+    expect(reason).toHaveValue("Desistiu");
+  });
+
+  it("o lote não regrava quem já está na situação, para não apagar o motivo", async () => {
+    respondClass(classRow(), [ALINE, FAILED]);
+    respondToRpc("set_enrollment_status", { data: 1 });
+    renderClass();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Selecionar Aline Moraes" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Selecionar Leo Nunes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reprovar (1)" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Reprovar 1 aluno" }));
+    await waitFor(() => expect(rpc("set_enrollment_status")[0]?.args).toMatchObject({ _enrollment_ids: ["e1"] }));
+  });
+
+  it("da ficha para a remoção, o foco volta ao aluno quando o último diálogo fecha", async () => {
+    respondClass(classRow());
+    renderClass();
+    const opener = await screen.findByRole("button", { name: "Leo Nunes" });
+    fireEvent.click(opener);
+    fireEvent.click(await screen.findByRole("button", { name: "Remover da turma" }));
+    const dialog = await screen.findByRole("alertdialog");
+    // O Radix devolve o foco do primeiro diálogo num `setTimeout(0)`.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("a escola travada por outra pessoa volta à gravada, com a recusa no topo", async () => {
+    const locked = "Não é possível trocar a escola.";
+    respondClass(classRow({ school_locked: false }));
+    respondToTable("schools_view", { data: [{ id: "s2", name: "Encontro", lessons_count: 1, is_active: true }] });
+    respondToRpc("save_school_class", { error: refusal("school_locked", locked, { field: "school_id" }) });
+    renderClass();
+    await chooseAction("2027.1", "Editar");
+    const school = await screen.findByLabelText("Escola *");
+    fireEvent.focus(school);
+    fireEvent.keyDown(school, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByText("Encontro"));
+    fireEvent.click(await screen.findByRole("button", { name: "Trocar escola" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Salvar turma" }));
+    expect(await screen.findByText(locked)).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText("Pré-Encontro")).toBeInTheDocument();
+    expect(screen.queryByText(/^Confira os campos/)).not.toBeInTheDocument();
+  });
+});
+
 describe("encerrar, reabrir e excluir (T7)", () => {
   it("com alunos em andamento, encerrar leva a eles sem chamar o banco", async () => {
     respondClass(classRow());
@@ -277,7 +336,7 @@ describe("matricular (T8, ESC-11)", () => {
     });
     respondToRpc(
       "enroll_members",
-      { error: refusal("batch_refused", "Ninguém foi matriculado.", { items: [{ id: "m2", name: "Bia Reis", code: "x", message: "já está em outra turma." }] }) },
+      { error: refusal("batch_refused", "Ninguém foi matriculado.", { items: [{ id: "m2", name: "Bia Reis", code: "x", message: "já está em outra turma." }, { id: "m2", name: "Bia Reis", code: "y", message: "está inativa." }] }) },
       { data: 1 },
     );
     renderClass();
@@ -287,7 +346,7 @@ describe("matricular (T8, ESC-11)", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Ana Lima/ }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Bia Reis/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Matricular 2 alunos" }));
-    expect(await within(dialog).findByText("Bia Reis: já está em outra turma.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Bia Reis: já está em outra turma. está inativa.")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Retirar 1 da seleção" }));
     fireEvent.click(await within(dialog).findByRole("button", { name: "Matricular 1 aluno" }));
     await waitFor(() => expect(rpc("enroll_members")).toHaveLength(2));

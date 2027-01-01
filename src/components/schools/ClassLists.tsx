@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardCheck } from "lucide-react";
 import { ActionsCell, ActionsHead } from "@/components/ActionsColumn";
@@ -49,15 +50,17 @@ interface ClassCardProps {
   schoolClass: ClassListRow;
   /** Na página da escola, o nome dela não se repete. */
   showSchool?: boolean;
+  /** A cor da escola na borda, só decoração (PAD-EE-C). */
+  style?: CSSProperties;
   className?: string;
 }
 
 /** Uma turma em cartão (T2 e T4): o cartão inteiro abre a turma, e "Lançar chamada" fica por cima. */
-export function ClassCard({ schoolClass, showSchool = true, className }: ClassCardProps) {
+export function ClassCard({ schoolClass, showSchool = true, style, className }: ClassCardProps) {
   const meeting = classMeeting(schoolClass);
   const teachers = schoolClass.teacher_names ?? [];
   return (
-    <li className={cn("relative space-y-2 px-4 py-4", className)}>
+    <li className={cn("relative space-y-2 px-4 py-4", className)} style={style}>
       {showSchool && <p className="break-words text-sm text-muted-foreground">{schoolClass.school_name}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link

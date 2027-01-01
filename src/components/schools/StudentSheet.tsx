@@ -89,6 +89,20 @@ export function StudentSheet({
   const changing = mode === "status" && canChange;
   const dirty = changing && (status !== student.status || reason.trim() !== (student.status_reason ?? ""));
 
+  /** O motivo gravado é da situação gravada: sai quando ela muda e volta com ela. O texto novo fica. */
+  const pickStatus = (next: EnrollmentStatus | null) => {
+    const saved = student.status_reason ?? "";
+    setStatus(next);
+    if (next === student.status) setReason((current) => current || saved);
+    else setReason((current) => (current === saved ? "" : current));
+  };
+  /** Parte da situação de agora: outra pessoa pode tê-la mudado com a ficha aberta. */
+  const startChange = () => {
+    setStatus(student.status);
+    setReason(student.status_reason ?? "");
+    onModeChange("status");
+  };
+
   // A troca de modo muda o conteúdo inteiro: o foco volta ao título.
   const shownMode = useRef(mode);
   useEffect(() => {
@@ -147,7 +161,7 @@ export function StudentSheet({
         <Button type="button" variant="outline" className={FOOTER_BUTTON} onClick={(event) => onRemove(event.currentTarget)}>
           {SCHOOLS_TEXTS.students.remove}
         </Button>
-        <Button type="button" className={FOOTER_BUTTON} onClick={() => onModeChange("status")}>
+        <Button type="button" className={FOOTER_BUTTON} onClick={startChange}>
           {SCHOOLS_TEXTS.students.setStatus}
         </Button>
       </div>
@@ -180,7 +194,7 @@ export function StudentSheet({
               <RadioGroup
                 aria-labelledby={`${formId}-legend`}
                 value={status ?? ""}
-                onValueChange={(raw) => setStatus(STATUS_OPTIONS.find((option) => option === raw) ?? null)}
+                onValueChange={(raw) => pickStatus(STATUS_OPTIONS.find((option) => option === raw) ?? null)}
                 className="gap-2"
               >
                 {STATUS_OPTIONS.map((option) => (

@@ -14,8 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClampPage, useListSearchParams } from "@/hooks/use-list-search-params";
-import { TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { COMPACT_TABLE_MIN_WIDTH, TABLE_MIN_WIDTH, useMinWidth } from "@/hooks/use-min-width";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useClassesList } from "@/hooks/use-school-classes";
 import { useSchool } from "@/hooks/use-schools";
@@ -42,7 +41,7 @@ const Classes = () => {
   const list = useListSearchParams();
   const { access } = useAuth();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
+  const showTable = useMinWidth(COMPACT_TABLE_MIN_WIDTH);
   // Os filtros ficam à vista a partir de 1024 px e, abaixo, no `Sheet` com os chips (P50).
   const inlineFilters = useMinWidth(TABLE_MIN_WIDTH);
   const { params, update } = useUrlState();
@@ -95,10 +94,10 @@ const Classes = () => {
       );
     }
     if (data && data.rows.length > 0) {
-      return isMobile ? (
-        <ClassCards rows={data.rows} refreshing={refreshing} />
-      ) : (
+      return showTable ? (
         <ClassesTable rows={data.rows} refreshing={refreshing} />
+      ) : (
+        <ClassCards rows={data.rows} refreshing={refreshing} />
       );
     }
     const empty = canManage ? TEXTS.empty : TEXTS.emptyTeacher;
