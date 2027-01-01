@@ -6,7 +6,7 @@ import { fakeQueries, fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable,
 import { classRow, CLASS_ID, SCHOOL_ID, schoolRow } from "@/test/schools-fixture";
 import { classFormFromRow, toSaveClassArgs } from "@/lib/schools/class-form";
 import { schoolFormFromRow, toSaveSchoolArgs } from "@/lib/schools/school-form";
-import { useDeleteClass, useEnrollMembers, useSaveClass, useSaveSchool } from "./use-school-writes";
+import { useDeleteClass, useEnrollMembers, useGrantCertification, useSaveClass, useSaveSchool } from "./use-school-writes";
 
 vi.mock("@/integrations/supabase/client", async () => {
   const { fakeSupabase } = await import("@/test/fake-supabase");
@@ -111,5 +111,17 @@ describe("gravações de Escolas e Turmas", () => {
     const { result, invalidated } = setup(useDeleteClass);
     await act(async () => void (await result.current.send(CLASS_ID)));
     expect(invalidated()).toEqual([]);
+  });
+
+  it("sem resposta, a nova tentativa acha a certificação já concedida; recusada, não procura", async () => {
+    const request = { memberId: "m1", schoolId: SCHOOL_ID, completedOn: "2019-05-10", notes: null };
+    respondToRpc("grant_certification", { error: DROPPED }, { error: refusal("already_certified", "Já tem.", { field: "school_id" }) });
+    respondToTable("member_certifications_view", { data: { completed_on: "2019-05-10", notes: null, source: "manual" } });
+    const { result } = setup(useGrantCertification);
+    await act(async () => expect(await result.current.send(request)).toEqual({ kind: "connection" }));
+    await act(async () => expect((await result.current.send(request)).kind).toBe("done"));
+    expect(fakeRpcs()).toHaveLength(1);
+    await act(async () => expect((await result.current.send(request)).kind).toBe("refused"));
+    expect(fakeQueries()).toHaveLength(1);
   });
 });

@@ -54,6 +54,7 @@ export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
  * vem com o campo `school_id` e é um erro do formulário.
  */
 function isGone(refusal: SchoolRefusal): boolean {
+  if (refusal.code === "certification_not_found") return true;
   if (refusal.code === "class_not_found" || refusal.code === "enrollment_not_found") return refusal.items.length === 0;
   return refusal.code === "school_not_found" && refusal.field !== "school_id";
 }

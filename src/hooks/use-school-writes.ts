@@ -4,9 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { refreshAccess } from "@/hooks/use-access";
 import { requestGate, requestSessionCheck } from "@/lib/auth/session-check";
 import { refreshAfterClassWrite, refreshAfterSchoolWrite } from "@/lib/query-refresh";
+import { applyEntries, type AttendanceEntry } from "@/lib/schools/attendance";
+import type { GrantRequest } from "@/lib/schools/certifications";
 import { classFormFromRow, sameClassContent, toSaveClassArgs, type SaveClassArgs } from "@/lib/schools/class-form";
 import { classifySchoolError, type SchoolWriteResult } from "@/lib/schools/errors";
-import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentStatus } from "@/lib/schools/fields";
+import { lessonAttendanceKey } from "@/hooks/use-lesson-attendance";
+import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentStatus, type LessonAttendanceRow } from "@/lib/schools/fields";
 import { toClassLessonsPayload, type ClassLessonDraft } from "@/lib/schools/lessons";
 import { sameSchoolContent, schoolFormFromRow, toSaveSchoolArgs, type SaveSchoolArgs } from "@/lib/schools/school-form";
 
@@ -221,5 +224,73 @@ export function useSetEnrollmentStatus() {
       .abortSignal(signal);
     if (error) throw error;
     return data;
+  }, refreshAfterSchoolWrite);
+}
+
+// --- Chamada ---
+
+/**
+ * Grava a chamada de uma aula, só com os alunos que mudaram, tudo ou nada (ESC-15). Gravada, a tela já
+ * mostra as presenças enquanto a recarga não chega.
+ */
+export function useSaveAttendance() {
+  const queryClient = useQueryClient();
+  return useSchoolWrite(async ({ lessonId, entries }: { lessonId: string; entries: AttendanceEntry[] }, signal) => {
+    const { error } = await supabase
+      .rpc("save_attendance", { _class_lesson_id: lessonId, _entries: entries })
+      .abortSignal(signal);
+    if (error) throw error;
+    queryClient.setQueryData<LessonAttendanceRow[]>(lessonAttendanceKey(lessonId), (rows) => applyEntries(rows ?? [], entries));
+  }, refreshAfterSchoolWrite);
+}
+
+// --- Certificações ---
+
+/** A certificação igual a este pedido, se ela já foi gravada. */
+async function findGranted(request: GrantRequest, signal: AbortSignal): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("member_certifications_view")
+    .select("completed_on, notes, source")
+    .eq("member_id", request.memberId)
+    .eq("school_id", request.schoolId)
+    .abortSignal(signal)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.source === "manual" && data.completed_on === request.completedOn && data.notes === request.notes;
+}
+
+/**
+ * Concede a certificação manual (ESC-27). Se a tentativa anterior ficou sem resposta, procura antes o
+ * que ela pode ter gravado: a mesma certificação vale como concedida, e não como repetida.
+ */
+export function useGrantCertification() {
+  const unanswered = useRef(false);
+  return useSchoolWrite(async (request: GrantRequest, signal) => {
+    if (unanswered.current && (await findGranted(request, signal))) {
+      unanswered.current = false;
+      return;
+    }
+    unanswered.current = true;
+    const { error } = await supabase
+      .rpc("grant_certification", {
+        _member_id: request.memberId,
+        _school_id: request.schoolId,
+        _completed_on: request.completedOn,
+        ...(request.notes ? { _notes: request.notes } : {}),
+      })
+      .abortSignal(signal);
+    if (error) {
+      // Uma recusa do servidor é certa: nada foi gravado.
+      if (classifySchoolError(error).kind !== "connection") unanswered.current = false;
+      throw error;
+    }
+    unanswered.current = false;
+  }, refreshAfterSchoolWrite);
+}
+
+export function useRevokeCertification() {
+  return useSchoolWrite(async (certificationId: string, signal) => {
+    const { error } = await supabase.rpc("revoke_certification", { _certification_id: certificationId }).abortSignal(signal);
+    if (error) throw error;
   }, refreshAfterSchoolWrite);
 }

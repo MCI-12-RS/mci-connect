@@ -82,6 +82,13 @@ export function lessonProgressText(lesson: ClassLessonRow, students: number): st
   }
 }
 
+/** O estado da aula na Chamada (T9): a sem data já liberada conta como não lançada. */
+export function attendanceLessonText(lesson: ClassLessonRow, students: number): string {
+  if (lesson.has_attendance) return TEXTS.class.recorded(lesson.recorded_count ?? 0, students);
+  if (lesson.attendance_open === false) return TEXTS.attendance.notHappenedUntil(formatIsoDateBr(lesson.opens_on ?? ""));
+  return TEXTS.class.notRecorded;
+}
+
 /** A presença de um aluno numa aula; sem registro, "não lançada". */
 export type ShownLessonState = LessonState | "not_recorded";
 

@@ -110,3 +110,37 @@ export type EnrollmentRow = Pick<
   | "fallback_approved_on"
   | "search_text"
 >;
+
+export type AttendanceStatus = Database["public"]["Enums"]["school_attendance_status"];
+
+/** A presença gravada de cada aluno numa aula; a justificativa da própria linha vem nula. */
+export const LESSON_ATTENDANCE_SELECT = "enrollment_id, status, justification";
+
+export type LessonAttendanceRow = Pick<ViewRow<"school_attendance_view">, "enrollment_id" | "status" | "justification">;
+
+/** As "Escolas concluídas" de um membro; a observação e quem concedeu só vêm para o gestor. */
+export const CERTIFICATION_SELECT =
+  "id, member_id, school_id, source, completed_on, school_name, class_id, class_name, notes, revoke_fallback_class_name, revoke_fallback_approved_on";
+
+export type CertificationRow = Pick<
+  ViewRow<"member_certifications_view">,
+  | "id"
+  | "member_id"
+  | "school_id"
+  | "source"
+  | "completed_on"
+  | "school_name"
+  | "class_id"
+  | "class_name"
+  | "notes"
+  | "revoke_fallback_class_name"
+  | "revoke_fallback_approved_on"
+>;
+
+/** As turmas em que um membro é ou foi aluno, as que a pessoa vê. */
+export const MEMBER_CLASS_SELECT = "id, class_id, class_name, school_name, status, member_gender, class_start_date, class_end_date";
+
+export type MemberClassRow = Pick<
+  ViewRow<"school_enrollments_view">,
+  "id" | "class_id" | "class_name" | "school_name" | "status" | "member_gender" | "class_start_date" | "class_end_date"
+>;

@@ -99,6 +99,21 @@ export function readLessonParam(params: URLSearchParams): number | null {
   return /^[1-9]\d{0,2}$/.test(raw) ? Number(raw) : null;
 }
 
+/** A Chamada por aula ou a grade de todas as aulas (`view=grid`, T9). */
+export type AttendanceView = "lesson" | "grid";
+
+export function readAttendanceView(params: URLSearchParams): AttendanceView {
+  return params.get("view") === "grid" ? "grid" : "lesson";
+}
+
+/** Troca entre "Por aula" e "Grade", na mesma aula. */
+export function writeAttendanceView(params: URLSearchParams, view: AttendanceView): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.set("tab", "attendance");
+  setParam(next, "view", view === "grid" ? "grid" : null);
+  return next;
+}
+
 export type StudentFilter = "all" | EnrollmentStatus;
 
 export const STUDENT_FILTERS: readonly StudentFilter[] = ["all", "in_progress", "approved", "failed"];
