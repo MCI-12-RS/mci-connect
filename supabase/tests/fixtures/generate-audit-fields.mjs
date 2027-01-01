@@ -6,7 +6,7 @@
 //   node supabase/tests/fixtures/generate-audit-fields.mjs --stdout  # só imprime
 //
 // Um teste do Vitest (src/test/audit-fields-sync.test.ts) falha se o SQL gravado ficar diferente do
-// que esta saída produz, ou se o JSON divergir da carga da migration e205_02_schema.
+// que esta saída produz, ou se o JSON divergir da carga das migrations e205_02_schema e esc01_03_audit.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,7 +71,7 @@ export function generate(d) {
 -- (um teste do Vitest falha se este arquivo ficar desatualizado).
 --
 -- E2.05 (PR 1), DT-06: a lista única de campos (private.audit_fields) igual ao JSON; o teste de
--- classificação (toda coluna das seis tabelas é dado ou está na lista de "não é dado"); o UPDATE OF
+-- classificação (toda coluna das tabelas auditadas é dado ou está na lista de "não é dado"); o UPDATE OF
 -- dos triggers igual à lista (risco 2). Spec: docs/specs/e2-05-auditoria-autor.md, RN-04, RN-13 c,
 -- RN-20 b. Rodar com: supabase test db
 BEGIN;

@@ -4,12 +4,12 @@
 -- (um teste do Vitest falha se este arquivo ficar desatualizado).
 --
 -- E2.05 (PR 1), DT-06: a lista única de campos (private.audit_fields) igual ao JSON; o teste de
--- classificação (toda coluna das seis tabelas é dado ou está na lista de "não é dado"); o UPDATE OF
+-- classificação (toda coluna das tabelas auditadas é dado ou está na lista de "não é dado"); o UPDATE OF
 -- dos triggers igual à lista (risco 2). Spec: docs/specs/e2-05-auditoria-autor.md, RN-04, RN-13 c,
 -- RN-20 b. Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(20);
+SELECT plan(46);
 
 SELECT results_eq(
   $$ SELECT entity::text, field, show_values, value_type, position::int FROM private.audit_fields ORDER BY entity::text, position $$,
@@ -63,7 +63,31 @@ SELECT results_eq(
     ('cell_report', 'observations', false, 'text', 8),
     ('cell_report', 'visitors', false, 'text_list', 9),
     ('role', 'name', true, 'text', 1),
-    ('role', 'description', false, 'text', 2)
+    ('role', 'description', false, 'text', 2),
+    ('school', 'name', true, 'text', 1),
+    ('school', 'description', false, 'text', 2),
+    ('school', 'primary_color', true, 'text', 3),
+    ('school', 'secondary_color', true, 'text', 4),
+    ('school', 'is_active', true, 'boolean', 5),
+    ('school_class', 'school_id', true, 'school', 1),
+    ('school_class', 'name', true, 'text', 2),
+    ('school_class', 'start_date', true, 'date', 3),
+    ('school_class', 'end_date', true, 'date', 4),
+    ('school_class', 'meeting_day', true, 'text', 5),
+    ('school_class', 'meeting_time', true, 'time', 6),
+    ('school_class', 'location', true, 'text', 7),
+    ('school_class', 'materials', false, 'text', 8),
+    ('school_class', 'closed_at', false, 'date', 9),
+    ('school_enrollment', 'class_id', true, 'school_class', 1),
+    ('school_enrollment', 'member_id', true, 'member', 2),
+    ('school_enrollment', 'status', true, 'text', 3),
+    ('school_enrollment', 'status_reason', true, 'text', 4),
+    ('member_certification', 'member_id', true, 'member', 1),
+    ('member_certification', 'school_id', true, 'school', 2),
+    ('member_certification', 'source', true, 'text', 3),
+    ('member_certification', 'enrollment_id', true, 'school_enrollment', 4),
+    ('member_certification', 'completed_on', true, 'date', 5),
+    ('member_certification', 'notes', false, 'text', 6)
   ) v (entity, field, show_values, value_type, position) ORDER BY entity, position $$,
   'DT-06: private.audit_fields é igual ao JSON (campo, valor, tipo e ordem)');
 
@@ -174,6 +198,164 @@ SELECT is(
                        AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
   NULL,
   'classificação: as duas listas de role_permissions só citam colunas que existem');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.schools'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['name', 'description', 'primary_color', 'secondary_color', 'is_active', 'id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[])),
+  NULL,
+  'classificação: toda coluna de schools está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['name', 'description', 'primary_color', 'secondary_color', 'is_active', 'id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.schools'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de schools só citam colunas que existem');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.schools'::regclass AND t.tgname = 'zz_stamp_authorship'),
+  ARRAY['created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'description', 'is_active', 'name', 'primary_color', 'secondary_color', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy']::text[],
+  'DT-05: o UPDATE OF do zz_stamp_authorship de schools é a lista mais as colunas de autoria e de exclusão');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.schools'::regclass AND t.tgname = 'aa_audit_record'),
+  ARRAY['deleted_at', 'description', 'is_active', 'name', 'primary_color', 'secondary_color']::text[],
+  'DT-06: o UPDATE OF do aa_audit_record de schools é a lista mais deleted_at');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_classes'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['school_id', 'name', 'start_date', 'end_date', 'meeting_day', 'meeting_time', 'location', 'materials', 'closed_at', 'id', 'closed_by', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[])),
+  NULL,
+  'classificação: toda coluna de school_classes está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['school_id', 'name', 'start_date', 'end_date', 'meeting_day', 'meeting_time', 'location', 'materials', 'closed_at', 'id', 'closed_by', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_classes'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_classes só citam colunas que existem');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.school_classes'::regclass AND t.tgname = 'zz_stamp_authorship'),
+  ARRAY['closed_at', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'end_date', 'location', 'materials', 'meeting_day', 'meeting_time', 'name', 'school_id', 'start_date', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy']::text[],
+  'DT-05: o UPDATE OF do zz_stamp_authorship de school_classes é a lista mais as colunas de autoria e de exclusão');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.school_classes'::regclass AND t.tgname = 'aa_audit_record'),
+  ARRAY['closed_at', 'deleted_at', 'end_date', 'location', 'materials', 'meeting_day', 'meeting_time', 'name', 'school_id', 'start_date']::text[],
+  'DT-06: o UPDATE OF do aa_audit_record de school_classes é a lista mais deleted_at');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_enrollments'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['class_id', 'member_id', 'status', 'status_reason', 'id', 'school_id', 'status_changed_at', 'status_changed_by', 'approved_on', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[])),
+  NULL,
+  'classificação: toda coluna de school_enrollments está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['class_id', 'member_id', 'status', 'status_reason', 'id', 'school_id', 'status_changed_at', 'status_changed_by', 'approved_on', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_enrollments'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_enrollments só citam colunas que existem');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.school_enrollments'::regclass AND t.tgname = 'zz_stamp_authorship'),
+  ARRAY['class_id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'member_id', 'status', 'status_reason', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy']::text[],
+  'DT-05: o UPDATE OF do zz_stamp_authorship de school_enrollments é a lista mais as colunas de autoria e de exclusão');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.school_enrollments'::regclass AND t.tgname = 'aa_audit_record'),
+  ARRAY['class_id', 'deleted_at', 'member_id', 'status', 'status_reason']::text[],
+  'DT-06: o UPDATE OF do aa_audit_record de school_enrollments é a lista mais deleted_at');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.member_certifications'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['member_id', 'school_id', 'source', 'enrollment_id', 'completed_on', 'notes', 'id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[])),
+  NULL,
+  'classificação: toda coluna de member_certifications está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['member_id', 'school_id', 'source', 'enrollment_id', 'completed_on', 'notes', 'id', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.member_certifications'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de member_certifications só citam colunas que existem');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.member_certifications'::regclass AND t.tgname = 'zz_stamp_authorship'),
+  ARRAY['completed_on', 'created_at', 'created_by', 'created_by_kind', 'created_by_legacy', 'deleted_at', 'deleted_by', 'deleted_by_kind', 'deleted_by_legacy', 'enrollment_id', 'member_id', 'notes', 'school_id', 'source', 'updated_at', 'updated_by', 'updated_by_kind', 'updated_by_legacy']::text[],
+  'DT-05: o UPDATE OF do zz_stamp_authorship de member_certifications é a lista mais as colunas de autoria e de exclusão');
+
+SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.member_certifications'::regclass AND t.tgname = 'aa_audit_record'),
+  ARRAY['completed_on', 'deleted_at', 'enrollment_id', 'member_id', 'notes', 'school_id', 'source']::text[],
+  'DT-06: o UPDATE OF do aa_audit_record de member_certifications é a lista mais deleted_at');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_lessons'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['school_id', 'position', 'title']::text[])),
+  NULL,
+  'classificação: toda coluna de school_lessons está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['school_id', 'position', 'title']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_lessons'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_lessons só citam colunas que existem');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_prerequisites'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['school_id', 'required_school_id', 'created_at']::text[])),
+  NULL,
+  'classificação: toda coluna de school_prerequisites está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['school_id', 'required_school_id', 'created_at']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_prerequisites'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_prerequisites só citam colunas que existem');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_class_teachers'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['class_id', 'member_id', 'created_at']::text[])),
+  NULL,
+  'classificação: toda coluna de school_class_teachers está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['class_id', 'member_id', 'created_at']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_class_teachers'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_class_teachers só citam colunas que existem');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_class_lessons'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['id', 'class_id', 'position', 'title', 'lesson_date']::text[])),
+  NULL,
+  'classificação: toda coluna de school_class_lessons está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['id', 'class_id', 'position', 'title', 'lesson_date']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_class_lessons'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_class_lessons só citam colunas que existem');
+
+SELECT is(
+  (SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_attribute a
+    WHERE a.attrelid = 'public.school_attendance'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attname::text <> ALL (ARRAY['enrollment_id', 'class_lesson_id', 'class_id', 'status', 'justification', 'recorded_at', 'recorded_by']::text[])),
+  NULL,
+  'classificação: toda coluna de school_attendance está na lista de campos ou na de "não é dado"');
+
+SELECT is(
+  (SELECT array_agg(c ORDER BY c) FROM unnest(ARRAY['enrollment_id', 'class_lesson_id', 'class_id', 'status', 'justification', 'recorded_at', 'recorded_by']::text[]) c
+    WHERE NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.school_attendance'::regclass
+                       AND a.attname::text = c AND a.attnum > 0 AND NOT a.attisdropped)),
+  NULL,
+  'classificação: as duas listas de school_attendance só citam colunas que existem');
 
 SELECT is((SELECT array_agg(a.attname::text ORDER BY a.attname::text) FROM pg_trigger t JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[]) WHERE t.tgrelid = 'public.roles'::regclass AND t.tgname = 'aa_audit_role'),
   ARRAY['description', 'is_default', 'name']::text[],

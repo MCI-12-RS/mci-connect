@@ -230,9 +230,14 @@ SELECT is(
     WHERE NOT tgisinternal AND tgname IN ('zz_stamp_authorship', 'aa_audit_record', 'aa_audit_participant', 'aa_audit_role',
                                           'zz_audit_role_delete', 'aa_audit_role_permission')),
   ARRAY['cell_report_participants.aa_audit_participant', 'cell_reports.aa_audit_record', 'cell_reports.zz_stamp_authorship',
-        'cells.aa_audit_record', 'cells.zz_stamp_authorship', 'members.aa_audit_record', 'members.zz_stamp_authorship',
-        'role_permissions.aa_audit_role_permission', 'roles.aa_audit_role', 'roles.zz_audit_role_delete'],
-  'os triggers novos nas seis tabelas');
+        'cells.aa_audit_record', 'cells.zz_stamp_authorship',
+        'member_certifications.aa_audit_record', 'member_certifications.zz_stamp_authorship',
+        'members.aa_audit_record', 'members.zz_stamp_authorship',
+        'role_permissions.aa_audit_role_permission', 'roles.aa_audit_role', 'roles.zz_audit_role_delete',
+        'school_classes.aa_audit_record', 'school_classes.zz_stamp_authorship',
+        'school_enrollments.aa_audit_record', 'school_enrollments.zz_stamp_authorship',
+        'schools.aa_audit_record', 'schools.zz_stamp_authorship'],
+  'os triggers novos nas seis tabelas, e nas quatro de Escolas com autoria (ESC.01)');
 SELECT is(
   (SELECT array_agg(c.relname::text ORDER BY c.relname) FROM pg_class c
     WHERE c.relname IN ('members', 'cells', 'cell_reports') AND c.relnamespace = 'public'::regnamespace
