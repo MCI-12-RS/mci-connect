@@ -617,7 +617,7 @@ BEGIN
              ('member_not_found', 'Membro não encontrado.', m.id IS NULL),
              ('member_inactive', 'Este membro está inativo.',
               m.id IS NOT NULL AND m.is_active IS NOT TRUE AND t.id <> ALL (_current)),
-             ('student_of_class', 'Esta pessoa é aluno(a) desta turma e não pode ser professor(a) dela.',
+             ('student_of_class', 'Este membro é aluno desta turma e não pode ser professor dela.',
               m.id IS NOT NULL AND EXISTS (SELECT 1 FROM public.school_enrollments e
                                             WHERE e.class_id = _cid AND e.member_id = t.id AND e.deleted_at IS NULL))
            ) x (code, message, applies)

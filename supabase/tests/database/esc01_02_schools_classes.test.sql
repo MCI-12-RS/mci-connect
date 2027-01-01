@@ -5,7 +5,7 @@
 -- Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(175);
+SELECT plan(176);
 
 -- Ids fixos: m = membros (e contas, com o mesmo id), x = registros de Escolas.
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -204,6 +204,7 @@ SELECT is(pg_temp.res(2, pg_temp.class(pg_temp.x('A1')::text, pg_temp.x('A'), '2
 -- Professores (ESC-09, ESC-33)
 SELECT is(pg_temp.res(2, format('SELECT public.enroll_members(%L, %L)', pg_temp.x('A1'), pg_temp.ms(4))), 'ok', 'Bruno é aluno');
 SELECT is(pg_temp.res(2, pg_temp.class(pg_temp.x('A1')::text, pg_temp.x('A'), '2026.1', pg_temp.ms(3, 4))), 'batch/teacher_ids:student_of_class', 'ESC-09: aluno não vira professor');
+SELECT is(pg_temp.api(2, pg_temp.class(pg_temp.x('A1')::text, pg_temp.x('A'), '2026.1', pg_temp.ms(4))) ->> 'msg', 'Este membro é aluno desta turma e não pode ser professor dela.', 'com a mensagem do spec');
 SELECT is(pg_temp.res(2, pg_temp.class(pg_temp.x('A1')::text, pg_temp.x('A'), '2026.1', pg_temp.ms(3, 13))), 'ok', 'Hugo entra');
 UPDATE public.members SET is_active = false WHERE id = pg_temp.m(13);
 SELECT is(pg_temp.res(2, pg_temp.class(pg_temp.x('A1')::text, pg_temp.x('A'), '2026.1', pg_temp.ms(3, 13))), 'ok', 'quem ficou inativo continua professor');
