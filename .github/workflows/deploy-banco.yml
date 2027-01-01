@@ -52,7 +52,7 @@ permissions:
 env:
   SUPABASE_CLI_VERSION: 2.58.5
   # Lista explícita de funções publicadas.
-  EDGE_FUNCTIONS: create-user-admin sign-in change-own-password
+  EDGE_FUNCTIONS: create-user-admin sign-in change-own-password consolidation-conclude
   # Funções apagadas do projeto a cada execução (E1.04, RN-16). Tirar uma função
   # de EDGE_FUNCTIONS não apaga a versão publicada, e um rollback do app não a
   # publica de novo. get-user-email saiu porque foi substituída pela sign-in;

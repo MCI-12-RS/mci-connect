@@ -6,7 +6,8 @@
 //   node supabase/tests/fixtures/generate-audit-fields.mjs --stdout  # só imprime
 //
 // Um teste do Vitest (src/test/audit-fields-sync.test.ts) falha se o SQL gravado ficar diferente do
-// que esta saída produz, ou se o JSON divergir da carga das migrations e205_02_schema e esc01_03_audit.
+// que esta saída produz, ou se o JSON divergir da carga das migrations e205_02_schema, esc01_03_audit e
+// con01_02_members.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
