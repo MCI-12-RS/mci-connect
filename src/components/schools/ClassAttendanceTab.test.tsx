@@ -1,0 +1,239 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable } from "@/test/fake-supabase";
+import { classRow, enrollmentRow, lessonRow } from "@/test/schools-fixture";
+import { requestLeave } from "@/lib/navigation/leave-guard";
+import { attendanceDraftKey } from "@/lib/schools/attendance-drafts";
+import type { ClassDetailRow, EnrollmentRow, LessonAttendanceRow } from "@/lib/schools/fields";
+import type { AttendanceView } from "@/lib/schools/filters";
+import { ClassAttendanceTab } from "./ClassAttendanceTab";
+
+// A Chamada (T9) com respostas simuladas.
+
+vi.mock("@/integrations/supabase/client", async () => {
+  const { fakeSupabase } = await import("@/test/fake-supabase");
+  return { supabase: fakeSupabase };
+});
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ access: { permissions: [] }, user: { id: "u1" } }) }));
+vi.mock("@/lib/auth/session-check", () => ({ requestSessionCheck: vi.fn(), requestGate: vi.fn() }));
+
+const LESSONS = [
+  lessonRow(1, { lesson_date: "2027-02-03", has_attendance: true, recorded_count: 1 }),
+  lessonRow(2, { lesson_date: "2027-03-20", opens_on: "2027-03-20", attendance_open: false }),
+];
+const ALINE = enrollmentRow("e1", "Aline Moraes", { lesson_states: ["present", null] });
+const LEO = enrollmentRow("e2", "Leo Nunes", { lesson_states: [null, null] });
+const EU = enrollmentRow("e3", "Eu Mesmo", { is_self: true, lesson_states: ["absent_justified", null] });
+const KEY = attendanceDraftKey("u1", "lesson-1");
+const originalWidth = window.innerWidth;
+const setWidth = (width: number) => Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+
+interface Setup {
+  schoolClass?: Partial<ClassDetailRow>;
+  students?: EnrollmentRow[];
+  rows?: LessonAttendanceRow[];
+  view?: AttendanceView;
+}
+
+function renderTab({ schoolClass = {}, students = [ALINE, LEO, EU], rows = [{ enrollment_id: "e1", status: "present", justification: null }], view = "lesson" }: Setup = {}) {
+  for (let times = 0; times < 4; times += 1) {
+    respondToTable("school_enrollments_view", { data: students });
+    respondToTable("school_attendance_view", { data: rows });
+  }
+  respondToRpc("server_weeks", { data: [{ today: "2027-02-10", week_start: "2027-02-07" }] });
+  const Harness = () => {
+    const [lesson, setLesson] = useState<number | null>(null);
+    const [shown, setShown] = useState(view);
+    return (
+      <ClassAttendanceTab
+        schoolClass={classRow(schoolClass)}
+        lessons={LESSONS}
+        lessonsFailed={false}
+        onRetryLessons={() => {}}
+        lesson={lesson}
+        onLessonChange={(next) => {
+          setLesson(next);
+          setShown("lesson");
+        }}
+        view={shown}
+        onViewChange={setShown}
+        canEnroll
+      />
+    );
+  };
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Harness />
+    </QueryClientProvider>,
+  );
+}
+
+const group = (name: string) => screen.getByRole("group", { name: `Presença de ${name}` });
+const option = (name: string, label: string) => within(group(name)).getByRole("button", { name: label });
+const ready = () => screen.findByRole("group", { name: "Presença de Leo Nunes" });
+const saves = () => fakeRpcs().filter((call) => call.fn === "save_attendance");
+const saveButton = () => screen.getByRole("button", { name: "Salvar chamada da aula 1" });
+
+beforeEach(() => {
+  resetFakeSupabase();
+  localStorage.clear();
+  toast.mockClear();
+  setWidth(390);
+});
+afterEach(() => setWidth(originalWidth));
+
+describe("marcar e salvar", () => {
+  it("envia só quem mudou, numa chamada, e continua na aula", async () => {
+    renderTab();
+    await ready();
+    expect(screen.getByRole("status")).toHaveTextContent("Presentes 1 · Ausentes 0 · Reposição 0 · Não lançadas 2");
+    fireEvent.click(option("Leo Nunes", "Ausente"));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar justificativa de Leo Nunes" }));
+    const justification = screen.getByRole("textbox", { name: "Justificativa de Leo Nunes (opcional)" });
+    await waitFor(() => expect(justification).toHaveFocus());
+    fireEvent.change(justification, { target: { value: "Plantão" } });
+    expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+    respondToRpc("save_attendance", { data: 1 });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+    expect(saves().map((call) => call.args)).toEqual([
+      { _class_lesson_id: "lesson-1", _entries: [{ enrollment_id: "e2", status: "absent", justification: "Plantão" }] },
+    ]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(screen.getByText("Aula 1 de 2")).toBeInTheDocument();
+  });
+
+  it("a própria linha só mostra a presença, e 'Marcar todos' não a toca (UX-EE-31)", async () => {
+    renderTab();
+    await ready();
+    expect(screen.queryByRole("group", { name: "Presença de Eu Mesmo" })).not.toBeInTheDocument();
+    expect(screen.getByText("Outro gestor ou o professor lança a sua presença.")).toBeInTheDocument();
+    expect(screen.getByText("Ausente (justificada)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar todos como presentes" }));
+    expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+  });
+
+  it("a queda de conexão mantém as marcações, e a nova tentativa confere antes o que já foi gravado", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    respondToRpc("save_attendance", { error: { code: "", message: "Failed to fetch" } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a chamada. Nada foi gravado.");
+    expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    respondToRpc("save_attendance", { data: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Chamada da aula 1 salva." }));
+    expect(saves()).toHaveLength(2);
+  });
+
+  it("a recusa da regra aparece com a mensagem do servidor", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    respondToRpc("save_attendance", {
+      error: { code: "22023", message: "Esta turma está encerrada.", hint: "app_error", details: JSON.stringify({ code: "class_closed" }) },
+    });
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esta turma está encerrada.");
+  });
+});
+
+describe("rascunho", () => {
+  it("oferece o guardado, recupera junto do que já foi marcado e apaga ao descartar", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "" } } }));
+    renderTab();
+    await ready();
+    expect(screen.getByText(/^Há uma chamada não salva desta aula, de \d\d\/\d\d às \d\d:\d\d\.$/)).toBeInTheDocument();
+    fireEvent.click(option("Aline Moraes", "Ausente"));
+    // Antes da decisão, os dois continuam guardados.
+    expect(Object.keys(JSON.parse(localStorage.getItem(KEY) ?? "{}").marks).sort()).toEqual(["e1", "e2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Recuperar" }));
+    expect(option("Leo Nunes", "Reposição")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("2 alterações não salvas")).toBeInTheDocument();
+  });
+
+  it("o que já está gravado não é oferecido e sai do aparelho", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e1: { status: "present", justification: "" } } }));
+    renderTab();
+    await ready();
+    expect(screen.queryByRole("button", { name: "Recuperar" })).not.toBeInTheDocument();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("descartar o guardado o apaga", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ savedAt: Date.now(), marks: { e2: { status: "makeup", justification: "" } } }));
+    renderTab();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(option("Leo Nunes", "Reposição")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("sair com alterações", () => {
+  it("trocar de aula pergunta; 'Continuar editando' fica e 'Descartar alterações' segue", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(option("Leo Nunes", "Presente"));
+    fireEvent.click(screen.getByRole("button", { name: "Aula seguinte" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Descartar as alterações da aula 1?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continuar editando" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(option("Leo Nunes", "Presente")).toHaveAttribute("aria-pressed", "true");
+    const leave = vi.fn();
+    act(() => requestLeave(leave));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Descartar alterações" }));
+    expect(leave).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    // Sem alterações, sai direto.
+    act(() => requestLeave(leave));
+    expect(leave).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("estados", () => {
+  it("a aula que ainda não aconteceu não tem controles nem rodapé (ESC-17)", async () => {
+    renderTab();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Aula seguinte" }));
+    expect(await screen.findByText(/A chamada libera em 20\/03\/2027\.$/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Presença de/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Salvar a chamada" })).not.toBeInTheDocument();
+  });
+
+  it("a turma encerrada é só para consulta", async () => {
+    renderTab({ schoolClass: { is_closed: true } });
+    expect(await screen.findByText("Aline Moraes")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Presença de/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/lança a sua presença/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Salvar a chamada" })).not.toBeInTheDocument();
+  });
+
+  it("sem alunos, oferece a matrícula", async () => {
+    renderTab({ students: [] });
+    expect(await screen.findByText("Esta turma ainda não tem alunos.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Matricular alunos" })).toBeInTheDocument();
+  });
+
+  it("a grade só existe a partir de 768 px; a célula abre a aula com o foco no aluno", async () => {
+    const { unmount } = renderTab({ view: "grid" });
+    await ready();
+    expect(screen.queryByRole("region", { name: "Grade de presenças" })).not.toBeInTheDocument();
+    unmount();
+    setWidth(1280);
+    resetFakeSupabase();
+    renderTab({ view: "grid" });
+    const grid = await screen.findByRole("region", { name: "Grade de presenças" });
+    expect(within(grid).getByRole("button", { name: "Eu Mesmo, aula 1: Ausente (justificada)" })).toHaveTextContent("AJ");
+    fireEvent.click(within(grid).getByRole("button", { name: "Leo Nunes, aula 1: Não lançada" }));
+    await ready();
+    await waitFor(() => expect(option("Leo Nunes", "Presente")).toHaveFocus());
+  });
+});

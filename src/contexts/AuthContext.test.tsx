@@ -140,6 +140,21 @@ describe("AuthContext: fim da sessão do membro excluído (E2.01, RN-14, DT-20)"
     expect(toasts.sonnerDismiss).toHaveBeenCalledWith();
   });
 
+  it("sair apaga as marcações da Chamada guardadas no aparelho; a sessão que cai as mantém (ESC.02, AQ-12)", async () => {
+    const draft = "mci:attendance-draft:u1:l1";
+    localStorage.setItem(draft, "{}");
+    renderApp();
+    await screen.findByRole("button", { name: "Sair" });
+    await act(async () => {
+      mock.state.listener?.("SIGNED_OUT", null);
+    });
+    expect(localStorage.getItem(draft)).toBe("{}");
+
+    renderApp();
+    (await screen.findByRole("button", { name: "Sair" })).click();
+    await waitFor(() => expect(localStorage.getItem(draft)).toBeNull());
+  });
+
   it("queda de conexão não encerra a sessão", async () => {
     renderApp();
     await screen.findByRole("button", { name: "Sair" });

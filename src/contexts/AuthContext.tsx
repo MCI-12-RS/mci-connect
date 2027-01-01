@@ -9,6 +9,7 @@ import { SERVER_ERROR, type SignInOutcome } from "@/lib/auth/sign-in-result";
 import { shouldEndSession } from "@/lib/auth/session";
 import { isFocusCheckDue, setGateHandler, setSessionCheckHandler, singleFlight } from "@/lib/auth/session-check";
 import { gateCode, type GateCode } from "@/lib/errors";
+import { clearAttendanceDrafts, localStore } from "@/lib/schools/attendance-drafts";
 import { requestSignIn } from "@/services/auth/sign-in";
 import { refreshAccess, useAccessQuery } from "@/hooks/use-access";
 import { hasPermission as accessHasPermission, type Access } from "@/lib/access/access";
@@ -202,6 +203,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!signOutRequestedRef.current) {
             setSessionEnded(true);
             dismissOpenToasts();
+          } else {
+            // Quem sai não deixa marcações da Chamada no aparelho (ESC.02, AQ-12).
+            clearAttendanceDrafts(localStore());
           }
           signOutRequestedRef.current = false;
           endingRef.current = false;

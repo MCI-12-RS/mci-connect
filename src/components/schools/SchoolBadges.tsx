@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, CircleDot, Clock, FileText, Lock, Minus, PauseCircle, RotateCcw, X, XCircle, type LucideIcon } from "lucide-react";
+import { Check, CheckCircle2, CircleDot, Clock, FileText, Lock, Minus, PauseCircle, RotateCcw, PenLine, X, XCircle, type LucideIcon } from "lucide-react";
 import StatusBadge, { type StatusTone } from "@/components/StatusBadge";
 import type { EnrollmentStatus } from "@/lib/schools/fields";
 import { inflectedGender, type ShownLessonState } from "@/lib/schools/labels";
@@ -73,6 +73,15 @@ export function InactiveStudentBadge({ gender }: { gender: string | null }) {
   return (
     <StatusBadge tone="muted" icon={PauseCircle}>
       {SCHOOLS_TEXTS.students.inactive[inflectedGender(gender)]}
+    </StatusBadge>
+  );
+}
+
+/** A certificação concedida pelo gestor, sem turma (T13). */
+export function ManualCertificationBadge() {
+  return (
+    <StatusBadge tone="muted" icon={PenLine}>
+      {SCHOOLS_TEXTS.memberSchools.manual}
     </StatusBadge>
   );
 }

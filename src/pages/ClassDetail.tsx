@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
+import { FROM_DETAIL_STATE, rememberOpened } from "@/hooks/use-list-return-focus";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useClassLessons, useClassStudents, useSchoolClass } from "@/hooks/use-school-classes";
 import { useServerWeeks } from "@/hooks/use-server-weeks";
@@ -28,15 +29,18 @@ import { canSeeRoute } from "@/lib/access/access";
 import { cameFromList } from "@/lib/cells/detail";
 import { formatSpDate } from "@/lib/dates/sao-paulo";
 import { isUuid } from "@/lib/ids";
+import { requestLeave } from "@/lib/navigation/leave-guard";
 import { refreshAfterClassWrite } from "@/lib/query-refresh";
 import type { ClassDetailRow } from "@/lib/schools/fields";
 import {
   CLASSES_PATH,
   classPath,
+  readAttendanceView,
   readClassTab,
   readLessonParam,
   readStudentFilter,
   schoolPath,
+  writeAttendanceView,
   writeClassTab,
   type ClassTab,
   type StudentFilter,
@@ -77,7 +81,9 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
   const [dialog, setDialog] = useState<ClassDialog | null>(null);
   const open = (next: ClassDialog) => (opener: HTMLElement | null) => {
     returnFocus.setOpener(opener);
-    setDialog(next);
+    // Encerrar e excluir tiram a Chamada da tela: as marcações não salvas vêm antes.
+    if (next === "close" || next === "delete") requestLeave(() => setDialog(next));
+    else setDialog(next);
   };
   const close = () => setDialog(null);
   const showTab = (next: ClassTab, extra?: { lesson?: number; status?: StudentFilter }) =>
@@ -140,7 +146,7 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         value={tab}
         onValueChange={(value) => {
           const next = TABS.find((option) => option === value);
-          if (next) showTab(next);
+          if (next) requestLeave(() => showTab(next));
         }}
       >
         <TabsList aria-label={TEXTS.tabsLabel} className="grid h-auto w-full grid-cols-3 sm:max-w-md">
@@ -180,8 +186,13 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
           <ClassAttendanceTab
             schoolClass={schoolClass}
             lessons={lessons.data}
+            lessonsFailed={lessons.isError}
+            onRetryLessons={() => void lessons.refetch()}
             lesson={readLessonParam(params)}
             onLessonChange={(lesson) => showTab("attendance", { lesson })}
+            view={readAttendanceView(params)}
+            onViewChange={(view) => update((current) => writeAttendanceView(current, view))}
+            canEnroll={canChange}
           />
         </TabsContent>
       </Tabs>
@@ -230,12 +241,16 @@ const ClassDetail = () => {
   else if (!valid || query.data === null) view = "not_found";
   else if (query.isError) view = "error";
   const headingRef = useHeadingFocus(view);
+  const found = view === "ready";
+  useEffect(() => {
+    if (found) rememberOpened("classes", id);
+  }, [found, id]);
 
   const afterDeleted = () => {
     setLeaving(true);
     queryClient.removeQueries({ queryKey: ["school_classes", "list"] });
     if (cameFromList(location.state)) navigate(-1);
-    else navigate(CLASSES_PATH);
+    else navigate(CLASSES_PATH, { state: FROM_DETAIL_STATE });
     void refreshAfterClassWrite(queryClient);
   };
 
