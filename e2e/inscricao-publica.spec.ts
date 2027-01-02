@@ -4,7 +4,7 @@ import { expectNoHorizontalScroll } from "./escolas-support";
 import { e2eEnv, lit, sql, type E2EEnv } from "./exclusao-support";
 import * as I from "./inscricao-support";
 
-// A página pública e a inscrição sem login na stack local (INS.03, T2P, T14 e T16): UX-EE-18, 36 a 42 e 46.
+// A página pública e a inscrição sem login na stack local (INS.03, T2P, T14 e T16): UX-EE-06, 07, 18, 36 a 42 e 46.
 // Em série: os testes usam o que os anteriores gravaram. Rode com --workers=1.
 
 test.describe.configure({ mode: "serial" });
@@ -133,20 +133,46 @@ test("UX-EE-37: cadastro encontrado mostra só o primeiro nome e usa o que já e
   expect(sql(env, `SELECT count(*) FROM public.members WHERE public.normalize_digits(cpf) = ${lit(I.RUTE.cpf)}`)).toBe("1");
 });
 
-test("UX-EE-18: celular de outro cadastro volta ao campo, sem dizer de quem é", async ({ page }) => {
+test("UX-EE-18 e 42: celular ou e-mail de outro cadastro é recusado no campo, sem dizer de quem é, e nada é criado", async ({ page }) => {
+  const counts = () =>
+    sql(env, "SELECT (SELECT count(*) FROM public.members), (SELECT count(*) FROM public.registrations), (SELECT count(*) FROM public.receipts)");
+  const before = counts();
   await page.goto(`${I.eventPath(I.EVENT)}?step=identify`);
   await I.identify(page, { cpf: I.cpf(51), birthDate: "1999-02-03" });
   await I.fillFirstTime(page, { name: "Olga Inscrita Ramos", mobile: I.RUTE.mobile });
-  await I.acceptAndConfirm(page);
-  await expect(I.heading(page, "Seus dados")).toBeVisible();
-  await expect(page.getByLabel("Celular *")).toBeFocused();
-  await expect(page.getByLabel("Celular *")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.locator("main")).toContainText("já está em uso em outro cadastro");
-  await expect(page.locator("main")).not.toContainText("Rute");
-  await expect(page.getByLabel("Nome completo *")).toHaveValue("Olga Inscrita Ramos");
+
+  const refusedAt = async (label: string) => {
+    await I.acceptAndConfirm(page);
+    await expect(I.heading(page, "Seus dados")).toBeVisible();
+    await expect(page.getByLabel(label)).toBeFocused();
+    await expect(page.getByLabel(label)).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("main")).toContainText("já está em uso em outro cadastro");
+    await expect(page.locator("main")).not.toContainText("Rute");
+    await expect(page.getByLabel("Nome completo *")).toHaveValue("Olga Inscrita Ramos");
+    expect(counts()).toBe(before);
+  };
+  await refusedAt("Celular *");
+
+  await page.getByLabel("Celular *").fill("51920530051");
+  await page.getByLabel("E-mail").fill(I.RUTE.email);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(I.heading(page, "Revisão")).toBeVisible();
+  await refusedAt("E-mail");
 });
 
-test("INS-25: data diferente, cadastro sem data e excluído dão a mesma tela", async ({ page }) => {
+test("UX-EE-38: reconhecido mostra só o primeiro nome; os três casos de recusa têm a mesma tela", async ({ page }) => {
+  const reopen = async (person: { cpf: string; birthDate: string }) => {
+    await page.goto(I.eventPath(I.EVENT));
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(`${I.eventPath(I.EVENT)}?step=identify`);
+    await I.identify(page, person);
+  };
+  await reopen(I.IVO);
+  await expect(I.heading(page, "Olá, Ivo!")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Inscrito|Melo|1985|735/);
+
+  const members = () => sql(env, "SELECT count(*) FROM public.members");
+  const before = members();
   const people = [
     { cpf: I.RUTE.cpf, birthDate: "1995-06-21" },
     { cpf: I.EDU.cpf, birthDate: "1990-01-01" },
@@ -154,19 +180,64 @@ test("INS-25: data diferente, cadastro sem data e excluído dão a mesma tela", 
   ];
   const screens: string[] = [];
   for (const [index, person] of people.entries()) {
-    await page.goto(I.eventPath(I.EVENT));
-    await page.evaluate(() => sessionStorage.clear());
-    await page.goto(`${I.eventPath(I.EVENT)}?step=identify`);
-    await I.identify(page, person);
+    await reopen(person);
     await I.fillFirstTime(page, { name: "Pessoa Inscrita Teste", mobile: `5192053007${index}` });
     await I.acceptAndConfirm(page);
     await expect(I.heading(page, "Não foi possível continuar")).toBeVisible();
     screens.push(await page.locator("main").innerText());
   }
   expect(new Set(screens).size).toBe(1);
+  expect(members()).toBe(before);
 });
 
-test("muitas consultas do mesmo CPF: bloqueia e diz quanto esperar", async ({ page }) => {
+test("UX-EE-06 e 07: nenhum passo rola na horizontal, e a ação principal aparece sem rolar", async ({ page }) => {
+  for (const viewport of I.SMALL_SCREENS) {
+    await page.setViewportSize(viewport);
+    const expectFits = async (action: string) => {
+      await expectNoHorizontalScroll(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(page.getByRole("button", { name: action })).toBeInViewport({ ratio: 1 });
+    };
+    for (const path of [I.eventPath(I.EVENT), I.classPath(I.APPROVAL_CLASS), I.eventPath(I.CANCELLED_EVENT)]) {
+      await page.goto(path);
+      await expect(page.getByRole("link", { name: "Consultar inscrição" })).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    }
+    await page.goto(`${I.eventPath(I.EVENT)}?step=identify`);
+    await expect(I.heading(page, "Quem é você?")).toBeVisible();
+    await expectFits("Continuar");
+    await I.identify(page, { cpf: I.cpf(52), birthDate: "1999-02-03" });
+    await expect(I.heading(page, "Seus dados")).toBeVisible();
+    await expectFits("Continuar");
+    await I.fillFirstTime(page, { name: "Maria Aparecida Inscrita do Nascimento Vasconcelos", mobile: "51920530052" });
+    await expectFits("Confirmar inscrição");
+  }
+});
+
+test("WCAG 2.4.11: o foco nunca fica sob o rodapé, nem com os erros", async ({ page }) => {
+  for (const viewport of I.SMALL_SCREENS) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${I.eventPath(I.EVENT)}?step=identify`);
+    await I.identify(page, { cpf: I.cpf(53), birthDate: "1999-02-03" });
+    await expect(I.heading(page, "Seus dados")).toBeVisible();
+    await page.getByLabel("É vinculado a uma célula?").click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByText(/^Confira os campos destacados/)).toBeVisible();
+    await I.expectFocusedFieldClear(page);
+    expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(6);
+
+    await page.getByLabel("É vinculado a uma célula?").click();
+    await I.fillFirstTime(page, { name: "Olga Inscrita Ramos", mobile: "51920530053" });
+    await page.getByRole("button", { name: "Confirmar inscrição" }).click();
+    // O erro do aceite aparece inteiro, com o foco na caixa.
+    await expect(page.getByRole("checkbox")).toBeFocused();
+    await expect(page.getByText("Para se inscrever, aceite o uso dos dados.")).toBeVisible();
+    await I.expectFocusedFieldClear(page);
+    expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("UX-EE-38: muitas consultas do mesmo CPF: bloqueia e diz quanto esperar", async ({ page }) => {
   await page.goto(`${I.eventPath(I.EVENT)}?step=check`);
   const person = { cpf: I.cpf(61), birthDate: "1990-01-01" };
   for (let i = 0; i < 4; i++) {

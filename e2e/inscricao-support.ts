@@ -24,7 +24,7 @@ export function cpf(n: number): string {
 
 export const PASTOR = { id: uuid(1), name: "Plinio Inscrito Pastor" };
 /** Membro com login e o cadastro completo; lidera a célula. */
-export const RUTE = { id: uuid(2), name: "Rute Inscrita Prado", cpf: cpf(1), birthDate: "1995-06-20", mobile: "51920530002" };
+export const RUTE = { id: uuid(2), name: "Rute Inscrita Prado", email: `rute${EMAIL_SUFFIX}`, cpf: cpf(1), birthDate: "1995-06-20", mobile: "51920530002" };
 /** Sem data de nascimento no cadastro. */
 export const EDU = { id: uuid(3), name: "Edu Inscrito Sousa", cpf: cpf(2) };
 /** Cadastro completo, sem login. */
@@ -186,3 +186,70 @@ export async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("menu-loading")).toHaveCount(0);
 }
+
+/**
+ * WCAG 2.4.11: percorre o passo com Tab, do título até o botão do rodapé, e de volta, e confere que o campo em
+ * foco e as mensagens dele nunca ficam sob o rodapé fixo nem fora da janela. Devolve quantos campos viu.
+ */
+export async function expectFocusAboveFooter(page: Page): Promise<number> {
+  const seen = new Set<string>();
+  const measure = () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      const field = document.activeElement;
+      const footer = document.querySelector("[data-testid=flow-footer]");
+      const main = document.querySelector("main");
+      if (!field || !footer) throw new Error("sem rodapé");
+      if (footer.contains(field)) return "footer" as const;
+      if (field === document.querySelector("h1") || !main?.contains(field)) return "start" as const;
+      const ids = (field.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+      const bottoms = [field, ...ids.map((id) => document.getElementById(id))].map((element) => element?.getBoundingClientRect().bottom ?? 0);
+      return {
+        name: field.id || field.getAttribute("aria-label") || (field.textContent ?? ""),
+        top: field.getBoundingClientRect().top,
+        bottom: Math.max(...bottoms),
+        limit: footer.getBoundingClientRect().top,
+      };
+    });
+  const walk = async (key: string, end: "footer" | "start") => {
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press(key);
+      const at = await measure();
+      if (at === end) return;
+      if (typeof at === "string") continue;
+      expect(at.top, `${at.name}: topo`).toBeGreaterThanOrEqual(0);
+      expect(at.bottom, `${at.name}: sob o rodapé`).toBeLessThanOrEqual(at.limit);
+      seen.add(at.name);
+    }
+    throw new Error(`${key}: não chegou ao fim do passo`);
+  };
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>("h1")?.focus();
+  });
+  await walk("Tab", "footer");
+  await walk("Shift+Tab", "start");
+  return seen.size;
+}
+
+/** O campo em foco agora, com a mensagem de erro dele, está inteiro acima do rodapé (que acabou de crescer). */
+export async function expectFocusedFieldClear(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const field = document.activeElement;
+        const footer = document.querySelector("[data-testid=flow-footer]");
+        const error = document.getElementById(`${field?.id}-error`);
+        if (!field || !footer || !error) return "sem campo com erro em foco";
+        const hidden = error.getBoundingClientRect().bottom - footer.getBoundingClientRect().top;
+        return field.getBoundingClientRect().top >= 0 && hidden <= 0 ? "livre" : `coberto: ${hidden}`;
+      }),
+    )
+    .toBe("livre");
+}
+
+/** As telas em que o foco é conferido: o celular de referência e o menor suportado. */
+export const SMALL_SCREENS = [
+  { width: 360, height: 800 },
+  { width: 320, height: 640 },
+];

@@ -84,12 +84,11 @@ const Register = ({ kind }: { kind: RegistrationKind }) => {
     }
     if ((isError && !page) || accessFailed) {
       return (
-        <div role="alert" className="space-y-3">
-          <p>{TEXTS.failure.load}</p>
+        <MessageStep title={TEXTS.failure.load} message={TEXTS.failure.loadHint}>
           <Button
             type="button"
             variant="outline"
-            className="h-11"
+            className="h-11 w-full"
             onClick={() => {
               if (accessFailed) retryAccess();
               else void refetch();
@@ -97,7 +96,7 @@ const Register = ({ kind }: { kind: RegistrationKind }) => {
           >
             {TEXTS.tryAgain}
           </Button>
-        </div>
+        </MessageStep>
       );
     }
     if (!sessionReady || isPending || !page) return <PageLoading />;

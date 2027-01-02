@@ -153,7 +153,7 @@ describe("a página (UX-EE-36)", () => {
 
     answer("page", { status: 503, body: { result: "try_again" } });
     open(null);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar a página.");
+    expect(await heading("Não foi possível carregar a página.")).toHaveFocus();
     answer("page", { body: { result: "ok", page: pageJson(eventPage()) } });
     fireEvent.click(button("Tentar de novo"));
     await heading("Encontro de Casais");
@@ -347,6 +347,54 @@ describe("com a credencial guardada", () => {
     restoreAt("done");
     expect(await screen.findByText(/O tempo da consulta acabou/)).toBeInTheDocument();
     expect(screen.getByLabelText("CPF")).toBeInTheDocument();
+  });
+});
+
+describe("o comprovante (T16)", () => {
+  const confirm = async (over = {}) => {
+    const registration = situation(over);
+    answer("identify", identified({ known: true, first_name: "Rute" }));
+    answer("submit", { body: { result: "ok", first_name: "Rute", registration } });
+    open(eventPage(), "?step=identify");
+    await identify();
+    await heading("Olá, Rute!");
+    fireEvent.click(button("Continuar"));
+    await heading("Revisão");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(button("Confirmar inscrição"));
+    await heading("Inscrição confirmada");
+  };
+
+  it("na conclusão, o nome e o estado aparecem uma vez só, com o aviso da matrícula pendente", async () => {
+    answer("status", { body: { result: "ok", first_name: "Rute", registration: situation(), receipt: receipt() } });
+    await confirm({ enrollment_step: "pending" });
+    await screen.findByTestId("receipt");
+    expect(screen.getAllByText("Confirmada")).toHaveLength(1);
+    expect(screen.getAllByText("Rute")).toHaveLength(1);
+    expect(screen.getByText(/^Matrícula pendente\. Fale com/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Comprovante" })).not.toHaveFocus();
+  });
+
+  it("isento: a conclusão também diz em texto (UX-EE-23)", async () => {
+    answer("status", { body: { result: "ok", first_name: "Rute", registration: situation(), receipt: receipt({ method: "exempt" }) } });
+    await confirm({ receipt_method: "exempt" });
+    await screen.findByTestId("receipt");
+    expect(screen.getByText("Isento de pagamento")).toBeInTheDocument();
+  });
+
+  it("sem conseguir ler o comprovante, a conclusão mostra o resumo", async () => {
+    answer("status", { status: 503, body: { result: "try_again" } });
+    await confirm();
+    expect(await screen.findByText("Não foi possível carregar o comprovante.")).toBeInTheDocument();
+    expect(screen.getByTestId("registration-situation")).toHaveTextContent("RuteEncontro de CasaisConfirmada");
+  });
+
+  it("Ver comprovante leva o foco ao título dele", async () => {
+    sessionStorage.setItem(`mci:registration:event:${TARGET_ID}`, CREDENTIAL);
+    answer("status", { body: { result: "ok", first_name: "Rute", registration: situation(), receipt: receipt() } });
+    open(eventPage(), "?step=done");
+    fireEvent.click(await screen.findByRole("button", { name: "Ver comprovante" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Comprovante" })).toHaveFocus();
   });
 });
 
