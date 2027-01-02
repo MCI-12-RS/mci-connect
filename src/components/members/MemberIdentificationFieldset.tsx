@@ -10,19 +10,25 @@ import { FieldMessages } from "./FieldMessages";
 import { maskedRegister } from "./masked-register";
 import { FIELD_BLOCK, errorOf, invalidBorder, type MemberFieldsUi } from "./member-form-ui";
 
+interface MemberIdentificationFieldsetProps {
+  ui: MemberFieldsUi;
+  /** Sem o CPF, na pessoa Em Consolidação de quem não vê os dados sensíveis (INS-22), com a dica própria. */
+  withoutCpf?: { hint: string };
+}
+
 /**
  * O grupo Identificação (E2.04, T3; UXD-2, RN-04 a RN-08, P23): Celular,
  * E-mail e CPF, com que a pessoa entra no sistema. A mensagem do grupo (dica,
  * erro da RN-08 ou aviso de dado antigo) fica ligada aos três campos.
  */
-export function MemberIdentificationFieldset({ ui }: { ui: MemberFieldsUi }) {
+export function MemberIdentificationFieldset({ ui, withoutCpf }: MemberIdentificationFieldsetProps) {
   const { register, getValues, setValue } = useFormContext<MemberFormFields>();
   const { readOnly, warnings, onBlurCheck } = ui;
 
   // A mensagem do grupo toma o lugar da dica: o erro da RN-08 ou, sem ele, o aviso (T3, T6).
   const groupError = errorOf(ui, "identification");
   const groupWarning = groupError ? null : (warnings.identification ?? null);
-  const groupHint = groupError || groupWarning ? null : MEMBER_HINT_TEXTS.identification;
+  const groupHint = groupError || groupWarning ? null : (withoutCpf?.hint ?? MEMBER_HINT_TEXTS.identification);
   const groupMessages = { error: groupError, warning: groupWarning, hint: groupHint };
   const group = { ids: fieldMessageIds("identification", groupMessages), invalid: !!groupError };
 
@@ -77,21 +83,23 @@ export function MemberIdentificationFieldset({ ui }: { ui: MemberFieldsUi }) {
           />
           <FieldMessages id="email" {...email} />
         </div>
-        <div className={cn(FIELD_BLOCK, "md:col-span-2 md:max-w-[calc(50%-0.5rem)]")}>
-          <Label htmlFor="cpf">{TEXTS.labels.cpf}</Label>
-          <Input
-            id="cpf"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            readOnly={readOnly}
-            placeholder={readOnly ? undefined : TEXTS.placeholders.cpf}
-            {...fieldA11yProps("cpf", cpf, group)}
-            className={invalidBorder(!!cpf.error || group.invalid)}
-            {...maskedRegister(register, "cpf", { typing: maskCpf }, { onBlur: () => onBlurCheck("cpf") })}
-          />
-          <FieldMessages id="cpf" {...cpf} />
-        </div>
+        {!withoutCpf && (
+          <div className={cn(FIELD_BLOCK, "md:col-span-2 md:max-w-[calc(50%-0.5rem)]")}>
+            <Label htmlFor="cpf">{TEXTS.labels.cpf}</Label>
+            <Input
+              id="cpf"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              readOnly={readOnly}
+              placeholder={readOnly ? undefined : TEXTS.placeholders.cpf}
+              {...fieldA11yProps("cpf", cpf, group)}
+              className={invalidBorder(!!cpf.error || group.invalid)}
+              {...maskedRegister(register, "cpf", { typing: maskCpf }, { onBlur: () => onBlurCheck("cpf") })}
+            />
+            <FieldMessages id="cpf" {...cpf} />
+          </div>
+        )}
       </div>
     </fieldset>
   );

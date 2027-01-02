@@ -16,6 +16,8 @@ export interface SchoolRefusal {
   message: string;
   field: string | null;
   items: RefusedItem[];
+  /** As turmas e os eventos que impedem a ação (`classes`). */
+  names: string[];
 }
 
 export type SchoolWriteFailure =
@@ -45,16 +47,29 @@ function readItems(value: unknown): RefusedItem[] {
 export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
   const appError = parseAppError(error);
   if (!appError) return null;
-  const { field, items } = appError.detail;
-  return { code: appError.code, message: appError.message, field: text(field) || null, items: readItems(items) };
+  const { field, items, classes } = appError.detail;
+  return {
+    code: appError.code,
+    message: appError.message,
+    field: text(field) || null,
+    items: readItems(items),
+    names: Array.isArray(classes) ? classes.map(text).filter(Boolean) : [],
+  };
 }
+
+/** A certificação revogada e a pessoa que saiu de Em Consolidação (excluída ou já concluída). */
+const GONE_CODES: ReadonlySet<string> = new Set([
+  "certification_not_found",
+  "consolidation_person_not_found",
+  "consolidation_already_concluded",
+]);
 
 /**
  * O registro aberto sumiu. A `school_not_found` só vale na gravação da própria escola: na turma ela
  * vem com o campo `school_id` e é um erro do formulário.
  */
 function isGone(refusal: SchoolRefusal): boolean {
-  if (refusal.code === "certification_not_found") return true;
+  if (GONE_CODES.has(refusal.code)) return true;
   if (refusal.code === "class_not_found" || refusal.code === "enrollment_not_found") return refusal.items.length === 0;
   return refusal.code === "school_not_found" && refusal.field !== "school_id";
 }

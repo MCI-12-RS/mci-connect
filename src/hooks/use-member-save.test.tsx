@@ -107,6 +107,7 @@ describe("useMemberSave: edição (DT-19)", () => {
       ["school_enrollments"],
       ["school_people"],
       ["member_certifications"],
+      ["consolidation"],
       ["role-options"],
     ]);
   });

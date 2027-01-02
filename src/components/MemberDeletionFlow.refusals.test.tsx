@@ -185,6 +185,7 @@ describe("MemberDeletionFlow: envio e lista (UX-06, UX-07, UX-24)", () => {
       ["school_enrollments"],
       ["school_people"],
       ["member_certifications"],
+      ["consolidation"],
     ]);
   });
 

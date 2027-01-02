@@ -23,7 +23,7 @@ export const SCHOOL_WRITE_TIMEOUT_MS = 20_000;
  * Uma gravação: o erro é classificado, a recusa de permissão relê a sessão e o acesso, e as telas
  * recarregam. Recarregam também na recusa e na queda de conexão: o que estava na tela pode ter mudado.
  */
-function useSchoolWrite<Args, Value>(
+export function useSchoolWrite<Args, Value>(
   write: (args: Args, signal: AbortSignal) => Promise<Value>,
   refresh: (queryClient: QueryClient) => Promise<void>,
   { refreshOnDone = true } = {},

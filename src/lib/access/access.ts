@@ -59,6 +59,7 @@ export type MenuItemKey =
   | "ministries"
   | "schools"
   | "classes"
+  | "consolidation"
   | "roles"
   | "events";
 
@@ -110,6 +111,12 @@ const MENU_RULES: readonly MenuRule[] = [
     orTeacher: true,
   },
   { key: "classes", label: MENU_TEXTS.classes, path: "/classes", anyOf: ["manage_schools"], orTeacher: true },
+  {
+    key: "consolidation",
+    label: MENU_TEXTS.consolidation,
+    path: "/consolidation",
+    anyOf: ["manage_consolidation"],
+  },
   { key: "roles", label: MENU_TEXTS.roles, path: "/roles", anyOf: ["view_roles", "manage_roles"] },
   { key: "events", label: MENU_TEXTS.events, path: "/events", anyOf: ["view_audit_log"] },
 ];
@@ -170,6 +177,11 @@ export function canCreateSchools(access: Access | null | undefined): boolean {
 /** O aviso da tela de Funções (T20): "Criar Escolas" marcada sem "Gerenciar Escolas". Não impede salvar. */
 export function createSchoolsNeedsManage(permissions: readonly string[]): boolean {
   return permissions.includes("create_schools") && !permissions.includes("manage_schools");
+}
+
+/** O mesmo aviso para "Criar Eventos" sem "Gerenciar Eventos" (T20, INS.03). */
+export function createEventsNeedsManage(permissions: readonly string[]): boolean {
+  return permissions.includes("create_events") && !permissions.includes("manage_events");
 }
 
 /** Sufixo das listas de excluídos do E2.01 (`/members/deleted`…). */

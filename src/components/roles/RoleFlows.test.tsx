@@ -84,16 +84,19 @@ describe("RoleForm (T3)", () => {
     expect(saveCalls()).toHaveLength(0);
   });
 
-  it("avisa que 'Criar Escolas' não libera nada sem 'Gerenciar Escolas', sem impedir de salvar (T20, ESC.02)", async () => {
+  it.each([
+    ["Criar Escolas", "Gerenciar Escolas"],
+    ["Criar Eventos", "Gerenciar Eventos"],
+  ])("avisa que '%s' não libera nada sem '%s', sem impedir de salvar (T20, UX-EE-45)", async (create, manage) => {
     respondToRpc("save_role", { data: "lid" });
     const { onClose } = renderForm(leader);
-    const warning = () => screen.queryByText(ROLE_TEXTS.createSchoolsNeedsManage);
+    const warning = () => screen.queryByText(ROLE_TEXTS.createNeedsManage);
     expect(warning()).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Criar Escolas"));
+    fireEvent.click(screen.getByLabelText(create));
     expect(warning()).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Gerenciar Escolas"));
+    fireEvent.click(screen.getByLabelText(manage));
     expect(warning()).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Gerenciar Escolas"));
+    fireEvent.click(screen.getByLabelText(manage));
     fireEvent.click(screen.getByRole("button", { name: ROLE_TEXTS.save }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });

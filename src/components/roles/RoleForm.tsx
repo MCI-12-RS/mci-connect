@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useReloadRoles, useSaveRole } from "@/hooks/use-roles";
 import { PERMISSION_CATALOG, PERMISSION_GROUPS, type ActivePermission, type PermissionGroupId } from "@/lib/access/permissions";
 import { ACCESS_TEXTS, ROLE_TEXTS } from "@/lib/access/texts";
-import { createSchoolsNeedsManage, exportNeedsReportsList } from "@/lib/access/access";
+import { createEventsNeedsManage, createSchoolsNeedsManage, exportNeedsReportsList } from "@/lib/access/access";
 import {
   buildSaveRoleArgs,
   classifyRoleWriteError,
@@ -55,12 +55,13 @@ interface PermissionRowProps {
 }
 
 /**
- * O aviso da permissão que depende de outra (P121, E2.13; T20, ESC.02): `undefined` na linha sem
+ * O aviso da permissão que depende de outra (P121, E2.13; T20): `undefined` na linha sem
  * aviso possível e `null` quando ele não vale agora.
  */
 function permissionWarning(permission: ActivePermission, marked: readonly string[]): string | null | undefined {
   if (permission === "export_cell_reports") return exportNeedsReportsList(marked) ? ROLE_TEXTS.exportNeedsReportsList : null;
-  if (permission === "create_schools") return createSchoolsNeedsManage(marked) ? ROLE_TEXTS.createSchoolsNeedsManage : null;
+  if (permission === "create_schools") return createSchoolsNeedsManage(marked) ? ROLE_TEXTS.createNeedsManage : null;
+  if (permission === "create_events") return createEventsNeedsManage(marked) ? ROLE_TEXTS.createNeedsManage : null;
   return undefined;
 }
 

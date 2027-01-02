@@ -257,7 +257,7 @@ describe("recusas do servidor", () => {
       refusal({ code: "batch_refused", items: [{ id: "m1", name: "Ana", code: "already", message: "Já está." }] }),
     );
     expect(result).toMatchObject({ kind: "refused", refusal: { items: [{ id: "m1", name: "Ana", message: "Já está." }] } });
-    const named = { code: "school_name_taken", message: "x", field: "name", items: [] };
+    const named = { code: "school_name_taken", message: "x", field: "name", items: [], names: [] };
     expect(refusalField(named, ["name"])).toBe("name");
     expect(refusalField({ ...named, field: "outro" }, ["name"])).toBeNull();
   });

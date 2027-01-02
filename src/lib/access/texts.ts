@@ -33,6 +33,7 @@ export const MENU_TEXTS = {
   ministries: "Ministérios",
   schools: "Escolas",
   classes: "Turmas",
+  consolidation: "Em Consolidação",
   roles: "Funções",
   events: "Auditoria",
   noRole: "Sem função",
@@ -61,6 +62,7 @@ export const SCREEN_TITLES = {
   ministries: "Ministérios",
   schools: "Escolas",
   classes: "Turmas",
+  consolidation: "Em Consolidação",
   roles: "Funções",
   events: "Auditoria",
 } as const;
@@ -217,7 +219,7 @@ export const ROLE_TEXTS = {
   /** O aviso do P121 (E2.13, RN-01): a exportação sem a lista de Relatórios. */
   exportNeedsReportsList: "Para valer, a função também precisa de uma permissão que mostre Relatórios.",
   /** O aviso da T20 (ESC.02): "Criar Escolas" sem "Gerenciar Escolas". */
-  createSchoolsNeedsManage: "Esta permissão não libera nada sem Gerenciar.",
+  createNeedsManage: "Esta permissão não libera nada sem Gerenciar.",
   scopeNote: "Fora a Auditoria, todas as permissões valem só para o que a pessoa vê.",
   defaultLabel: "Função padrão",
   defaultHint: "Novos membros recebem esta função quando quem cadastra não escolhe outra.",

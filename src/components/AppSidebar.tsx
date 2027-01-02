@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Home, Users, Shield, LogOut, Network, LayoutGrid, ClipboardList, Menu, Pencil, History, Eye, KeyRound, type LucideIcon } from "lucide-react";
+import { BookOpen, GraduationCap, Home, Users, Shield, LogOut, Network, LayoutGrid, ClipboardList, Menu, Pencil, History, Eye, KeyRound, UserRoundSearch, type LucideIcon } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import logo from "@/assets/logo.png";
@@ -24,6 +24,7 @@ const MENU_ICONS: Record<MenuItemKey, LucideIcon> = {
   ministries: Network,
   schools: GraduationCap,
   classes: BookOpen,
+  consolidation: UserRoundSearch,
   roles: Shield,
   events: History,
 };

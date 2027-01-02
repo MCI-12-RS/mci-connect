@@ -29,6 +29,7 @@ import Events from "./pages/Events";
 import Schools from "./pages/Schools";
 import SchoolDetail from "./pages/SchoolDetail";
 import Classes from "./pages/Classes";
+import Consolidation from "./pages/Consolidation";
 import ClassDetail from "./pages/ClassDetail";
 import NotFound from "./pages/NotFound";
 
@@ -77,6 +78,7 @@ const App = () => (
               <Route path="/schools" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><Schools /></RouteAccess></ProtectedRoute>} />
               <Route path="/schools/:id" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><SchoolDetail /></RouteAccess></ProtectedRoute>} />
               <Route path="/classes" element={<ProtectedRoute><RouteAccess path="/classes" title={SCREEN_TITLES.classes}><Classes /></RouteAccess></ProtectedRoute>} />
+              <Route path="/consolidation" element={<ProtectedRoute><RouteAccess path="/consolidation" title={SCREEN_TITLES.consolidation}><Consolidation /></RouteAccess></ProtectedRoute>} />
               {/* O aluno também abre a turma (ESC.02, T10): quem entra é decidido pela visibilidade da turma na view. */}
               <Route path="/classes/:id" element={<ProtectedRoute><ClassDetail /></ProtectedRoute>} />
               <Route path="*" element={<NotFound />} />

@@ -3,6 +3,7 @@ import {
   accessFingerprint,
   canCreateSchools,
   canSeeRoute,
+  createEventsNeedsManage,
   createSchoolsNeedsManage,
   dashboardDeniedLines,
   dashboardHeader,
@@ -57,8 +58,8 @@ const contaX = NO_ACCESS;
 const keys = (access: Access | null) => menuItems(access).map((item) => item.key);
 
 describe("menuItems (RN-22, UX-08)", () => {
-  it("Rita (Administrador) vê os 9 itens, na ordem do menu", () => {
-    expect(keys(rita)).toEqual(["dashboard", "members", "cells", "reports", "ministries", "schools", "classes", "roles", "events"]);
+  it("Rita (Administrador) vê os 10 itens, na ordem do menu", () => {
+    expect(keys(rita)).toEqual(["dashboard", "members", "cells", "reports", "ministries", "schools", "classes", "consolidation", "roles", "events"]);
     expect(menuItems(rita).map((i) => i.label)).toEqual([
       "Dashboard",
       "Membros",
@@ -67,6 +68,7 @@ describe("menuItems (RN-22, UX-08)", () => {
       "Ministérios",
       "Escolas",
       "Turmas",
+      "Em Consolidação",
       "Funções",
       "Auditoria",
     ]);
@@ -328,5 +330,12 @@ describe("Escolas e Turmas (ESC.02, ESC-30)", () => {
     expect(createSchoolsNeedsManage(["create_schools"])).toBe(true);
     expect(createSchoolsNeedsManage(["create_schools", "manage_schools"])).toBe(false);
     expect(createSchoolsNeedsManage([])).toBe(false);
+    expect(createEventsNeedsManage(["create_events", "manage_schools"])).toBe(true);
+    expect(createEventsNeedsManage(["create_events", "manage_events"])).toBe(false);
+  });
+
+  it("Em Consolidação só para quem tem Gerenciar Consolidação, no menu e na rota (T19)", () => {
+    expect(canSeeRoute(withPermissions("manage_consolidation"), "/consolidation")).toBe(true);
+    expect(canSeeRoute(withPermissions("manage_schools", "view_all_church"), "/consolidation")).toBe(false);
   });
 });
