@@ -3,7 +3,7 @@
 -- eventos, um deles com 5 mil inscrições, e uma turma com inscrições e mil alunos.
 --
 -- Metas (ms, no banco, o melhor de 5 rodadas): página de lista e página de inscrição 300; inscrever uma pessoa,
--- identificar e enviar pela página pública 300.
+-- identificar e enviar pela página pública 300; cancelar o evento de 5 mil inscrições 8000 (INS.02).
 --
 -- Roda numa transação desfeita no fim (nada fica no banco). Uso (banco local):
 --   docker exec -i supabase_db_<projeto> psql -U postgres -X -q -At -v ON_ERROR_STOP=1 \
@@ -75,10 +75,15 @@ INSERT INTO public.registration_prices (settings_id, position, amount) VALUES (p
 INSERT INTO public.school_enrollments (id, class_id, school_id, member_id) SELECT pg_temp.eid(40000 + n), pg_temp.eid(30002), pg_temp.eid(30001), pg_temp.mid(n) FROM generate_series(7001, 8000) n;
 INSERT INTO public.registrations (id, class_id, member_id, channel, registered_by, status, amount, expires_at, confirmed_at, enrollment_step, enrollment_id)
 SELECT pg_temp.eid(50000 + n), pg_temp.eid(30002), pg_temp.mid(n), 'self', pg_temp.mid(n), 'confirmed', 0, now(), now(), 'enrolled', pg_temp.eid(40000 + n) FROM generate_series(7001, 8000) n;
+-- INS.02: o histórico da Auditoria. Com a tabela quase vazia, o planejador varre a tabela inteira, e a medida do
+-- cancelamento não diz nada sobre o banco em uso.
+INSERT INTO public.events (occurred_at, actor_kind, action, entity, entity_id, entity_label, description, success)
+SELECT now() - n * interval '5 minutes', 'system', 'update', (ARRAY['member', 'cell_report', 'registration'])[1 + n % 3]::public.event_entity,
+       gen_random_uuid(), 'Registro Volume ' || n, 'Histórico', true FROM generate_series(1, 60000) n;
 SET LOCAL session_replication_role = origin;
 SELECT private.rebuild_member_hierarchy();
 ANALYZE public.members; ANALYZE private.member_hierarchy; ANALYZE public.cells; ANALYZE public.church_events; ANALYZE public.registration_settings;
-ANALYZE public.registration_prices; ANALYZE public.registrations; ANALYZE public.receipts; ANALYZE public.school_enrollments; ANALYZE public.school_classes;
+ANALYZE public.registration_prices; ANALYZE public.registrations; ANALYZE public.receipts; ANALYZE public.school_enrollments; ANALYZE public.school_classes; ANALYZE public.events;
 
 SELECT 'VOLUME members=' || (SELECT count(*) FROM public.members) || ' events=' || (SELECT count(*) FROM public.church_events)
     || ' registrations=' || (SELECT count(*) FROM public.registrations) || ' cells=' || (SELECT count(*) FROM public.cells);
@@ -133,7 +138,10 @@ SELECT pg_temp.meta('registration_target_summary', 300, format('SELECT public.re
 SELECT pg_temp.meta('person_options inscrição sem busca', 300, format('SELECT * FROM public.person_options(''registration'', _event_id => %L)', :'big'));
 SELECT pg_temp.meta('person_options inscrição com busca', 300, format('SELECT * FROM public.person_options(''registration'', ''{%%volume 19%%}'', _event_id => %L)', :'big'));
 SELECT format('META inscrever pelo gestor: %s ms (meta 300)', pg_temp.once(format('SELECT public.registration_submit(gen_random_uuid(), ''event'', %L, ''staff'', %L)', :'big', pg_temp.mid(9000))));
-SELECT format('META cancel_church_event com 5 mil: %s ms', pg_temp.once(format('SELECT public.cancel_church_event(%L)', :'big')));
+-- INS.02: cada inscrição cancelada passa pela Auditoria. Se ela voltar a percorrer os eventos da operação inteira,
+-- o tempo cresce com o quadrado das inscrições e passa da meta.
+SELECT format('META cancel_church_event com 5 mil: %s ms (meta 8000) %s', ms, CASE WHEN ms <= 8000 THEN 'OK' ELSE 'ACIMA' END)
+  FROM pg_temp.once(format('SELECT public.cancel_church_event(%L)', :'big')) ms;
 RESET ROLE;
 \echo == ADMINISTRADOR
 SELECT pg_temp.as_member(2); SET LOCAL ROLE authenticated;
