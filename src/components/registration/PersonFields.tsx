@@ -3,7 +3,7 @@ import { ChevronDown, Info } from "lucide-react";
 import { CepField } from "@/components/address/CepField";
 import { FieldMessages } from "@/components/members/FieldMessages";
 import { FIELD_BLOCK, invalidBorder } from "@/components/members/member-form-ui";
-import { PaginatedSelect } from "@/components/select/PaginatedSelect";
+import { CellPicker, MinistryPicker } from "@/components/registration/PlacePickers";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -12,18 +12,15 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useOptionsPagination, useSelectSearch } from "@/hooks/use-paginated-select";
 import type { PersonForm } from "@/hooks/use-person-form";
-import { useCellOptionsOfCouple, useCoupleOptions, type RegistrationOptionsSource } from "@/hooks/use-registration-options";
+import type { RegistrationOptionsSource } from "@/hooks/use-registration-options";
 import { fieldA11yProps } from "@/lib/a11y";
 import { applyCepAddress } from "@/lib/address/cep";
 import { ADDRESS_TEXTS, BRAZILIAN_STATES } from "@/lib/address/texts";
 import { applyMask, maskCpf, maskMobileOnBlur, maskMobileTyping } from "@/lib/masks";
 import { ageLabel, birthDateBounds } from "@/lib/members/birth-date";
-import { cellOptionLabel } from "@/lib/registration/labels";
 import { droppedChoiceText, hasOptionalData, withMinistry, type AddressField } from "@/lib/registration/person-form";
 import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
-import type { CellOption, CoupleOption } from "@/lib/registration/types";
 import { cn } from "@/lib/utils";
 
 const TEXTS = REGISTRATION_TEXTS.person;
@@ -192,73 +189,38 @@ function AddressFields({ form }: FormProps) {
   );
 }
 
-const coupleOption = (couple: CoupleOption) => ({ value: couple.g12_id, label: couple.name });
-const cellOption = (cell: CellOption) => ({ value: cell.cell_id, label: cellOptionLabel(cell) });
-
 interface PickerProps extends FormProps {
   source: RegistrationOptionsSource;
 }
 
 function MinistryField({ form, source }: PickerProps) {
-  const id = form.fieldId("ministry");
-  const error = form.errors.ministry;
   const isRequired = form.mode === "other";
-  const search = useSelectSearch();
-  const pagination = useOptionsPagination(useCoupleOptions({ source, search: search.term, enabled: search.isMenuOpen }), coupleOption);
-  const { ministry } = form.values;
   return (
-    <div className={FIELD_BLOCK}>
-      <Label htmlFor={id}>{isRequired ? required(TEXTS.ministry) : TEXTS.ministry}</Label>
-      <PaginatedSelect
-        inputId={id}
-        search={search}
-        pagination={pagination}
-        value={ministry ? { value: ministry.id, label: ministry.label } : null}
-        onChange={(option) => form.update(withMinistry(form.values, option ? { id: option.value, label: option.label } : null), "ministry")}
-        placeholder={TEXTS.ministryPlaceholder}
-        noResultsLabel={TEXTS.ministryNone}
-        isClearable={!isRequired}
-        aria-required={isRequired}
-        {...selectA11yProps(id, error)}
-      />
-      <FieldMessages id={id} error={error} />
-    </div>
+    <MinistryPicker
+      id={form.fieldId("ministry")}
+      label={isRequired ? required(TEXTS.ministry) : TEXTS.ministry}
+      value={form.values.ministry}
+      onChange={(ministry) => form.update(withMinistry(form.values, ministry), "ministry")}
+      source={source}
+      isRequired={isRequired}
+      error={form.errors.ministry}
+    />
   );
 }
 
-const selectA11yProps = (id: string, error: string | undefined) => ({
-  "aria-invalid": error ? true : undefined,
-  "aria-describedby": error ? `${id}-error` : undefined,
-});
-
 function CellField({ form, source }: PickerProps) {
-  const id = form.fieldId("cell");
-  const error = form.errors.cell;
-  const search = useSelectSearch();
-  const { ministry, cell } = form.values;
-  const query = useCellOptionsOfCouple({ source, search: search.term, enabled: search.isMenuOpen, g12Id: ministry?.id ?? null });
-  const pagination = useOptionsPagination(query, cellOption);
-  const hint = ministry ? null : TEXTS.cellNeedsMinistry;
   return (
-    <div className={FIELD_BLOCK}>
-      <Label htmlFor={id}>{required(TEXTS.cell)}</Label>
-      <PaginatedSelect
-        // Outro ministério, outras células: a busca começa de novo.
-        key={ministry?.id ?? "none"}
-        inputId={id}
-        search={search}
-        pagination={pagination}
-        value={cell ? { value: cell.id, label: cell.label } : null}
-        onChange={(option) => form.update({ cell: option ? { id: option.value, label: option.label } : null }, "cell")}
-        placeholder={TEXTS.cellPlaceholder}
-        noResultsLabel={TEXTS.cellNone}
-        isDisabled={!ministry}
-        aria-required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-      />
-      <FieldMessages id={id} error={error} hint={error ? null : hint} />
-    </div>
+    <CellPicker
+      id={form.fieldId("cell")}
+      label={required(TEXTS.cell)}
+      value={form.values.cell}
+      onChange={(cell) => form.update({ cell }, "cell")}
+      source={source}
+      isRequired
+      error={form.errors.cell}
+      ministryId={form.values.ministry?.id ?? null}
+      needsMinistryHint={TEXTS.cellNeedsMinistry}
+    />
   );
 }
 

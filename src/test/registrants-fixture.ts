@@ -1,0 +1,50 @@
+import type { ManagerRow, TeacherRow } from "@/lib/registrants/registrant";
+
+// As linhas das listas de inscritos (T17), como as RPCs as devolvem.
+
+export const teacherRow = (over: Partial<TeacherRow> = {}): TeacherRow => ({
+  id: "r1",
+  member_name: "Ana Lima",
+  member_in_consolidation: false,
+  member_deleted: false,
+  is_self: false,
+  status: "confirmed",
+  enrollment_step: null,
+  created_at: "2027-01-02T15:00:00Z",
+  total_count: 1,
+  ...over,
+});
+
+export const managerRow = (over: Partial<ManagerRow> = {}): ManagerRow => ({
+  id: "r1",
+  member_id: "m1",
+  member_name: "Ana Lima",
+  member_cpf: null,
+  member_in_consolidation: false,
+  member_deleted: false,
+  is_self: false,
+  channel: "self",
+  registered_by_name: null,
+  status: "confirmed",
+  amount: 0,
+  expires_at: null,
+  enrollment_step: null,
+  step_reason: null,
+  enrollment_id: null,
+  enrollment_status: null,
+  refund_due: false,
+  cancel_reason: null,
+  cancelled_at: null,
+  cancelled_by_name: null,
+  ministry_name: null,
+  declared_guest: false,
+  cell_id: null,
+  cell_leader_name: null,
+  cell_meeting_day: null,
+  cell_neighborhood: null,
+  receipt_number: null,
+  receipt_method: null,
+  created_at: "2027-01-02T15:00:00Z",
+  confirmed_at: "2027-01-02T15:00:00Z",
+  ...over,
+});

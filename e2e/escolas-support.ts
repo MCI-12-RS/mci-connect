@@ -65,7 +65,9 @@ export async function cleanup(env: E2EEnv) {
      DELETE FROM public.member_certifications WHERE school_id IN (SELECT id FROM doomed);
      DELETE FROM public.school_enrollments WHERE class_id IN (SELECT id FROM doomed_classes);
      CREATE TEMP TABLE doomed_settings ON COMMIT DROP AS SELECT id FROM public.registration_settings WHERE class_id IN (SELECT id FROM doomed_classes);
+     DELETE FROM public.receipts WHERE registration_id IN (SELECT id FROM public.registrations WHERE class_id IN (SELECT id FROM doomed_classes));
      DELETE FROM public.registrations WHERE class_id IN (SELECT id FROM doomed_classes);
+     DELETE FROM public.members WHERE registration_source_id IN (SELECT id FROM doomed_classes);
      DELETE FROM public.registration_prices WHERE settings_id IN (SELECT id FROM doomed_settings);
      DELETE FROM public.registration_settings WHERE id IN (SELECT id FROM doomed_settings);
      DELETE FROM public.school_class_teachers WHERE class_id IN (SELECT id FROM doomed_classes);

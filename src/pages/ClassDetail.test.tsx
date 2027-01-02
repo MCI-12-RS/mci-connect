@@ -400,17 +400,19 @@ describe("inscrições da turma (INS.03, T7 e T8)", () => {
     expect(screen.queryByRole("button", { name: "Ações de 2027.1" })).not.toBeInTheDocument();
   });
 
-  it("encerrar com inscrição pendente abre o bloqueio, e excluir leva a cancelar as inscrições", async () => {
+  it("encerrar com inscrição pendente e excluir com inscrição ativa levam às inscrições que impedem", async () => {
     respondClass(classRow({ ...open, in_progress_count: 0, registrations_awaiting_approval_count: 1, approved_count: 0 }));
     respondToRpc("delete_school_class", { error: refusal("class_has_registrations", "Cancele as inscrições antes de excluir.") });
     renderClass();
     await chooseAction("2027.1", "Encerrar");
     expect(await screen.findByText("Resolva as inscrições pendentes antes de encerrar a turma.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver inscrições" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("tab=registrations&step=awaiting_approval%2Cpending");
+    expect(screen.getByRole("tab", { name: "Inscritos" })).toHaveAttribute("aria-selected", "true");
     await chooseAction("2027.1", "Excluir");
     fireEvent.click(await screen.findByRole("button", { name: "Excluir turma" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Cancelar inscrições da turma" }));
-    expect(await screen.findByRole("alertdialog", { name: "Cancelar as inscrições da turma 2027.1?" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Ver inscrições" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("tab=registrations&registration=pending_payment%2Cconfirmed");
   });
 
   it("os selos do aluno, e remover quem veio de inscrição avisa que ela também é cancelada", async () => {

@@ -2,6 +2,7 @@
 // (INS-03, INS-15). Sem React.
 
 import { isJsonObject } from "@/lib/errors";
+import type { CurrentPrice } from "@/lib/registrations/price-rule";
 
 /** O selo do cartão e da página (PAD-EE-B, T2, T11). */
 export type TargetState = "open" | "sold_out" | "closed" | "cancelled";
@@ -17,14 +18,27 @@ const countOf = (value: unknown): number => (typeof value === "number" ? value :
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 const textOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
+/** O valor de hoje e o próximo, como as leituras de inscrição o trazem; `null` sem valor em vigor. */
+export function readPrice(value: unknown): CurrentPrice | null {
+  if (!isJsonObject(value)) return null;
+  const amount = numberOrNull(value.amount);
+  if (amount === null) return null;
+  return { amount, until: textOrNull(value.until), next_amount: numberOrNull(value.next_amount), next_from: textOrNull(value.next_from) };
+}
+
 /** As contagens da `registration_target_summary`, para quem cuida da turma ou do evento. */
 export interface TargetSummary {
   state: TargetState;
   capacity: number | null;
   occupied: number;
   lastDay: string | null;
-  /** O valor de hoje; nulo sem configuração ou com a lista vencida. */
-  amount: number | null;
+  /** O valor de hoje; nulo para o professor, sem configuração ou com a lista vencida. */
+  price: CurrentPrice | null;
+  /** Há valor maior que zero hoje: é só isto que o professor sabe (ESC-16). */
+  isPaid: boolean;
+  acceptsGuests: boolean;
+  /** Por que ninguém se inscreve agora; nulo com inscrições abertas. */
+  blocked: string | null;
   pendingPayment: number;
   confirmed: number;
   awaitingApproval: number;
@@ -38,14 +52,16 @@ export interface TargetSummary {
 
 export function readTargetSummary(value: unknown): TargetSummary {
   const data = isJsonObject(value) ? value : {};
-  const price = isJsonObject(data.price) ? data.price : {};
   const blocked = isJsonObject(data.blocked) ? data.blocked : {};
   return {
     state: targetState(textOrNull(blocked.code)),
     capacity: numberOrNull(data.capacity),
     occupied: countOf(data.occupied),
     lastDay: textOrNull(data.last_day),
-    amount: numberOrNull(price.amount),
+    price: readPrice(data.price),
+    isPaid: data.is_paid === true,
+    acceptsGuests: data.accepts_guests === true,
+    blocked: textOrNull(blocked.message),
     pendingPayment: countOf(data.pending_payment),
     confirmed: countOf(data.confirmed),
     awaitingApproval: countOf(data.awaiting_approval),

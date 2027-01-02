@@ -1,5 +1,6 @@
 import { Check, CheckCircle2, CircleDot, Clock, FileText, Lock, Minus, PauseCircle, RotateCcw, PenLine, X, XCircle, type LucideIcon } from "lucide-react";
 import { InConsolidationBadge } from "@/components/consolidation/ConsolidationBadges";
+import { DirectEnrollmentBadge } from "@/components/registration/RegistrationBadges";
 import StatusBadge, { type StatusTone } from "@/components/StatusBadge";
 import type { EnrollmentRow, EnrollmentStatus } from "@/lib/schools/fields";
 import { inflectedGender, type ShownLessonState } from "@/lib/schools/labels";
@@ -85,11 +86,7 @@ export function StudentBadges({ student, showDirect }: { student: EnrollmentRow;
       <EnrollmentStatusBadge status={student.status} gender={student.member_gender} />
       {student.member_is_active === false && <InactiveStudentBadge gender={student.member_gender} />}
       {student.member_in_consolidation && <InConsolidationBadge />}
-      {showDirect && student.is_direct && (
-        <StatusBadge tone="muted" icon={PenLine} className="whitespace-nowrap">
-          {SCHOOLS_TEXTS.students.direct}
-        </StatusBadge>
-      )}
+      {showDirect && student.is_direct && <DirectEnrollmentBadge />}
     </>
   );
 }

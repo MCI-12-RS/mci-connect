@@ -137,6 +137,34 @@ test("duplicar não grava ao fechar, e salva a cópia quando se pede (UX-EE-15)"
   await expect(form.getByLabel("Título *")).toHaveValue(S.STARTED_EVENT);
 });
 
+test("a página do evento: o cartão de inscrição para todos, e as abas do gestor (T12)", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await S.signIn(page, S.CAIO);
+  await page.goto("/church-events");
+  await page.getByRole("link", { name: S.OPEN_EVENT }).click();
+  const card = page.getByRole("region", { name: "Inscrição" });
+  await expect(card.getByText("Sua inscrição")).toBeVisible();
+  await expect(card.getByTestId("registration-price")).toHaveText("Gratuito");
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+  await card.getByRole("link", { name: "Ver comprovante" }).click();
+  await expect(page.getByTestId("receipt")).toBeVisible();
+
+  const manager = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await S.signIn(manager, S.MARA);
+  await manager.goto(`/church-events/${S.eventId(env, S.OPEN_EVENT)}`);
+  await expect(manager.getByRole("region", { name: "Inscrição" }).getByRole("link", { name: "Inscrever outra pessoa" })).toBeVisible();
+  await manager.getByRole("tab", { name: "Inscritos" }).click();
+  await expect(manager.getByText("Ocupadas 1 (sem limite)")).toBeVisible();
+  const row = manager.getByRole("row").filter({ hasText: S.CAIO.name });
+  await expect(row).toContainText("Confirmada");
+  await expect(row).toContainText("Gratuito");
+  await expect(manager.getByRole("columnheader", { name: "CPF" })).toHaveCount(0);
+  await manager.reload();
+  await expect(manager.getByRole("tab", { name: "Inscritos" })).toHaveAttribute("aria-selected", "true");
+  await manager.close();
+});
+
 test("excluir com inscrição é bloqueado e leva a cancelar; o cancelamento conta as inscrições (UX-EE-26, UX-EE-33)", async ({ page }) => {
   await S.signIn(page, S.GIL);
   await page.goto("/church-events");

@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { registrationPath } from "@/lib/enrollment/links";
+import { registrationPath } from "@/lib/registration/paths";
 import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
 
 /** "Abrir página de inscrição" de uma turma, no cartão dela (T2). */

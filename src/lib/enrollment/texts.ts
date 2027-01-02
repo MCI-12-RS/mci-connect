@@ -1,6 +1,6 @@
 // Os textos do bloco "Inscrição" (T6, PAD-EE-A), o mesmo na turma e no evento, e do link público. Sem React.
 
-import { formatCount, formatCurrency } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import type { TargetState } from "@/lib/enrollment/target";
 import type { RegistrationKind } from "@/lib/registrations/price-rule";
 
@@ -45,9 +45,8 @@ export const ENROLLMENT_TEXTS = {
   priceCount: (count: number, max: number) => `${count} de ${max}`,
   preview: "A pessoa vê hoje:",
   free: "Gratuito",
-  /** "R$ 120,00 até 10/04 · depois, R$ 150,00". */
-  currentPrice: (amount: string, until: string | null, next: string | null) =>
-    [until ? `${amount} até ${until}` : amount, next ? `depois, ${next}` : null].filter(Boolean).join(" · "),
+  priceUntil: (amount: string, until: string) => `${amount} até ${until}`,
+  priceNext: (amount: string) => `depois, ${amount}`,
   closedToday: "Inscrições encerradas.",
   endsEarly: (date: string) =>
     `Depois de ${date}, não haverá valor e as inscrições serão encerradas. Deixe o último valor sem data para ir até o prazo.`,
@@ -137,6 +136,3 @@ export const ENROLLMENT_TEXTS = {
   /** Na página da escola, o mesmo formato com a turma no nome acessível. */
   openPageLabel: (name: string) => `Abrir página de inscrição da turma ${name}`,
 } as const;
-
-/** "Gratuito" ou "R$ 50,00". */
-export const amountText = (amount: number): string => (amount === 0 ? ENROLLMENT_TEXTS.free : formatCurrency(amount));

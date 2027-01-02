@@ -2,8 +2,9 @@ import { Link } from "react-router-dom";
 import { TargetStateBadge } from "@/components/enrollment/EnrollmentBadges";
 import { EntityImage } from "@/components/images/EntityImage";
 import { STRETCHED_LINK } from "@/components/record-link";
-import { amountText } from "@/lib/enrollment/texts";
-import { eventPath, eventPeriod, eventState, type EventListRow } from "@/lib/events/event";
+import { amountText } from "@/lib/enrollment/price";
+import { eventPath, eventState, type EventListRow } from "@/lib/events/event";
+import { eventPeriod } from "@/lib/events/period";
 import { cn } from "@/lib/utils";
 
 /** O estado que o "voltar" do registro lê (`cameFromList`). */

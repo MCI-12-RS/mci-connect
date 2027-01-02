@@ -44,6 +44,7 @@ export const eventPage = (over: Partial<RegistrationPage> = {}): RegistrationPag
   blocked: null,
   details: details(),
   self: null,
+  viewer_role: null,
   ...over,
 });
 
@@ -67,7 +68,12 @@ export const classPage = (over: Partial<RegistrationPage> = {}): RegistrationPag
   });
 
 /** O JSON que a RPC e a Edge Function devolvem: os detalhes no mesmo nível. */
-export const pageJson = ({ details: shown, ...page }: RegistrationPage) => ({ ...page, ...(shown ?? {}), details: shown !== null });
+export const pageJson = ({ details: shown, viewer_role, ...page }: RegistrationPage) => ({
+  ...page,
+  ...(shown ?? {}),
+  details: shown !== null,
+  viewer: { role: viewer_role },
+});
 
 export const situation = (over: Partial<RegistrationSituation> = {}): RegistrationSituation => ({
   id: REGISTRATION_ID,

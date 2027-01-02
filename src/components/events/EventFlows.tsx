@@ -7,6 +7,7 @@ import { useSchoolAction } from "@/hooks/use-school-action";
 import { useToast } from "@/hooks/use-toast";
 import type { EventPage } from "@/lib/events/event";
 import { EVENT_TEXTS } from "@/lib/events/texts";
+import { REGISTRANTS_TEXTS } from "@/lib/registrants/texts";
 
 interface EventFlowProps {
   event: EventPage;
@@ -39,7 +40,8 @@ export function DeleteEventFlow({
   onCloseAutoFocus,
   onDeleted,
   onCancelEvent,
-}: EventFlowProps & { onDeleted: () => void; onCancelEvent: () => void }) {
+  onViewRegistrations,
+}: EventFlowProps & { onDeleted: () => void; onCancelEvent: () => void; onViewRegistrations: () => void }) {
   const texts = EVENT_TEXTS.delete;
   const { toast } = useToast();
   const write = useDeleteEvent();
@@ -69,7 +71,11 @@ export function DeleteEventFlow({
         onCloseAutoFocus={onCloseAutoFocus}
         title={texts.blockedTitle(event.title)}
         // Já cancelado, só faltam as devoluções, uma a uma.
-        action={event.state === "cancelled" ? undefined : { label: EVENT_TEXTS.page.cancel, onClick: onCancelEvent }}
+        action={
+          event.state === "cancelled"
+            ? { label: REGISTRANTS_TEXTS.viewRegistrations, onClick: onViewRegistrations }
+            : { label: EVENT_TEXTS.page.cancel, onClick: onCancelEvent }
+        }
       >
         <p>{blocked}</p>
       </BlockedActionDialog>

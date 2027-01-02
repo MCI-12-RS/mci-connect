@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Info } from "lucide-react";
+import { TargetStateBadge } from "@/components/enrollment/EnrollmentBadges";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { ownDataMode } from "@/lib/access/access";
 import { loginPathWithNext } from "@/lib/auth/next-path";
-import { audienceLines, closedText, priceLine, prerequisitesLine, seatsLine, selfAction, selfProblem } from "@/lib/registration/labels";
+import { priceLine } from "@/lib/enrollment/price";
+import { audienceLines, closedText, pageState, prerequisitesLine, seatsLine, selfAction, selfProblem } from "@/lib/registration/labels";
 import { FLOW_STATE, registrationPath, type RegistrationLocation } from "@/lib/registration/paths";
 import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
 import { turnstileSiteKey } from "@/lib/registration/turnstile";
 import type { RegistrationPage } from "@/lib/registration/types";
-import { EnrollmentStepBadge, RegistrationStatusBadge, TargetStateBadge } from "./RegistrationBadges";
+import { EnrollmentStepBadge, RegistrationStatusBadge } from "./RegistrationBadges";
 
 const TEXTS = REGISTRATION_TEXTS.page;
 
@@ -110,7 +112,7 @@ export function RegistrationCard({ page, signedIn }: RegistrationActionsProps) {
     <section aria-labelledby="registration-card-title" className="space-y-4 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="registration-card-title" className="text-lg font-semibold">{TEXTS.rulesTitle}</h2>
-        <TargetStateBadge page={page} />
+        <TargetStateBadge state={pageState(page)} />
       </div>
       <RegistrationRules page={page} />
       <RegistrationActions page={page} signedIn={signedIn} />

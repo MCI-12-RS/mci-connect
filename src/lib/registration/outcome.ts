@@ -1,6 +1,6 @@
 // As respostas da inscrição, com e sem login, numa forma só (DT-EE-18). Sem React.
 
-import { gateCode, isJsonObject, parseAppError, type JsonObject } from "@/lib/errors";
+import { gateCode, isJsonObject, parseAppError, PERMISSION_DENIED, type JsonObject } from "@/lib/errors";
 
 export type RegistrationFailure =
   /** Uma regra: no campo, se houver, ou o motivo em texto. */
@@ -13,6 +13,8 @@ export type RegistrationFailure =
   | { kind: "not_found" }
   /** O portão da senha já foi avisado e leva à troca ou ao login. */
   | { kind: "gate" }
+  /** Perdeu a permissão com a tela aberta. */
+  | { kind: "forbidden" }
   /** Rede, tempo-limite, 5xx e resposta fora do contrato: nada foi perdido. */
   | { kind: "try_again" };
 
@@ -68,7 +70,7 @@ export function readPublicResponse<T>(status: number, body: unknown, read: (body
 export function failureFromError(error: unknown): RegistrationFailure {
   if (gateCode(error)) return { kind: "gate" };
   const app = parseAppError(error);
-  if (!app) return TRY_AGAIN;
+  if (!app) return isJsonObject(error) && error.code === PERMISSION_DENIED ? { kind: "forbidden" } : TRY_AGAIN;
   if (app.code === "class_not_found" || app.code === "event_not_found") return { kind: "not_found" };
   return { kind: "refused", code: app.code, message: app.message, fields: refusedFields(app.detail) };
 }

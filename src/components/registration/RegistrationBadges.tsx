@@ -1,7 +1,7 @@
-import { Ban, CheckCircle2, CircleAlert, CircleDot, Clock, Lock, PenLine, Tag, TimerOff, XCircle, type LucideIcon } from "lucide-react";
+import { CheckCircle2, CircleAlert, Clock, PenLine, Tag, TimerOff, XCircle, type LucideIcon } from "lucide-react";
 import StatusBadge, { type StatusTone } from "@/components/StatusBadge";
 import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
-import type { EnrollmentStep, ReceiptMethod, RegistrationPage, RegistrationStatus } from "@/lib/registration/types";
+import type { EnrollmentStep, ReceiptMethod, RegistrationStatus } from "@/lib/registration/types";
 
 // Os badges da inscrição (P6 de Escolas e Eventos): ícone e texto, nunca só a cor.
 
@@ -43,15 +43,7 @@ export const FreeOfChargeBadge = ({ method }: { method: ReceiptMethod | null }) 
 
 /** O aluno matriculado pela coordenação, sem inscrição (ESC-11). */
 export const DirectEnrollmentBadge = () => (
-  <StatusBadge tone="muted" icon={PenLine}>
+  <StatusBadge tone="muted" icon={PenLine} className="whitespace-nowrap">
     {TEXTS.direct}
   </StatusBadge>
 );
-
-/** As inscrições da turma ou do evento: abertas, esgotadas, encerradas ou evento cancelado. */
-export function TargetStateBadge({ page }: { page: Pick<RegistrationPage, "state" | "blocked"> }) {
-  if (page.state === "cancelled") return <StatusBadge tone="destructive" icon={XCircle}>{TEXTS.eventCancelled}</StatusBadge>;
-  if (page.blocked?.code === "sold_out") return <StatusBadge tone="warning" icon={Ban}>{TEXTS.soldOut}</StatusBadge>;
-  if (page.state !== "open" || page.blocked) return <StatusBadge tone="muted" icon={Lock}>{TEXTS.closed}</StatusBadge>;
-  return <StatusBadge tone="success" icon={CircleDot}>{TEXTS.open}</StatusBadge>;
-}

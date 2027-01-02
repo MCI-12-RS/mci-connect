@@ -60,10 +60,11 @@ export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
   };
 }
 
-/** A certificação revogada e a pessoa que saiu de Em Consolidação (excluída ou já concluída). */
+/** A certificação revogada, a inscrição que sumiu e a pessoa que saiu de Em Consolidação (excluída ou já concluída). */
 const GONE_CODES: ReadonlySet<string> = new Set([
   "certification_not_found",
   "event_not_found",
+  "registration_not_found",
   "consolidation_person_not_found",
   "consolidation_already_concluded",
 ]);

@@ -1,31 +1,23 @@
 // O que as telas de inscrição escrevem sobre uma turma, um evento ou uma inscrição (T2P, T14, T16). Sem React.
 
 import { weekdayInSentence } from "@/lib/cells/weekdays";
-import { formatIsoDateBr, formatSpDateTime } from "@/lib/dates/sao-paulo";
+import { formatSpDateTime } from "@/lib/dates/sao-paulo";
+import { shortDate } from "@/lib/enrollment/price";
+import { targetState, type TargetState } from "@/lib/enrollment/target";
+import { eventPeriod } from "@/lib/events/period";
 import { formatCurrency, formatList } from "@/lib/format";
 import { classMeeting, classPeriod } from "@/lib/schools/labels";
 import { REGISTRATION_TEXTS as TEXTS } from "./texts";
-import type { CellOption, PagePrice, Receipt, RegistrationKind, RegistrationPage, RegistrationSituation, SelfSituation, TargetDetails } from "./types";
+import type { CellOption, Receipt, RegistrationKind, RegistrationPage, RegistrationSituation, SelfSituation, TargetDetails } from "./types";
 
 const PAGE = TEXTS.page;
-
-/** "10/03/2027 19:00", "10/03/2027, 19:00 a 22:00" ou "12/03/2027 19:00 a 14/03/2027 12:00". */
-export function eventPeriod(startsAt: string | null, endsAt: string | null): string {
-  const start = formatSpDateTime(startsAt);
-  if (!start) return "";
-  const end = formatSpDateTime(endsAt);
-  if (!end) return `${start.date} ${start.time}`;
-  return end.date === start.date
-    ? `${start.date}, ${start.time} a ${end.time}`
-    : `${start.date} ${start.time} a ${end.date} ${end.time}`;
-}
 
 /** Quando acontece: o período da turma ou o início e o término do evento. */
 export function targetPeriod(
   target: { start_date: string | null; end_date: string | null; starts_at: string | null; ends_at: string | null },
   kind: RegistrationKind,
 ): string {
-  if (kind === "event") return eventPeriod(target.starts_at, target.ends_at);
+  if (kind === "event") return eventPeriod(target.starts_at, target.ends_at, { detailed: true });
   return target.start_date && target.end_date ? classPeriod(target.start_date, target.end_date) : "";
 }
 
@@ -50,19 +42,6 @@ export function audienceLines(details: TargetDetails): string[] {
   return [`${gender} · ${age}`, ...(details.accepts_guests ? [] : [PAGE.membersOnly])];
 }
 
-/** "dd/mm" no ano de hoje; senão "dd/mm/aaaa". */
-export function shortDate(date: string, today: string): string {
-  const full = formatIsoDateBr(date);
-  return date.slice(0, 4) === today.slice(0, 4) ? full.slice(0, 5) : full;
-}
-
-/** "R$ 120,00 até 10/04 · depois, R$ 150,00" (INS-04); sem próximo valor, só o de hoje. */
-export function priceLine(price: PagePrice, today: string): string {
-  const now = price.amount === 0 ? PAGE.free : formatCurrency(price.amount);
-  if (price.next_amount === null || !price.until) return now;
-  return `${PAGE.priceUntil(now, shortDate(price.until, today))} · ${PAGE.priceNext(formatCurrency(price.next_amount))}`;
-}
-
 /** "7 vagas · inscrições até 10/05"; sem limite de vagas, só o prazo. */
 export function seatsLine(details: TargetDetails, today: string): string {
   const line = [
@@ -74,13 +53,22 @@ export function seatsLine(details: TargetDetails, today: string): string {
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-/** Por que ninguém se inscreve agora, ou `null` com inscrições abertas. */
-export function closedText(page: RegistrationPage): string | null {
-  if (page.state === "cancelled") return PAGE.cancelled;
-  if (page.blocked?.code === "sold_out") return PAGE.soldOut;
-  if (page.state !== "open" || page.blocked) return PAGE.closed;
-  return null;
+/** O estado que o selo mostra. */
+export function pageState(page: Pick<RegistrationPage, "state" | "blocked">): TargetState {
+  if (page.state === "cancelled") return "cancelled";
+  if (page.blocked) return targetState(page.blocked.code);
+  return page.state === "open" ? "open" : "closed";
 }
+
+const CLOSED_TEXTS: Record<TargetState, string | null> = {
+  open: null,
+  sold_out: PAGE.soldOut,
+  closed: PAGE.closed,
+  cancelled: PAGE.cancelled,
+};
+
+/** Por que ninguém se inscreve agora, ou `null` com inscrições abertas. */
+export const closedText = (page: Pick<RegistrationPage, "state" | "blocked">): string | null => CLOSED_TEXTS[pageState(page)];
 
 export const teachersLine = (details: TargetDetails): string | null =>
   details.teacher_names.length > 0 ? PAGE.teachers(details.teacher_names.join(", ")) : null;

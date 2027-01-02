@@ -1,8 +1,9 @@
 // O contrato da inscrição (INS.02, DT-EE-18 e DT-EE-19): os JSONs da Edge Function `registration-public`
 // e das RPCs `registration_*`, lidos com conferência. Sem React.
 
+import { readPrice } from "@/lib/enrollment/target";
 import { isJsonObject, type JsonObject } from "@/lib/errors";
-import type { RegistrationKind } from "@/lib/registrations/price-rule";
+import type { CurrentPrice, RegistrationKind } from "@/lib/registrations/price-rule";
 
 export type { RegistrationKind };
 
@@ -10,7 +11,8 @@ export type RegistrationStatus = "pending_payment" | "confirmed" | "expired" | "
 export type EnrollmentStep = "awaiting_approval" | "pending" | "enrolled";
 export type RegistrationMadeBy = "organization" | "other" | "self";
 export type ReceiptMethod = "free" | "exempt" | "pix" | "credit_card";
-export type TargetState = "open" | "off" | "closed" | "cancelled";
+/** O estado da inscrição como o servidor o diz; o do selo é o `pageState`. */
+export type PageState = "open" | "off" | "closed" | "cancelled";
 
 export interface RegistrationReason {
   code: string;
@@ -27,13 +29,6 @@ export interface RegistrationSituation {
   made_by: RegistrationMadeBy | null;
   receipt_number: string | null;
   receipt_method: ReceiptMethod | null;
-}
-
-export interface PagePrice {
-  amount: number;
-  until: string | null;
-  next_amount: number | null;
-  next_from: string | null;
 }
 
 /** O que só aparece enquanto a turma ou o evento se divulga (INS-24). */
@@ -58,7 +53,7 @@ export interface TargetDetails {
   last_day: string | null;
   /** Nulo: sem limite. */
   seats_left: number | null;
-  price: PagePrice | null;
+  price: CurrentPrice | null;
   enrollment_mode: "automatic" | "approval" | null;
 }
 
@@ -78,7 +73,7 @@ export interface RegistrationPage {
   id: string;
   name: string;
   school_name: string | null;
-  state: TargetState;
+  state: PageState;
   today: string;
   /** O que impede qualquer pessoa (cancelado, prazo, vagas). */
   blocked: RegistrationReason | null;
@@ -86,6 +81,8 @@ export interface RegistrationPage {
   details: TargetDetails | null;
   /** Nulo sem login. */
   self: SelfSituation | null;
+  /** Quem cuida da turma ou do evento; nulo para os demais e sem login. */
+  viewer_role: "manager" | "teacher" | null;
 }
 
 export interface Receipt {
@@ -164,13 +161,6 @@ export function parseSituation(value: unknown): RegistrationSituation | null {
   };
 }
 
-function parsePrice(value: unknown): PagePrice | null {
-  if (!isJsonObject(value)) return null;
-  const amount = number(value, "amount");
-  if (amount === null) return null;
-  return { amount, until: text(value, "until"), next_amount: number(value, "next_amount"), next_from: text(value, "next_from") };
-}
-
 function parseDetails(page: JsonObject): TargetDetails {
   return {
     description: text(page, "description"),
@@ -192,7 +182,7 @@ function parseDetails(page: JsonObject): TargetDetails {
     accepts_guests: page.accepts_guests === true,
     last_day: text(page, "last_day"),
     seats_left: number(page, "seats_left"),
-    price: parsePrice(page.price),
+    price: readPrice(page.price),
     enrollment_mode: choice(page, "enrollment_mode", ["automatic", "approval"]),
   };
 }
@@ -229,6 +219,7 @@ export function parseRegistrationPage(value: unknown): RegistrationPage | null {
     blocked: parseReason(value.blocked),
     details: value.details === true ? parseDetails(value) : null,
     self: parseSelf(value.self),
+    viewer_role: isJsonObject(value.viewer) ? choice(value.viewer, "role", ["manager", "teacher"]) : null,
   };
 }
 
