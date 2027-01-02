@@ -48,11 +48,12 @@ export function useFooterClearance() {
   /** Rolar entre o apertar e o soltar faria o clique cair em outro lugar: espera soltar. */
   const onPointerDown = useCallback(() => {
     pressing.current = true;
-    const release = () => {
+    const release = (event: PointerEvent) => {
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
       pressing.current = false;
-      requestAnimationFrame(reveal);
+      // O toque cancelado é a pessoa rolando a página: não a puxa de volta.
+      if (event.type === "pointerup") requestAnimationFrame(reveal);
     };
     window.addEventListener("pointerup", release);
     window.addEventListener("pointercancel", release);
