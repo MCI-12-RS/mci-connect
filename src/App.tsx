@@ -26,6 +26,8 @@ import CellDetail from "./pages/CellDetail";
 import CellReports from "./pages/CellReports";
 import CellReportsDeleted from "./pages/CellReportsDeleted";
 import Events from "./pages/Events";
+import ChurchEvents from "./pages/ChurchEvents";
+import ChurchEventDetail from "./pages/ChurchEventDetail";
 import Schools from "./pages/Schools";
 import SchoolDetail from "./pages/SchoolDetail";
 import Classes from "./pages/Classes";
@@ -74,6 +76,9 @@ const App = () => (
               <Route path="/cell-reports" element={<ProtectedRoute><RouteAccess path="/cell-reports" title={SCREEN_TITLES.cellReports}><CellReports /></RouteAccess></ProtectedRoute>} />
               <Route path="/cell-reports/deleted" element={<ProtectedRoute><CellReportsDeleted /></ProtectedRoute>} />
               <Route path="/events" element={<ProtectedRoute><RouteAccess path="/events" title={SCREEN_TITLES.events}><Events /></RouteAccess></ProtectedRoute>} />
+              {/* Eventos da igreja (INS.03); `/events` é a Auditoria. */}
+              <Route path="/church-events" element={<ProtectedRoute><RouteAccess path="/church-events" title={SCREEN_TITLES.churchEvents}><ChurchEvents /></RouteAccess></ProtectedRoute>} />
+              <Route path="/church-events/:id" element={<ProtectedRoute><RouteAccess path="/church-events" title={SCREEN_TITLES.churchEvents}><ChurchEventDetail /></RouteAccess></ProtectedRoute>} />
               <Route path="/schools" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><Schools /></RouteAccess></ProtectedRoute>} />
               <Route path="/schools/:id" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><SchoolDetail /></RouteAccess></ProtectedRoute>} />
               <Route path="/classes" element={<ProtectedRoute><RouteAccess path="/classes" title={SCREEN_TITLES.classes}><Classes /></RouteAccess></ProtectedRoute>} />
