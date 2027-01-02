@@ -51,6 +51,60 @@ test("o diretor cria a escola e, pela página dela, a turma", async ({ page }) =
   await expect(page).toHaveURL(new RegExp(`/classes/${S.classId(env, NEW_CLASS)}\\?tab=class$`));
 });
 
+test("as inscrições da turma: nascem desligadas, a prévia dos valores, o bloqueio de cobrar e a turma no catálogo (UX-EE-10 a 13, ESC-39)", async ({ page, browser }) => {
+  await S.signIn(page, S.DORA);
+  await page.goto(`/classes/${S.classId(env, NEW_CLASS)}`);
+  const menu = page.getByRole("button", { name: `Ações de ${NEW_CLASS}` });
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Copiar link de inscrição" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
+  const form = page.getByRole("dialog");
+  const receive = form.getByRole("switch", { name: "Receber inscrições" });
+  await expect(receive).not.toBeChecked();
+  await expect(form.getByRole("radio")).toHaveCount(0);
+  await receive.click();
+  await expect(form.getByRole("radio", { name: /^(Automática|Com aprovação)/, checked: true })).toHaveCount(0);
+
+  await form.getByRole("radio", { name: "Pago" }).click();
+  await form.getByRole("group", { name: "Valor 1" }).getByLabel(/^Valor/).fill("12000");
+  await form.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(form.getByRole("alert").filter({ hasText: "pagamentos" }).first()).toBeVisible();
+  await expect(form.getByText("Escolha como a matrícula acontece.")).toBeVisible();
+
+  await form.getByRole("radio", { name: "Gratuito" }).click();
+  await form.getByRole("radio", { name: /^Automática/ }).click();
+  await form.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(form).toHaveCount(0);
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Copiar link de inscrição" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Quem só tem "Ver Escolas" (o professor, na escola da turma) vê a turma, com o link da página de inscrição.
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await S.signIn(other, S.PAULO);
+    await other.goto(`/schools/${S.schoolId(env, NEW_SCHOOL)}`);
+    await expect(other.getByRole("link", { name: `Abrir página de inscrição da turma ${NEW_CLASS}` })).toHaveAttribute(
+      "href",
+      `/register/class/${S.classId(env, NEW_CLASS)}`,
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("a imagem da escola fora do padrão é recusada com o motivo, e sem imagem fica a faixa do tema (UX-EE-49)", async ({ page }) => {
+  await S.signIn(page, S.DORA);
+  await page.goto(`/schools/${S.schoolId(env, S.PRE)}`);
+  await expect(page.getByRole("heading", { level: 1, name: S.PRE })).toBeVisible();
+  await expect(page.getByRole("img", { name: S.PRE })).toHaveCount(0);
+  await page.getByRole("button", { name: `Ações de ${S.PRE}` }).click();
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles({ name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await expect(page.getByRole("dialog").getByText("Não foi possível ler a imagem. Envie um arquivo JPEG, PNG ou WebP, sem animação.")).toBeVisible();
+});
+
 test("o diretor duplica a turma com o nome vazio e a data que já passou em branco (GER-04)", async ({ page }) => {
   await S.signIn(page, S.DORA);
   await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}`);
