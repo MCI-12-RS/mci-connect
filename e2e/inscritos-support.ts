@@ -1,5 +1,5 @@
 import * as S from "./escolas-support";
-import { lit, rpcsAs, sql, type E2EEnv } from "./exclusao-support";
+import { createAuthUser, lit, rpcsAs, sql, type E2EEnv } from "./exclusao-support";
 import { cpf } from "./inscricao-support";
 
 // Os inscritos de uma turma (INS.03, T17) sobre a massa de Escolas: pessoas com o cadastro completo e as
@@ -26,6 +26,8 @@ export const ELIS = person(43, "Elis Inscrita Dias", "F");
 export const FABIO = person(44, "Fabio Inscrito do Nascimento Vasconcelos de Albuquerque", "M");
 /** Com o cadastro completo e sem inscrição. */
 export const GABI = person(45, "Gabi Inscrita Esteves", "F");
+/** Administradora: a única da massa que vê o CPF. */
+export const ADA = { n: 46, name: "Ada Administradora Nunes" };
 const PEOPLE = [BRUNO, CELIA, DAVI, ELIS, FABIO, GABI];
 
 const CELL = "e2e5c002-0005-4000-8000-000000000001";
@@ -44,6 +46,7 @@ export async function cleanup(env: E2EEnv) {
 
 export async function seed(env: E2EEnv) {
   await S.seed(env);
+  const ada = await createAuthUser(env, S.emailOf(ADA), S.PASSWORD);
   const dora = lit(S.memberId(S.DORA));
   const leo = lit(S.memberId(S.LEO));
   const target = lit(S.classId(env, CLASS));
@@ -59,6 +62,8 @@ export async function seed(env: E2EEnv) {
             VALUES (${lit(S.memberId(who))}, ${lit(who.name)}, '${who.gender}', true, ${dora},
                     (SELECT id FROM public.roles WHERE name = 'Membro'), ${lit(`p${who.n}.ins@teste.invalid`)}, '${who.cpf}', '1990-05-10');`,
      ).join("\n")}
+     INSERT INTO public.members (id, name, gender, has_leadership, leader_id, role_id, email, auth_user_id)
+       VALUES (${lit(S.memberId(ADA))}, ${lit(ADA.name)}, 'F', true, ${dora}, (SELECT id FROM public.roles WHERE is_system), ${lit(S.emailOf(ADA))}, ${lit(ada)});
      INSERT INTO public.cells (id, leader_id, timothy_id, host_id, type, meeting_day, meeting_time, neighborhood)
        VALUES ('${CELL}', ${leo}, ${lit(S.memberId(S.NOVO))}, ${lit(S.memberId(S.NOVO))}, 'Evangelística', 'Quarta', '20:00', 'Centro');
      UPDATE public.school_classes SET start_date = public.sp_today() + 10 WHERE id = ${target};

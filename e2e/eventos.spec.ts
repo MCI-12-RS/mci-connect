@@ -25,12 +25,12 @@ const actionsOf = async (page: Page, title: string) => {
   return page.getByRole("menu");
 };
 const act = async (page: Page, title: string, action: string) => (await actionsOf(page, title)).getByRole("menuitem", { name: action, exact: true }).click();
-const eventCount = () => sql(env, "SELECT count(*) FROM public.church_events WHERE title LIKE 'E2E %' AND deleted_at IS NULL");
+const eventCount = () => sql(env, `SELECT count(*) FROM public.church_events WHERE created_by::text LIKE '${S.PREFIX}%' AND deleted_at IS NULL`);
 
 test("sem eventos, o estado vazio, e o formulário nasce sem nada preenchido (UX-EE-02)", async ({ page }) => {
   test.skip(sql(env, "SELECT count(*) FROM public.church_events WHERE deleted_at IS NULL") !== "0", "já há eventos na stack");
   await S.seed(env);
-  sql(env, "UPDATE public.church_events SET deleted_at = now() WHERE title LIKE 'E2E %'");
+  sql(env, `UPDATE public.church_events SET deleted_at = now() WHERE created_by::text LIKE '${S.PREFIX}%'`);
   await S.signIn(page, S.GIL);
   await page.getByRole("button", { name: "Eventos", exact: true }).click();
   await expect(page.getByText("Nenhum evento no momento.")).toBeVisible();
@@ -165,7 +165,7 @@ test("a página do evento: o cartão de inscrição para todos, e as abas do ges
   await manager.close();
 });
 
-test("excluir com inscrição é bloqueado e leva a cancelar; o cancelamento conta as inscrições (UX-EE-26, UX-EE-33)", async ({ page }) => {
+test("excluir com inscrição é bloqueado e leva a cancelar; o cancelamento conta as inscrições (UX-EE-26, UX-EE-33)", async ({ page, browser }) => {
   await S.signIn(page, S.GIL);
   await page.goto("/church-events");
   await page.getByRole("link", { name: S.OPEN_EVENT }).click();
@@ -178,6 +178,19 @@ test("excluir com inscrição é bloqueado e leva a cancelar; o cancelamento con
   await expect(cancel.getByText("1 inscrição será cancelada.")).toBeVisible();
   await cancel.getByRole("button", { name: "Cancelar evento" }).click();
   await expect(page.getByText("Este evento foi cancelado.")).toBeVisible();
+
+  // Quem estava inscrito ainda vê a situação e o comprovante; ninguém mais se inscreve (T2P).
+  const member = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  await S.signIn(member, S.CAIO);
+  await member.goto(`/church-events/${S.eventId(env, S.OPEN_EVENT)}`);
+  const card = member.getByRole("region", { name: "Inscrição" });
+  await expect(card.getByText("Cancelada", { exact: true })).toBeVisible();
+  await expect(member.getByText("Este evento foi cancelado.")).toHaveCount(1);
+  await expect(card.getByRole("link")).toHaveText(["Ver comprovante", "Consultar inscrição"]);
+  await expectNoHorizontalScroll(member);
+  await card.getByRole("link", { name: "Ver comprovante" }).click();
+  await expect(member.getByTestId("receipt")).toBeVisible();
+  await member.close();
 
   // Cancelado continua na lista, com o selo; excluído, não.
   await page.getByRole("button", { name: "Eventos", exact: true }).first().click();

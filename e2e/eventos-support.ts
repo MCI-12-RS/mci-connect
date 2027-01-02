@@ -5,7 +5,8 @@ import { PNG_BUCKET } from "./image-fixture";
 // Massa e apoio dos testes de Eventos (INS.03). As pessoas entram por SQL; os eventos e as inscrições, pelas
 // RPCs, como o Gil (Criador de eventos). As datas são relativas a hoje. Só roda na stack local.
 
-const PREFIX = "e2e1e003";
+/** O começo do id de toda pessoa da massa: o que elas criaram (`created_by`) também se acha por ele. */
+export const PREFIX = "e2e1e003";
 const PASSWORD = "QaEventos#2027x";
 const EMAIL_SUFFIX = ".ins03@teste.invalid";
 
@@ -53,7 +54,7 @@ export async function cleanup(env: E2EEnv) {
     env,
     `BEGIN;
      SET LOCAL session_replication_role = replica;
-     CREATE TEMP TABLE doomed ON COMMIT DROP AS SELECT id FROM public.church_events WHERE title LIKE 'E2E %';
+     CREATE TEMP TABLE doomed ON COMMIT DROP AS SELECT id FROM public.church_events WHERE created_by::text LIKE '${PREFIX}%';
      CREATE TEMP TABLE doomed_settings ON COMMIT DROP AS SELECT id FROM public.registration_settings WHERE event_id IN (SELECT id FROM doomed);
      DELETE FROM public.receipts WHERE registration_id IN (SELECT id FROM public.registrations WHERE event_id IN (SELECT id FROM doomed));
      DELETE FROM public.registrations WHERE event_id IN (SELECT id FROM doomed);
@@ -62,7 +63,7 @@ export async function cleanup(env: E2EEnv) {
      DELETE FROM public.church_events WHERE id IN (SELECT id FROM doomed);
      DELETE FROM private.uploaded_images WHERE uploaded_by::text LIKE '${PREFIX}%';
      DELETE FROM public.members WHERE id::text LIKE '${PREFIX}%';
-     DELETE FROM private.member_hierarchy h WHERE NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = h.member_id);
+     DELETE FROM private.member_hierarchy WHERE member_id::text LIKE '${PREFIX}%';
      COMMIT;
      DELETE FROM private.sign_in_throttle;`,
   );

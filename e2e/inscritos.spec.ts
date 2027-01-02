@@ -120,6 +120,26 @@ test("UX-EE-22 e 50: o professor vê só o nome, o estado e a matrícula, e só 
   expect(R.registrationOf(env, R.GABI.name, "r.status, r.channel, r.enrollment_step")).toBe("confirmed|staff|awaiting_approval");
 });
 
+for (const [width, height] of [[320, 640], [360, 740], [768, 700]] as const) {
+  test(`${width}×${height}: escolhendo pelo teclado, o foco nunca fica atrás da barra do lote`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await S.signIn(page, S.DORA);
+    await page.goto(tabUrl());
+    await page.getByRole("button", { name: "Selecionar", exact: true }).press("Enter");
+    await page.getByRole("button", { name: /^Selecionar \d+ para aprovar$/ }).press("Enter");
+    expect(await S.tabUntilBar(page, "Ações dos inscritos selecionados")).toBeGreaterThan(3);
+  });
+}
+
+test("1280 px, com o CPF embaixo do nome: a tabela cabe, sem cortar ministério e célula", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await S.signIn(page, R.ADA);
+  await page.goto(tabUrl());
+  await expect(row(page, R.CELIA)).toContainText(/CPF \d{3}\.\d{3}\.\d{3}-\d{2}/);
+  await expect(row(page, R.CELIA)).toContainText("Leo Escola Nunes · quarta · Centro");
+  await S.expectTablesToFit(page);
+});
+
 test("UX-EE-27: aprovar em lote é tudo ou nada, diz quem impediu e mantém a seleção", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await S.signIn(page, S.DORA);
@@ -135,6 +155,7 @@ test("UX-EE-27: aprovar em lote é tudo ou nada, diz quem impediu e mantém a se
   expect(R.registrationOf(env, R.BRUNO.name, "r.enrollment_step")).toBe("awaiting_approval");
   await dialog.getByRole("button", { name: "Retirar 1 da seleção" }).click();
   await expect(page.getByRole("checkbox", { name: `Selecionar ${R.BRUNO.name}` })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Aprovar (1)" })).toBeFocused();
   await page.getByRole("button", { name: "Aprovar (1)" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Aprovar matrícula" }).click();
   await expect(page.getByText("Matrícula aprovada.").first()).toBeVisible();
@@ -167,6 +188,9 @@ test("UX-EE-28: recusar exige o motivo e cancela a inscrição", async ({ page }
   await dialog.getByLabel("Motivo *").fill("Vai fazer na próxima turma.");
   await dialog.getByRole("button", { name: "Recusar matrícula" }).click();
   await expect(card(page, R.CELIA)).toContainText("Motivo: Vai fazer na próxima turma.");
+  // Os botões dela sumiram, e ela continua na lista.
+  await expect(card(page, R.CELIA).getByText(R.CELIA.name, { exact: true })).toBeFocused();
+  await expect(card(page, R.CELIA).getByText(R.CELIA.name, { exact: true })).toBeInViewport();
   expect(R.registrationOf(env, R.CELIA.name, "r.status, r.cancel_reason")).toBe("cancelled|Vai fazer na próxima turma.");
 });
 
@@ -182,6 +206,7 @@ test("cancelar a inscrição do aluno o tira da turma; a paga não oferece recus
   await expect(dialog.getByText("Ela também sai da turma.")).toBeVisible();
   await dialog.getByRole("button", { name: "Cancelar inscrição" }).click();
   await expect(row(page, R.BRUNO)).toContainText("Cancelada");
+  await expect(row(page, R.BRUNO).getByText(R.BRUNO.name, { exact: true })).toBeFocused();
   await page.getByRole("tab", { name: "Alunos" }).click();
   await expect(page.getByRole("button", { name: S.LEO.name, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: R.BRUNO.name })).toHaveCount(0);

@@ -380,9 +380,6 @@ test("o diretor edita as aulas, reabre e exclui a turma (ESC-09, ESC-22, ESC-23)
 });
 
 /** Nenhuma tabela passa da largura dela: a rolagem interna esconderia a última coluna. */
-const expectTablesToFit = async (page: Page) =>
-  expect(await page.locator("table").evaluateAll((tables) => tables.map((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)).filter((extra) => extra > 0))).toEqual([]);
-
 for (const width of [360, 768, 1024, 1100, 1280]) {
   test(`${width} px: sem rolagem horizontal da página, e a barra do lote fica à vista`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
@@ -393,7 +390,7 @@ for (const width of [360, 768, 1024, 1100, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await S.expectNoHorizontalScroll(page);
-      await expectTablesToFit(page);
+      await S.expectTablesToFit(page);
     }
     await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=3`);
     for (const option of ["Presente", "Ausente", "Reposição"]) {
@@ -403,7 +400,7 @@ for (const width of [360, 768, 1024, 1100, 1280]) {
       expect(await presence(page, S.LONG_NAME, option).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0);
     }
     await S.expectNoHorizontalScroll(page);
-    await expectTablesToFit(page);
+    await S.expectTablesToFit(page);
     await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=students`);
     if (width < 1280) await page.getByRole("button", { name: "Selecionar", exact: true }).click();
     await page.getByRole("button", { name: /^Selecionar os \d+ em andamento$/ }).click();
@@ -457,3 +454,14 @@ test("as telas não têm violação séria de acessibilidade, fora o contraste d
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${path}: ${v.id}`)).toEqual([]);
   }
 });
+
+for (const [width, height] of [[320, 640], [360, 740], [768, 700]] as const) {
+  test(`${width}×${height}: escolhendo alunos pelo teclado, o foco nunca fica atrás da barra do lote`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await S.signIn(page, S.DORA);
+    await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=students`);
+    await page.getByRole("button", { name: "Selecionar", exact: true }).press("Enter");
+    await page.getByRole("button", { name: /^Selecionar os \d+ em andamento$/ }).press("Enter");
+    expect(await S.tabUntilBar(page, "Ações dos alunos selecionados")).toBeGreaterThan(10);
+  });
+}
