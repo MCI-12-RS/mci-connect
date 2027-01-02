@@ -104,6 +104,12 @@ describe("conceder", () => {
       block_code: null, block_message: null, registered_elsewhere: false, registration_status: null, in_progress_class_name: "",
       last_failed_class_name: "", missing_prerequisites: [], teacher_of_class: false,
     };
-    expect(toGrantPersonOption(person).disabledReason).toBe("já concluída");
+    expect(toGrantPersonOption(person)).toEqual({ value: "m1", label: "Aline", disabledReason: "já concluída" });
+    // Quem está Em Consolidação também recebe a certificação, identificado na segunda linha (T13, GER-07).
+    expect(toGrantPersonOption({ ...person, already_certified: false, in_consolidation: true })).toEqual({
+      value: "m1",
+      label: "Aline",
+      description: "Em Consolidação",
+    });
   });
 });
