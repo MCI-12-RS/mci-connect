@@ -59,6 +59,11 @@ export function refreshAfterSchoolWrite(queryClient: QueryClient): Promise<void>
   return refreshRoots(queryClient, SCHOOL_QUERY_ROOTS);
 }
 
+/** Depois de toda inscrição: a situação, as vagas, "Minhas inscrições" e os alunos da turma. */
+export async function refreshAfterRegistrationWrite(queryClient: QueryClient): Promise<void> {
+  await Promise.all([refreshRoots(queryClient, [["registration"]]), refreshAfterSchoolWrite(queryClient)]);
+}
+
 /**
  * Depois de gravar, encerrar, reabrir ou excluir uma turma: os professores mudam o acesso de quem
  * ensina (`my_access().teaches_class`, os menus Escolas e Turmas), que é relido.

@@ -31,6 +31,8 @@ import SchoolDetail from "./pages/SchoolDetail";
 import Classes from "./pages/Classes";
 import Consolidation from "./pages/Consolidation";
 import ClassDetail from "./pages/ClassDetail";
+import MyRegistrations from "./pages/MyRegistrations";
+import Register from "./pages/Register";
 import NotFound from "./pages/NotFound";
 
 // Toda recusa 42501 de leitura ou gravação pede:
@@ -81,6 +83,10 @@ const App = () => (
               <Route path="/consolidation" element={<ProtectedRoute><RouteAccess path="/consolidation" title={SCREEN_TITLES.consolidation}><Consolidation /></RouteAccess></ProtectedRoute>} />
               {/* O aluno também abre a turma (ESC.02, T10): quem entra é decidido pela visibilidade da turma na view. */}
               <Route path="/classes/:id" element={<ProtectedRoute><ClassDetail /></ProtectedRoute>} />
+              <Route path="/my-registrations" element={<ProtectedRoute><MyRegistrations /></ProtectedRoute>} />
+              {/* Públicas (INS.03, INS-24): com ou sem sessão, sem menu. */}
+              <Route path="/register/class/:id" element={<Register key="class" kind="class" />} />
+              <Route path="/register/event/:id" element={<Register key="event" kind="event" />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthProvider>

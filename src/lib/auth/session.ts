@@ -22,6 +22,8 @@ export const IDENTIFIER_TYPE_LABELS: Record<IdentifierType, string> = {
 export const LOGIN_TEXTS = {
   title: "Entrar",
   logoAlt: "Logotipo da MCI",
+  /** Com `?next=` de uma página pública (INS.03). */
+  continueWithoutAccount: "Continuar sem conta",
   churchName: "Missão Carismática Internacional",
   churchCity: "Alvorada / RS",
   identifierLabel: "Identificação",

@@ -8,6 +8,7 @@ import { PasswordChangeFields } from "@/components/auth/PasswordChangeFields";
 import { useToast } from "@/hooks/use-toast";
 import { usePasswordChangeForm } from "@/hooks/use-password-change-form";
 import { FORCED_CHANGE_TEXTS, PASSWORD_CHANGE_TEXTS } from "@/lib/auth/password-texts";
+import { nextPathFrom } from "@/lib/auth/next-path";
 import { usernameFromState } from "@/lib/auth/password-change-route";
 import logo from "@/assets/logo.png";
 
@@ -29,7 +30,7 @@ const ChangePassword = () => {
     personal: null,
     onSuccess: () => {
       void completeForcedChange();
-      navigate("/", { replace: true });
+      navigate(nextPathFrom(location.search), { replace: true });
       toast({ title: FORCED_CHANGE_TEXTS.success });
     },
     // Na mesma sessão, `not_flagged` quer dizer que a troca já foi feita daqui (DA-14).

@@ -18,5 +18,7 @@ export default defineConfig({
     command: `npm run dev -- --port ${E2E_PORT} --strictPort`,
     url: E2E_BASE_URL,
     reuseExistingServer: !process.env.CI,
+    // A inscrição sem login só aparece com a chave do Turnstile; nos testes, o script é simulado (INS.03).
+    env: { VITE_TURNSTILE_SITE_KEY: process.env.VITE_TURNSTILE_SITE_KEY ?? "e2e-site-key" },
   },
 });
