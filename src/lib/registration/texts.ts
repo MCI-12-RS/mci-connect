@@ -12,7 +12,8 @@ export const REGISTRATION_TEXTS = {
   loading: "Carregando…",
   errorSummary: (count: number) => `Confira os campos destacados (${count}).`,
   failure: {
-    load: "Não foi possível carregar a página. Verifique a conexão e tente de novo.",
+    load: "Não foi possível carregar a página.",
+    loadHint: "Verifique a conexão e tente de novo.",
     options: "Não foi possível carregar as opções.",
     check: "Não foi possível consultar. Verifique a conexão e tente de novo.",
     save: "Não foi possível salvar. Nada foi gravado. Verifique a conexão e tente de novo.",

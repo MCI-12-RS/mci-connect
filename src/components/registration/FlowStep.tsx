@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { FormErrorSummary } from "@/components/form/FormErrorSummary";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { useFooterClearance } from "@/hooks/use-footer-clearance";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
 import { REGISTRATION_TEXTS as TEXTS } from "@/lib/registration/texts";
 
@@ -19,10 +20,11 @@ interface FlowStepProps {
 /** Um passo da inscrição (PAD-EE-D): `h1` com foco, "Passo N de M", o corpo e o rodapé fixo com a ação principal. */
 export function FlowStep({ title, progress, onBack, footer, children }: FlowStepProps) {
   const headingRef = useHeadingFocus(title);
+  const { bodyRef, footerRef, onFocus } = useFooterClearance();
   const label = progress && TEXTS.steps.label(progress.step, progress.total);
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex-1 space-y-5 pb-6">
+      <div ref={bodyRef} onFocus={onFocus} className="flex-1 space-y-5 pb-6">
         {onBack && (
           <Button type="button" variant="ghost" className="-ml-3 h-11 px-3" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -41,7 +43,11 @@ export function FlowStep({ title, progress, onBack, footer, children }: FlowStep
         {children}
       </div>
       {footer && (
-        <div className="sticky bottom-0 -mx-4 space-y-3 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div
+          ref={footerRef}
+          data-testid="flow-footer"
+          className="sticky bottom-0 -mx-4 space-y-3 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+        >
           {footer}
         </div>
       )}

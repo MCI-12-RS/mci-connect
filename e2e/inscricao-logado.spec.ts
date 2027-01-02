@@ -4,8 +4,7 @@ import { expectNoHorizontalScroll } from "./escolas-support";
 import { e2eEnv, lit, sql, type E2EEnv } from "./exclusao-support";
 import * as I from "./inscricao-support";
 
-// A inscrição com login e Minhas inscrições na stack local (INS.03, T14 e T16): UX-EE-06, 07, 16, 17, 22, 42 e
-// 48. Em série: os testes usam o que os anteriores gravaram. Rode com --workers=1.
+// A inscrição com login e Minhas inscrições na stack local (INS.03, T14 e T16): UX-EE-06, 16, 17, 22 e 48. Em série: os testes usam o que os anteriores gravaram. Rode com --workers=1.
 
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 360, height: 740 } });
@@ -125,6 +124,27 @@ test("UX-EE-16: fora da regra, diz o motivo antes do formulário", async ({ page
   await expect(page.getByRole("link", { name: "Inscrever outra pessoa" })).toBeVisible();
   await page.goto(`${I.eventPath(I.MEN_EVENT)}?step=who`);
   await expect(page.getByLabel("Para mim")).toBeDisabled();
+});
+
+test("WCAG 2.4.11: o foco nunca fica sob o rodapé em Meus dados e em Dados da pessoa", async ({ page }) => {
+  await I.signIn(page);
+  for (const viewport of I.SMALL_SCREENS) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${I.classPath(I.APPROVAL_CLASS)}?step=data&who=me`);
+    await expect(I.heading(page, "Meus dados")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(10);
+
+    await page.goto(`${I.eventPath(I.EVENT)}?step=data&who=other`);
+    await expect(I.heading(page, "Dados da pessoa")).toBeVisible();
+    await page.getByRole("button", { name: "Mais dados (opcional)" }).click();
+    expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(12);
+    // Com os erros, o rodapé cresce.
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByText(/^Confira os campos destacados/)).toBeVisible();
+    expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(12);
+    await expectNoHorizontalScroll(page);
+  }
 });
 
 test("UX-EE-22: Minhas inscrições em cartões e em tabela, com o comprovante e sem cancelar", async ({ page }) => {

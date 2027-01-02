@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,51 +61,84 @@ export function SituationStep({
   signedIn,
 }: SituationStepProps) {
   const [opened, setOpened] = useState(justCreated || showReceipt);
+  const receiptTitleRef = useRef<HTMLHeadingElement>(null);
+  const openedHere = useRef(false);
+  // O botão que abriu o comprovante some: o foco vai para o título dele.
+  useEffect(() => {
+    if (opened && openedHere.current) receiptTitleRef.current?.focus();
+  }, [opened]);
   const { status } = registration;
   const ended = status === "expired" || status === "cancelled";
   const madeBy = madeByText(registration.made_by);
   const payUntil = payUntilText(registration.expires_at);
   const hasReceipt = registration.receipt_number !== null;
+  const receiptFailed = !receipt.receipt && !receipt.isLoading;
+  /** Na conclusão, o comprovante logo abaixo já diz de quem é e o estado: o resumo só aparece sem ele. */
+  const showSummary = !justCreated || !hasReceipt || receiptFailed;
+  const pendingEnrollment = status === "confirmed" && registration.enrollment_step === "pending" && (
+    <p className="text-sm">{REGISTRATION_TEXTS.enrollmentPending}</p>
+  );
 
   return (
     <FlowStep title={titleOf({ justCreated, registration })} onBack={justCreated ? undefined : onBack}>
-      <section className="space-y-3 rounded-lg border bg-card p-4" data-testid="registration-situation">
-        <div>
-          {personName && <p className="break-words font-semibold">{personName}</p>}
-          <p className="break-words text-sm text-muted-foreground">{targetFullName(page)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <RegistrationStatusBadge status={status} />
-          {!ended && registration.enrollment_step && <EnrollmentStepBadge step={registration.enrollment_step} />}
-          {!ended && <FreeOfChargeBadge method={registration.receipt_method} />}
-        </div>
-        {status === "pending_payment" && (
-          <div className="space-y-1">
-            <p className="font-medium">{TEXTS.pending}</p>
-            <p className="text-lg font-semibold">{formatCurrency(registration.amount)}</p>
-            {payUntil && <p className="text-sm">{payUntil}</p>}
+      {!showSummary && pendingEnrollment}
+      {showSummary && (
+        <section className="space-y-3 rounded-lg border bg-card p-4" data-testid="registration-situation">
+          <div>
+            {personName && <p className="break-words font-semibold">{personName}</p>}
+            <p className="break-words text-sm text-muted-foreground">{targetFullName(page)}</p>
           </div>
-        )}
-        {status === "confirmed" && !justCreated && <p className="font-medium">{TEXTS.confirmed}</p>}
-        {status === "confirmed" && registration.enrollment_step === "pending" && <p className="text-sm">{REGISTRATION_TEXTS.enrollmentPending}</p>}
-        {ended && <p className="font-medium">{status === "expired" ? TEXTS.expired : TEXTS.cancelled}</p>}
-        {registration.receipt_method === "exempt" && !ended && <p className="text-sm">{TEXTS.exempt}</p>}
-        {madeBy && <p className="text-sm text-muted-foreground">{madeBy}</p>}
-      </section>
+          <div className="flex flex-wrap gap-2">
+            <RegistrationStatusBadge status={status} />
+            {!ended && registration.enrollment_step && <EnrollmentStepBadge step={registration.enrollment_step} />}
+            {!ended && <FreeOfChargeBadge method={registration.receipt_method} />}
+          </div>
+          {status === "pending_payment" && (
+            <div className="space-y-1">
+              <p className="font-medium">{TEXTS.pending}</p>
+              <p className="text-lg font-semibold">{formatCurrency(registration.amount)}</p>
+              {payUntil && <p className="text-sm">{payUntil}</p>}
+            </div>
+          )}
+          {status === "confirmed" && !justCreated && <p className="font-medium">{TEXTS.confirmed}</p>}
+          {pendingEnrollment}
+          {ended && <p className="font-medium">{status === "expired" ? TEXTS.expired : TEXTS.cancelled}</p>}
+          {registration.receipt_method === "exempt" && !ended && <p className="text-sm">{TEXTS.exempt}</p>}
+          {madeBy && <p className="text-sm text-muted-foreground">{madeBy}</p>}
+        </section>
+      )}
 
       {hasReceipt && !opened && (
-        <Button type="button" className="h-11 w-full" onClick={() => setOpened(true)}>
+        <Button
+          type="button"
+          className="h-11 w-full"
+          onClick={() => {
+            openedHere.current = true;
+            setOpened(true);
+          }}
+        >
           {REGISTRATION_TEXTS.page.viewReceipt}
         </Button>
       )}
       {hasReceipt && opened && (
         <>
+          <h2 ref={receiptTitleRef} tabIndex={-1} className="text-lg font-semibold outline-none">
+            {REGISTRATION_TEXTS.receipt.title}
+          </h2>
           {receipt.receipt && <ReceiptView receipt={receipt.receipt} personName={receiptName} />}
           {!receipt.receipt && receipt.isLoading && <Skeleton className="h-64 w-full" />}
-          {!receipt.receipt && !receipt.isLoading && (
+          {receiptFailed && (
             <div className="space-y-3">
               <ActionAlert>{REGISTRATION_TEXTS.failure.receipt}</ActionAlert>
-              <Button type="button" variant="outline" className="h-11" onClick={receipt.retry}>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => {
+                  receiptTitleRef.current?.focus();
+                  receipt.retry();
+                }}
+              >
                 {REGISTRATION_TEXTS.tryAgain}
               </Button>
             </div>
