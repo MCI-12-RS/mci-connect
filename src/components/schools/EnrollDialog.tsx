@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
+import { InConsolidationBadge } from "@/components/enrollment/EnrollmentBadges";
 import { FormDialog } from "@/components/form/FormDialog";
 import { FormTopAlert } from "@/components/schools/FormTopAlert";
 import { LoadFailed, LoadingBlocks, SearchField } from "@/components/schools/SchoolScreenParts";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { usePersonOptions } from "@/hooks/use-person-options";
@@ -20,6 +22,8 @@ const SEARCH_DELAY_MS = 300;
 
 interface EnrollDialogProps {
   classId: string;
+  /** A turma cobra inscrição: a matrícula direta não passa pelo pagamento. */
+  isPaid: boolean;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -28,7 +32,7 @@ interface EnrollDialogProps {
  * Matricular alunos (T8, P5): a busca no servidor, quem não pode vem desabilitado com o motivo, e a
  * matrícula é tudo ou nada. Recusado o lote, a escolha fica, e um toque retira os recusados.
  */
-export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialogProps) {
+export function EnrollDialog({ classId, isPaid, onClose, onCloseAutoFocus }: EnrollDialogProps) {
   const formId = useId();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -86,12 +90,7 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
     if (people.isError && !people.data) return <LoadFailed what={TEXTS.what} onRetry={() => void people.refetch()} />;
     if (people.isPending) return <LoadingBlocks className="h-12 w-full" />;
     if (rows.length === 0) {
-      return (
-        <div className="space-y-1 py-4 text-sm">
-          <p>{TEXTS.empty}</p>
-          <p className="text-muted-foreground">{TEXTS.emptyHint}</p>
-        </div>
-      );
+      return <p className="py-4 text-sm">{TEXTS.empty}</p>;
     }
     return (
       <>
@@ -116,6 +115,7 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
                   />
                   <span className="min-w-0">
                     <span className={cn("block break-words", reason && "text-muted-foreground")}>{person.name}</span>
+                    {person.in_consolidation && <InConsolidationBadge />}
                     {note && (
                       <span id={`${inputId}-note`} className="block break-words text-xs text-muted-foreground">
                         {note}
@@ -162,6 +162,12 @@ export function EnrollDialog({ classId, onClose, onCloseAutoFocus }: EnrollDialo
     >
       <form id={formId} noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
         <FormTopAlert message={result.topMessage} />
+        {isPaid && (
+          <Alert role="note">
+            <Info className="h-4 w-4" aria-hidden="true" />
+            <AlertDescription>{TEXTS.paidNotice}</AlertDescription>
+          </Alert>
+        )}
         {pendingRefused.length > 0 && (
           <FormTopAlert message={TEXTS.refused}>
             <ul className="list-disc space-y-1 pl-5">

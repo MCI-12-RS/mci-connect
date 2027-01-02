@@ -9,15 +9,15 @@ export type EnrollmentStatus = Database["public"]["Enums"]["school_enrollment_st
 export type LessonState = Database["public"]["Enums"]["school_lesson_state"];
 
 export const SCHOOL_LIST_SELECT =
-  "id, name, description, primary_color, is_active, lessons_count, prerequisite_names";
+  "id, name, description, primary_color, is_active, lessons_count, prerequisite_names, has_open_registrations";
 
 export type SchoolListRow = Pick<
   ViewRow<"schools_view">,
-  "id" | "name" | "description" | "primary_color" | "is_active" | "lessons_count" | "prerequisite_names"
+  "id" | "name" | "description" | "primary_color" | "is_active" | "lessons_count" | "prerequisite_names" | "has_open_registrations"
 >;
 
 export const SCHOOL_DETAIL_SELECT =
-  "id, name, description, primary_color, secondary_color, is_active, lessons_count, lesson_titles, prerequisite_ids, prerequisite_names, required_by_names, open_classes_count, closed_classes_count, certifications_count";
+  "id, name, description, primary_color, secondary_color, is_active, lessons_count, lesson_titles, prerequisite_ids, prerequisite_names, required_by_names, open_classes_count, closed_classes_count, certifications_count, image_path, receipt_prefix, has_open_registrations";
 
 export type SchoolDetailRow = SchoolListRow &
   Pick<
@@ -29,10 +29,12 @@ export type SchoolDetailRow = SchoolListRow &
     | "open_classes_count"
     | "closed_classes_count"
     | "certifications_count"
+    | "image_path"
+    | "receipt_prefix"
   >;
 
 export const CLASS_LIST_SELECT =
-  "id, school_id, school_name, name, start_date, end_date, meeting_day, meeting_time, is_closed, teacher_names, viewer_role, viewer_is_teacher, students_count, has_open_lesson";
+  "id, school_id, school_name, name, start_date, end_date, meeting_day, meeting_time, is_closed, teacher_names, viewer_role, viewer_is_teacher, students_count, has_open_lesson, registrations_enabled, registrations_awaiting_approval_count";
 
 export type ClassListRow = Pick<
   ViewRow<"school_classes_view">,
@@ -50,10 +52,12 @@ export type ClassListRow = Pick<
   | "viewer_is_teacher"
   | "students_count"
   | "has_open_lesson"
+  | "registrations_enabled"
+  | "registrations_awaiting_approval_count"
 >;
 
 export const CLASS_DETAIL_SELECT =
-  "id, school_id, school_name, school_is_active, name, start_date, end_date, meeting_day, meeting_time, location, materials, is_closed, closed_at, lessons_count, teacher_ids, teacher_names, viewer_role, viewer_is_teacher, viewer_enrollment_id, viewer_status, viewer_attendance_rate, students_count, in_progress_count, approved_count, failed_count, school_locked, has_open_lesson";
+  "id, school_id, school_name, school_is_active, name, start_date, end_date, meeting_day, meeting_time, location, materials, is_closed, closed_at, lessons_count, teacher_ids, teacher_names, viewer_role, viewer_is_teacher, viewer_enrollment_id, viewer_status, viewer_attendance_rate, students_count, in_progress_count, approved_count, failed_count, school_locked, has_open_lesson, registrations_enabled, registrations_awaiting_approval_count, has_registrations, is_paid, registrations_pending_payment_count, registrations_pending_enrollment_count";
 
 export type ClassDetailRow = ClassListRow &
   Pick<
@@ -71,6 +75,10 @@ export type ClassDetailRow = ClassListRow &
     | "approved_count"
     | "failed_count"
     | "school_locked"
+    | "has_registrations"
+    | "is_paid"
+    | "registrations_pending_payment_count"
+    | "registrations_pending_enrollment_count"
   >;
 
 export const CLASS_LESSON_SELECT =
@@ -82,7 +90,13 @@ export type ClassLessonRow = Pick<
 >;
 
 export const ENROLLMENT_SELECT =
-  "id, class_id, member_id, status, class_name, school_name, member_name, member_gender, member_is_active, is_self, status_reason, status_changed_at, status_changed_by_name, present_count, absent_count, not_recorded_count, attendance_rate, lesson_states, member_certified_on, is_certification_source, fallback_class_name, fallback_approved_on, search_text";
+  "id, class_id, member_id, status, class_name, school_name, member_name, member_gender, member_is_active, is_self, status_reason, status_changed_at, status_changed_by_name, present_count, absent_count, not_recorded_count, attendance_rate, lesson_states, member_certified_on, is_certification_source, fallback_class_name, fallback_approved_on, search_text, member_in_consolidation, is_direct";
+
+/** Uma turma com inscrições para quem vê a escola (`school_open_classes`). O gerador de tipos não marca o que vem nulo. */
+type OpenClassResult = Database["public"]["Functions"]["school_open_classes"]["Returns"][number];
+export type OpenClassRow = Pick<OpenClassResult, "id" | "name" | "start_date" | "end_date" | "teacher_names"> & {
+  [Key in "meeting_day" | "meeting_time" | "location" | "amount" | "last_day" | "blocked_code"]: OpenClassResult[Key] | null;
+};
 
 export type EnrollmentRow = Pick<
   ViewRow<"school_enrollments_view">,
@@ -109,6 +123,8 @@ export type EnrollmentRow = Pick<
   | "fallback_class_name"
   | "fallback_approved_on"
   | "search_text"
+  | "member_in_consolidation"
+  | "is_direct"
 >;
 
 export type AttendanceStatus = Database["public"]["Enums"]["school_attendance_status"];

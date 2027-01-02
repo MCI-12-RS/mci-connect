@@ -41,6 +41,9 @@ export function isHierarchyQueryKey(queryKey: QueryKey): boolean {
   return HIERARCHY_QUERY_ROOTS.some((root) => root[0] === queryKey[0]);
 }
 
+/** A configuração e as contagens das inscrições (INS.03), da turma e do evento. */
+const REGISTRATION_QUERY_ROOTS: readonly QueryKey[] = [["registration_config"], ["registration_summary"]];
+
 /**
  * As telas de Escolas e Turmas (ESC.02): as escolas, as turmas (com as aulas e as presenças), os
  * alunos, as pessoas que se pode escolher e as "Escolas concluídas" do cadastro. Uma gravação em
@@ -52,11 +55,17 @@ const SCHOOL_QUERY_ROOTS: readonly QueryKey[] = [
   ["school_enrollments"],
   ["school_people"],
   ["member_certifications"],
+  ...REGISTRATION_QUERY_ROOTS,
 ];
 
 /** Depois de toda gravação de escola, aluno, situação ou certificação. */
 export function refreshAfterSchoolWrite(queryClient: QueryClient): Promise<void> {
   return refreshRoots(queryClient, SCHOOL_QUERY_ROOTS);
+}
+
+/** Depois de toda gravação de evento, inclusive o cancelamento (T11, T12). */
+export function refreshAfterEventWrite(queryClient: QueryClient): Promise<void> {
+  return refreshRoots(queryClient, [["church_events"], ...REGISTRATION_QUERY_ROOTS]);
 }
 
 /**

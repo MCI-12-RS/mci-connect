@@ -3,6 +3,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormDialog } from "@/components/form/FormDialog";
+import { ReceiptPrefixField } from "@/components/form/ReceiptPrefixField";
+import { ImageField } from "@/components/images/ImageField";
 import { FieldMessages } from "@/components/members/FieldMessages";
 import { FieldHint } from "@/components/members/FormFieldParts";
 import { FIELD_BLOCK, invalidBorder } from "@/components/cells/cell-form-ui";
@@ -11,6 +13,7 @@ import { FormTopAlert } from "@/components/schools/FormTopAlert";
 import { LessonListEditor } from "@/components/schools/LessonListEditor";
 import { SchoolMultiSelect } from "@/components/schools/SchoolSelect";
 import { useDraftForm } from "@/hooks/use-draft-form";
+import { useImageUpload } from "@/hooks/use-image-upload";
 import { useSchoolFormResult } from "@/hooks/use-school-form-result";
 import { useSaveSchool } from "@/hooks/use-school-writes";
 import { useToast } from "@/hooks/use-toast";
@@ -49,6 +52,7 @@ export function SchoolForm({ school, onClose, onCreated, onCloseAutoFocus }: Sch
   );
   const form = useDraftForm({ opening, validate: validateSchoolForm, fields: SCHOOL_FORM_FIELDS, fieldId });
   const { values, errors, update } = form;
+  const image = useImageUpload("school", (imagePath) => update({ imagePath }, "image_path"));
   const save = useSaveSchool();
   const result = useSchoolFormResult({
     form: { fields: SCHOOL_FORM_FIELDS, showServerError: form.showServerError },
@@ -60,7 +64,7 @@ export function SchoolForm({ school, onClose, onCreated, onCloseAutoFocus }: Sch
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (save.isPending) return;
+    if (save.isPending || image.isSending) return;
     result.reset();
     if (!form.check()) return;
     if (school && !isDirty()) {
@@ -86,7 +90,7 @@ export function SchoolForm({ school, onClose, onCreated, onCloseAutoFocus }: Sch
         primaryLabel: TEXTS.submit,
         busyLabel: SCHOOLS_TEXTS.saving,
         busy: save.isPending,
-        disabled: false,
+        disabled: image.isSending,
         errorCount: form.errorCount,
         failure: result.failure,
         primaryRef: result.primaryRef,
@@ -126,6 +130,15 @@ export function SchoolForm({ school, onClose, onCreated, onCloseAutoFocus }: Sch
           <FieldMessages id={fieldId("description")} error={errors.description} />
         </div>
 
+        <ImageField
+          id={fieldId("image_path")}
+          label={TEXTS.image}
+          path={values.imagePath}
+          upload={image}
+          onRemove={() => update({ imagePath: "" }, "image_path")}
+          error={errors.image_path}
+        />
+
         <div className="space-y-2">
           <div className="grid gap-4 md:grid-cols-2">
             <ColorField
@@ -147,6 +160,13 @@ export function SchoolForm({ school, onClose, onCreated, onCloseAutoFocus }: Sch
           </div>
           <FieldHint id={COLOR_HINT_ID}>{TEXTS.colorHint}</FieldHint>
         </div>
+
+        <ReceiptPrefixField
+          id={fieldId("receipt_prefix")}
+          value={values.receiptPrefix}
+          onChange={(receiptPrefix) => update({ receiptPrefix }, "receipt_prefix")}
+          error={errors.receipt_prefix}
+        />
 
         <LessonListEditor
           firstId={fieldId("lessons")}

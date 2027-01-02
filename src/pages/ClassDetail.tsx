@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
+import { CircleSlash, Copy, Link2, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import RowActionsMenu, { type RowAction } from "@/components/RowActionsMenu";
 import { RECORD_LINK } from "@/components/record-link";
+import { CopyLinkDialog } from "@/components/enrollment/CopyLinkDialog";
 import { ClassAttendanceTab } from "@/components/schools/ClassAttendanceTab";
-import { CloseClassFlow, DeleteClassFlow, ReopenClassFlow } from "@/components/schools/ClassFlows";
+import { CancelClassRegistrationsFlow, CloseClassFlow, DeleteClassFlow, ReopenClassFlow } from "@/components/schools/ClassFlows";
 import { ClassForm } from "@/components/schools/ClassForm";
 import { ClassInfoTab } from "@/components/schools/ClassInfoTab";
 import { DuplicateClassForm } from "@/components/schools/DuplicateClassForm";
@@ -19,6 +20,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCopyRegistrationLink } from "@/hooks/use-copy-registration-link";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
 import { FROM_DETAIL_STATE, rememberOpened } from "@/hooks/use-list-return-focus";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -28,6 +30,7 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { canSeeRoute } from "@/lib/access/access";
 import { cameFromList } from "@/lib/cells/detail";
 import { formatSpDate } from "@/lib/dates/sao-paulo";
+import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
 import { isUuid } from "@/lib/ids";
 import { requestLeave } from "@/lib/navigation/leave-guard";
 import { refreshAfterClassWrite } from "@/lib/query-refresh";
@@ -51,7 +54,7 @@ import { cn } from "@/lib/utils";
 const TEXTS = SCHOOLS_TEXTS.class;
 const TABS: readonly ClassTab[] = ["class", "students", "attendance"];
 
-type ClassDialog = "edit" | "duplicate" | "close" | "reopen" | "delete" | "lessons";
+type ClassDialog = "edit" | "duplicate" | "close" | "reopen" | "delete" | "lessons" | "cancel_registrations";
 
 interface StaffClassProps {
   schoolClass: ClassDetailRow;
@@ -95,14 +98,25 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
     close();
   };
 
+  const link = useCopyRegistrationLink("class", classId);
+  const canShare = schoolClass.registrations_enabled === true && !closed && !leaving;
+  const copyLink = (opener: HTMLElement | null) => {
+    returnFocus.setOpener(opener);
+    void link.copy();
+  };
+
   const actions: RowAction[] =
     isManager && !leaving
       ? [
+          ...(canShare ? [{ label: ENROLLMENT_TEXTS.copyLink, icon: Link2, onSelect: copyLink }] : []),
           ...(closed ? [] : [{ label: TEXTS.edit, icon: Pencil, onSelect: open("edit") }]),
           ...(schoolClass.school_is_active ? [{ label: TEXTS.duplicate, icon: Copy, onSelect: open("duplicate") }] : []),
           closed
             ? { label: TEXTS.reopen, icon: LockOpen, onSelect: open("reopen") }
             : { label: TEXTS.close, icon: Lock, onSelect: open("close") },
+          ...(schoolClass.has_registrations && !closed
+            ? [{ label: TEXTS.cancelRegistrations, icon: CircleSlash, onSelect: open("cancel_registrations") }]
+            : []),
           { label: TEXTS.delete, icon: Trash2, onSelect: open("delete") },
         ]
       : [];
@@ -127,6 +141,14 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         badge={<ClassSituationBadge closed={closed} />}
         actions={actions.length > 0 && <RowActionsMenu label={SCHOOLS_TEXTS.actionsLabel(schoolClass.name ?? "")} actions={actions} />}
       />
+
+      {/* O professor não tem o "⋯": só o link para divulgar a turma. */}
+      {!isManager && canShare && (
+        <Button type="button" variant="outline" className="h-11 w-full sm:w-auto md:h-9" onClick={(event) => copyLink(event.currentTarget)}>
+          <Link2 className="h-4 w-4" aria-hidden="true" />
+          {ENROLLMENT_TEXTS.copyLink}
+        </Button>
+      )}
 
       {closed && (
         <Alert role="note">
@@ -206,12 +228,15 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         <CloseClassFlow schoolClass={schoolClass} onViewInProgress={() => showStudents("in_progress")} {...dialogProps} />
       )}
       {dialog === "reopen" && <ReopenClassFlow schoolClass={schoolClass} {...dialogProps} />}
+      {dialog === "cancel_registrations" && <CancelClassRegistrationsFlow schoolClass={schoolClass} {...dialogProps} />}
+      {link.failedUrl && <CopyLinkDialog url={link.failedUrl} onClose={link.dismiss} onCloseAutoFocus={returnFocus.onCloseAutoFocus} />}
       {dialog === "delete" && (
         <DeleteClassFlow
           schoolClass={schoolClass}
           onDeleted={onDeleted}
           onViewApproved={() => showStudents("approved")}
           onReopen={() => setDialog("reopen")}
+          onCancelRegistrations={() => setDialog("cancel_registrations")}
           {...dialogProps}
         />
       )}

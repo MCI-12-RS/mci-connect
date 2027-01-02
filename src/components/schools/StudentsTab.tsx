@@ -257,6 +257,7 @@ export function StudentsTab({
               onOpen={(student, opener) => openStudent(student, "view")(opener)}
               actionsOf={actionsOf}
               showSelfNote={canChange}
+              showDirect={schoolClass.has_registrations === true}
             />
           )}
           {shown.length > visible && (
@@ -280,7 +281,7 @@ export function StudentsTab({
         </>
       )}
 
-      {enrolling && <EnrollDialog classId={classId} onClose={() => setEnrolling(false)} onCloseAutoFocus={focus.onCloseAutoFocus} />}
+      {enrolling && <EnrollDialog classId={classId} isPaid={schoolClass.is_paid === true} onClose={() => setEnrolling(false)} onCloseAutoFocus={focus.onCloseAutoFocus} />}
       {bulkStatus && (
         <BulkStatusDialog
           classId={classId}
@@ -303,6 +304,7 @@ export function StudentsTab({
           onRetryLessons={onRetryLessons}
           today={today}
           canChange={canChange && !openedStudent.is_self}
+          showDirect={schoolClass.has_registrations === true}
           onRemove={() => {
             // O `Sheet` sai e o foco, ao fim, volta a quem o abriu.
             setOpened(null);

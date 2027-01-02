@@ -34,7 +34,7 @@ function setup<T>(hook: () => T) {
 }
 
 const newSchool = (name = "Pré-Encontro") => toSaveSchoolArgs(null, { ...schoolFormFromRow(schoolRow(), () => "k"), name });
-const newClass = () => toSaveClassArgs(null, classFormFromRow(classRow()));
+const newClass = () => toSaveClassArgs(null, classFormFromRow(classRow(), null));
 
 beforeEach(() => {
   resetFakeSupabase();
@@ -46,7 +46,7 @@ describe("gravações de Escolas e Turmas", () => {
     respondToRpc("save_school", { data: SCHOOL_ID });
     const { result, invalidated } = setup(useSaveSchool);
     await act(async () => expect(await result.current.send(newSchool())).toEqual({ kind: "done", value: SCHOOL_ID }));
-    expect(invalidated()).toEqual(["schools", "school_classes", "school_enrollments", "school_people", "member_certifications"]);
+    expect(invalidated()).toEqual(["schools", "school_classes", "school_enrollments", "school_people", "member_certifications", "registration_config", "registration_summary"]);
   });
 
   it("gravar ou excluir uma turma relê também o acesso (o professor ganha ou perde o menu)", async () => {

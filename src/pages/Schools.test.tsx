@@ -164,6 +164,22 @@ describe("página da escola (T2)", () => {
     expect(screen.queryByText("É pré-requisito de")).not.toBeInTheDocument();
   });
 
+  it("quem só vê o catálogo vê as turmas com inscrições, com o link da página delas (ESC-39)", async () => {
+    permissions = ["view_schools"];
+    respondToRpc("school_open_classes", {
+      data: [
+        { id: CLASS_ID, name: "2027.1", start_date: "2027-02-01", end_date: "2027-04-30", teacher_names: ["Paulo Ramos"], amount: 50, blocked_code: null, last_day: "2027-02-10" },
+        { id: "c2", name: "2027.2", start_date: "2027-05-01", end_date: "2027-07-30", teacher_names: [], amount: 0, blocked_code: "sold_out", last_day: "2027-05-10" },
+      ],
+    });
+    renderSchool({ has_open_registrations: true });
+    const link = await screen.findByRole("link", { name: "Abrir página de inscrição da turma 2027.1" });
+    expect(link).toHaveAttribute("href", `/register/class/${CLASS_ID}`);
+    const [first, second] = [link, screen.getByRole("link", { name: /turma 2027\.2/ })].map((item) => item.closest("li"));
+    expect(first).toHaveTextContent(/Inscrições abertas.*Paulo Ramos.*R\$\s50,00.*Inscrições até 10\/02\/2027/);
+    expect(second).toHaveTextContent(/Esgotado.*Gratuito/);
+  });
+
   it("sem 'Criar Escolas', o gestor edita e desativa, mas não exclui (GER-02)", async () => {
     permissions = ["manage_schools"];
     renderSchool();

@@ -11,6 +11,7 @@ import {
   type ClassLessonRow,
   type ClassListRow,
   type EnrollmentRow,
+  type OpenClassRow,
 } from "@/lib/schools/fields";
 import type { ClassFilters } from "@/lib/schools/filters";
 import { toSearchPatterns } from "@/lib/search";
@@ -71,6 +72,19 @@ export function useClassesOfSchool(schoolId: string, { enabled = true } = {}) {
         .limit(SCHOOL_PAGE_CLASSES);
       if (error) throw error;
       return { rows: data ?? [], total: count ?? 0 };
+    },
+  });
+}
+
+/** As turmas com inscrições de uma escola, para quem não cuida dela (T2, ESC-39), já ordenadas. */
+export function useSchoolOpenClasses(schoolId: string, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["school_classes", "open", schoolId],
+    enabled,
+    queryFn: async (): Promise<OpenClassRow[]> => {
+      const { data, error } = await supabase.rpc("school_open_classes", { _school_id: schoolId });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }

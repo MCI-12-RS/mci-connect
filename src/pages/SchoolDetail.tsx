@@ -5,9 +5,12 @@ import { Award, Info, PauseCircle, Pencil, PlayCircle, Plus, Trash2 } from "luci
 import AppLayout from "@/components/AppLayout";
 import RowActionsMenu, { type RowAction } from "@/components/RowActionsMenu";
 import { DetailSection } from "@/components/cells/detail/DetailSection";
+import { TargetStateBadge } from "@/components/enrollment/EnrollmentBadges";
+import { EntityImage } from "@/components/images/EntityImage";
 import { ClassForm } from "@/components/schools/ClassForm";
 import { GrantCertificationForm } from "@/components/schools/GrantCertificationForm";
 import { ClassCard } from "@/components/schools/ClassLists";
+import { OpenClassCard } from "@/components/schools/OpenClassCard";
 import { SchoolStatusBadge } from "@/components/schools/SchoolBadges";
 import { DeleteSchoolFlow, SetSchoolActiveFlow } from "@/components/schools/SchoolFlows";
 import { SchoolForm } from "@/components/schools/SchoolForm";
@@ -25,7 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
 import { FROM_DETAIL_STATE, rememberOpened } from "@/hooks/use-list-return-focus";
 import { useReturnFocus } from "@/hooks/use-return-focus";
-import { useClassesOfSchool } from "@/hooks/use-school-classes";
+import { useClassesOfSchool, useSchoolOpenClasses } from "@/hooks/use-school-classes";
 import { useSchool } from "@/hooks/use-schools";
 import { canCreateSchools, canManageSchools } from "@/lib/access/access";
 import { cameFromList } from "@/lib/cells/detail";
@@ -41,13 +44,23 @@ const TEXTS = SCHOOLS_TEXTS.school;
 
 type SchoolDialog = "edit" | "active" | "delete" | "new_class" | "grant";
 
-/** As turmas da escola (T2): todas para o gestor e as que o professor leciona; sem nenhuma, só o gestor vê a seção. */
+/**
+ * As turmas da escola (T2): todas para o gestor; para os demais, as que a pessoa leciona e as que
+ * recebem inscrições (ESC-39). Sem nenhuma, só o gestor vê a seção.
+ */
 function SchoolClasses({ school, canManage, onNewClass }: { school: SchoolDetailRow; canManage: boolean; onNewClass: (opener: HTMLElement) => void }) {
   const query = useClassesOfSchool(school.id ?? "");
+  const openClasses = useSchoolOpenClasses(school.id ?? "", { enabled: !canManage });
   const rows = query.data?.rows ?? [];
+  const taught = new Set(rows.map((schoolClass) => schoolClass.id));
+  const others = (openClasses.data ?? []).filter((openClass) => !taught.has(openClass.id));
+  const failed = [query, openClasses].filter((read) => read.isError && !read.data);
+  const loading = query.isPending || (!canManage && openClasses.isPending);
+  if (!canManage && rows.length + others.length === 0 && failed.length === 0) return null;
+  const refreshing = query.isRefetching || openClasses.isRefetching;
   const color = schoolColorStyle(school.primary_color)?.backgroundColor;
   const borderStyle = color ? { borderLeftColor: color } : undefined;
-  if (!canManage && rows.length === 0 && !query.isError) return null;
+  const card = "rounded-lg border border-l-4 border-l-primary bg-card";
   return (
     <section aria-labelledby="school-classes" className="space-y-3 border-t pt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,17 +74,20 @@ function SchoolClasses({ school, canManage, onNewClass }: { school: SchoolDetail
           </Button>
         )}
       </div>
-      {query.isError && !query.data ? (
-        <LoadFailed what={TEXTS.classesWhat} onRetry={() => void query.refetch()} />
-      ) : query.isPending ? (
+      {failed.length > 0 ? (
+        <LoadFailed what={TEXTS.classesWhat} onRetry={() => failed.forEach((read) => void read.refetch())} />
+      ) : loading ? (
         <LoadingBlocks count={2} className="h-28 w-full" />
-      ) : rows.length === 0 ? (
+      ) : rows.length + others.length === 0 ? (
         <p className="text-sm text-muted-foreground">{SCHOOLS_TEXTS.classes.empty}</p>
       ) : (
         <>
-          <ul className={cn("grid gap-3 lg:grid-cols-2", query.isRefetching && "opacity-60")} aria-busy={query.isRefetching}>
+          <ul className={cn("grid gap-3 lg:grid-cols-2", refreshing && "opacity-60")} aria-busy={refreshing}>
             {rows.map((schoolClass) => (
-              <ClassCard key={schoolClass.id} schoolClass={schoolClass} showSchool={false} style={borderStyle} className="rounded-lg border border-l-4 border-l-primary bg-card" />
+              <ClassCard key={schoolClass.id} schoolClass={schoolClass} showSchool={false} style={borderStyle} className={card} />
+            ))}
+            {others.map((openClass) => (
+              <OpenClassCard key={openClass.id} openClass={openClass} style={borderStyle} className={cn(card, "space-y-2 px-4 py-4")} />
             ))}
           </ul>
           {(query.data?.total ?? 0) > rows.length && (
@@ -162,12 +178,20 @@ const SchoolDetail = () => {
   return (
     <AppLayout>
       <div className="space-y-6">
+        {school.image_path && (
+          <EntityImage path={school.image_path} title={school.name ?? ""} className="rounded-lg md:max-w-2xl" />
+        )}
         <SchoolColorBand primary={school.primary_color} secondary={school.secondary_color} />
         <RecordHeader
           ref={headingRef}
           back={back}
           title={school.name ?? ""}
-          badge={school.is_active === false && <SchoolStatusBadge active={false} />}
+          badge={
+            <>
+              {school.is_active === false && <SchoolStatusBadge active={false} />}
+              {school.has_open_registrations && <TargetStateBadge state="open" />}
+            </>
+          }
           actions={actions.length > 0 && <RowActionsMenu label={SCHOOLS_TEXTS.actionsLabel(school.name ?? "")} actions={actions} />}
         />
         {canManage && (

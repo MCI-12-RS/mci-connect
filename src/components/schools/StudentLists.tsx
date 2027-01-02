@@ -1,7 +1,7 @@
 import { ActionsCell, ActionsHead } from "@/components/ActionsColumn";
 import RowActionsMenu, { type RowAction } from "@/components/RowActionsMenu";
 import { RECORD_LINK } from "@/components/record-link";
-import { EnrollmentStatusBadge, InactiveStudentBadge } from "@/components/schools/SchoolBadges";
+import { StudentBadges } from "@/components/schools/SchoolBadges";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isSelectable } from "@/lib/schools/enrollments";
@@ -69,10 +69,12 @@ function StudentNotes({ student, showSelfNote }: { student: EnrollmentRow; showS
 interface StudentRowsProps extends StudentListProps {
   /** "Outro gestor define a sua situação.": só para o gestor. */
   showSelfNote: boolean;
+  /** "Matrícula direta": só na turma com inscrições. */
+  showDirect: boolean;
 }
 
 /** Os alunos em cartões, até 1279 px (T8). */
-export function StudentCards({ rows, refreshing, selecting, selected, onSelect, onOpen, actionsOf, showSelfNote }: StudentRowsProps) {
+export function StudentCards({ rows, refreshing, selecting, selected, onSelect, onOpen, actionsOf, showSelfNote, showDirect }: StudentRowsProps) {
   return (
     <ul className={cn("divide-y rounded-lg border bg-card", refreshing && "opacity-60")} aria-busy={refreshing}>
       {rows.map((student) => (
@@ -85,8 +87,7 @@ export function StudentCards({ rows, refreshing, selecting, selected, onSelect, 
           <div className="min-w-0 flex-1 space-y-1">
             <StudentName student={student} onOpen={onOpen} className="min-h-11" />
             <div className="flex flex-wrap items-center gap-2">
-              <EnrollmentStatusBadge status={student.status} gender={student.member_gender} />
-              {student.member_is_active === false && <InactiveStudentBadge gender={student.member_gender} />}
+              <StudentBadges student={student} showDirect={showDirect} />
             </div>
             <p className="text-sm text-muted-foreground">{attendanceSummary(student)}</p>
             <StudentNotes student={student} showSelfNote={showSelfNote} />
@@ -99,7 +100,7 @@ export function StudentCards({ rows, refreshing, selecting, selected, onSelect, 
 }
 
 /** Os alunos em tabela, a partir de 1280 px (T8). */
-export function StudentsTable({ rows, refreshing, selecting, selected, onSelect, onOpen, actionsOf, showSelfNote }: StudentRowsProps) {
+export function StudentsTable({ rows, refreshing, selecting, selected, onSelect, onOpen, actionsOf, showSelfNote, showDirect }: StudentRowsProps) {
   const showActions = rows.some((student) => actionsOf(student).length > 0);
   return (
     <div className="rounded-lg border bg-card">
@@ -143,8 +144,7 @@ export function StudentsTable({ rows, refreshing, selecting, selected, onSelect,
               <TableCell className="tabular-nums">{formatRate(student.attendance_rate)}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
-                  <EnrollmentStatusBadge status={student.status} gender={student.member_gender} />
-                  {student.member_is_active === false && <InactiveStudentBadge gender={student.member_gender} />}
+                  <StudentBadges student={student} showDirect={showDirect} />
                 </div>
               </TableCell>
               {showActions && (

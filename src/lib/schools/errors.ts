@@ -1,4 +1,4 @@
-// A falha de uma gravação de Escolas e Turmas (ESC.02): a recusa da regra com o campo e os itens do
+// A falha de uma gravação de Escolas, Turmas e Eventos (ESC.02, INS.03): a recusa da regra com o campo e os itens do
 // lote, a falta de permissão, o registro que sumiu e a queda de conexão. Sem React.
 
 import { gateCode, isJsonObject, isPermissionDenied, parseAppError, type GateCode } from "@/lib/errors";
@@ -15,6 +15,8 @@ export interface SchoolRefusal {
   code: string;
   message: string;
   field: string | null;
+  /** A linha da lista de valores (T6); nula nas outras recusas. */
+  index: number | null;
   items: RefusedItem[];
 }
 
@@ -45,8 +47,14 @@ function readItems(value: unknown): RefusedItem[] {
 export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
   const appError = parseAppError(error);
   if (!appError) return null;
-  const { field, items } = appError.detail;
-  return { code: appError.code, message: appError.message, field: text(field) || null, items: readItems(items) };
+  const { field, index, items } = appError.detail;
+  return {
+    code: appError.code,
+    message: appError.message,
+    field: text(field) || null,
+    index: typeof index === "number" ? index : null,
+    items: readItems(items),
+  };
 }
 
 /**
@@ -54,7 +62,7 @@ export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
  * vem com o campo `school_id` e é um erro do formulário.
  */
 function isGone(refusal: SchoolRefusal): boolean {
-  if (refusal.code === "certification_not_found") return true;
+  if (refusal.code === "certification_not_found" || refusal.code === "event_not_found") return true;
   if (refusal.code === "class_not_found" || refusal.code === "enrollment_not_found") return refusal.items.length === 0;
   return refusal.code === "school_not_found" && refusal.field !== "school_id";
 }
