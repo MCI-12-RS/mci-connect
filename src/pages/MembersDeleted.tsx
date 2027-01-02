@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ActionsCell } from "@/components/ActionsColumn";
 import { DeletedListBody, DeletedListPage, RestoreButton } from "@/components/DeletedListLayout";
 import RestoreMemberDialog from "@/components/RestoreMemberDialog";
+import { InConsolidationBadge } from "@/components/consolidation/ConsolidationBadges";
 import { MemberStatusBadge } from "@/components/StatusBadges";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -18,6 +19,10 @@ function leaderOf(member: DeletedMemberRow): string | null {
   if (member.leader_name === null && member.leader_deleted !== true) return null;
   return withDeletedMark(personName(member.leader_name), member.leader_deleted === true);
 }
+
+/** Quem estava Em Consolidação não é membro: o selo toma o lugar da situação (T20). */
+const DeletedMemberStatus = ({ member }: { member: DeletedMemberRow }) =>
+  member.in_consolidation ? <InConsolidationBadge /> : <MemberStatusBadge active={member.is_active === true} />;
 
 /** A lista em si: só é montada para quem tem `manage_roles` (UX-17). */
 const MembersDeletedList = () => {
@@ -57,7 +62,7 @@ const MembersDeletedList = () => {
           {leader ? DELETED_LIST_TEXTS.personLine(TEXTS.columns.leader, leader) : DELETED_LIST_TEXTS.noLeader}
         </p>
         <div className="flex items-center justify-between gap-2">
-          <MemberStatusBadge active={member.is_active === true} />
+          <DeletedMemberStatus member={member} />
           {renderRestore(member)}
         </div>
       </>
@@ -71,7 +76,7 @@ const MembersDeletedList = () => {
         <TableCell className="font-medium break-words">{personName(member.name)}</TableCell>
         <TableCell className="text-sm break-words">{leaderOf(member) ?? "—"}</TableCell>
         <TableCell>
-          <MemberStatusBadge active={member.is_active === true} />
+          <DeletedMemberStatus member={member} />
         </TableCell>
         <TableCell className="text-sm whitespace-nowrap">{info.deletedAtShort}</TableCell>
         <TableCell className="text-sm">{info.deletedByShort}</TableCell>

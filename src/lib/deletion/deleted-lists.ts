@@ -16,9 +16,9 @@ type Views = Database["public"]["Views"];
 // filtram por ela) nem o que a tela não mostra.
 // Uma string literal só por select: o supabase-js deriva o tipo do resultado dela.
 
-/** Membros excluídos: identificação, líder, situação e o que a confirmação da restauração mostra (T5). */
+/** Membros excluídos: identificação, líder, situação, o que a confirmação da restauração mostra (T5) e se estava Em Consolidação (INS.03, T20). */
 export const DELETED_MEMBER_SELECT =
-  "id, name, is_active, leader_name, leader_deleted, restore_role_name, has_account, deleted_at, deleted_by_name, deleted_by_kind";
+  "id, name, is_active, leader_name, leader_deleted, restore_role_name, has_account, deleted_at, deleted_by_name, deleted_by_kind, in_consolidation";
 
 export type DeletedMemberRow = Pick<
   Views["members_deleted_view"]["Row"],
@@ -32,6 +32,7 @@ export type DeletedMemberRow = Pick<
   | "deleted_at"
   | "deleted_by_name"
   | "deleted_by_kind"
+  | "in_consolidation"
 >;
 
 /**

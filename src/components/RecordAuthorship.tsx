@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DiscardChangesDialog } from "@/components/form/DiscardChangesDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRecordAuthorship } from "@/hooks/use-record-authorship";
-import { authorshipLines, recordHistoryPath, type Authorship, type AuthorshipEntity } from "@/lib/audit/authorship";
+import { authorshipLines, recordHistoryPath, registrationOrigin, type Authorship, type AuthorshipEntity } from "@/lib/audit/authorship";
+import { REGISTRATION_SOURCE_FIELD } from "@/lib/consolidation/sources";
 import { AUTHORSHIP_TEXTS as TEXTS } from "@/lib/audit/texts";
 
 interface RecordAuthorshipProps {
@@ -23,6 +24,7 @@ interface RecordAuthorshipProps {
 
 /** As frases (P30): o autor em destaque, só como texto (RN-08). */
 function AuthorshipText({ entity, authorship }: { entity: AuthorshipEntity; authorship: Authorship }) {
+  const origin = registrationOrigin(authorship);
   return (
     <div className="min-w-0 space-y-0.5 text-sm text-muted-foreground">
       {authorshipLines(entity, authorship).map((line) => (
@@ -32,6 +34,11 @@ function AuthorshipText({ entity, authorship }: { entity: AuthorshipEntity; auth
           {line.after}
         </p>
       ))}
+      {origin && (
+        <p className="break-words">
+          {REGISTRATION_SOURCE_FIELD}: <span className="font-medium text-foreground">{origin}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -39,6 +46,7 @@ function AuthorshipText({ entity, authorship }: { entity: AuthorshipEntity; auth
 /**
  * A autoria no registro aberto (E2.05, T1 a T4; P30 e P31): quem cadastrou (ou enviou) e quem alterou
  * por último, no topo do corpo, seguida de um `Separator`, e "Ver histórico" só para quem audita.
+ * No membro, também a origem do cadastro, só leitura (GER-08, T20).
  * Só no registro já gravado: o registro novo não usa este componente.
  */
 export function RecordAuthorship({ entity, recordId, recordName, authorship: preloaded, isDirty }: RecordAuthorshipProps) {

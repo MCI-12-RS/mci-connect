@@ -701,6 +701,21 @@ describe("UX-24: e-mail fictício", () => {
   });
 });
 
+describe("UX-EE-44: quem já está Em Consolidação", () => {
+  it("Dado o celular de alguém em consolidação, quando cria, então a recusa aparece no Celular e o formulário fica aberto", async () => {
+    await renderNew();
+    type("Nome *", "Igor Teixeira");
+    fireEvent.click(screen.getByRole("radio", { name: "Masculino" }));
+    type("Celular / WhatsApp", "51988887777");
+    fireEvent.click(screen.getByRole("switch", { name: "É Pastor(a)?" }));
+    const error = "Esta pessoa já está em consolidação. Procure quem cuida da Consolidação para concluir o cadastro.";
+    createRefusal(409, { error, code: "person_in_consolidation", field: "mobile", fields: ["mobile"] });
+    clickCreate();
+    await waitFor(() => expect(errorOf("mobile_whatsapp")).toHaveTextContent(error));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
 describe("UX-25: envio e queda de conexão", () => {
   async function fillValidNew() {
     await renderNew();

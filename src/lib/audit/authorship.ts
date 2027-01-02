@@ -2,6 +2,7 @@
 // alterou por último, montado aqui, sem React nem Supabase, e testado por tabela (UX-01).
 // A regra de quando há alteração é do servidor (RN-04 d, RN-10 c, RN-12): a tela não compara datas.
 
+import { registrationSourceText, type RegistrationSource } from "@/lib/consolidation/sources";
 import type { Enums } from "@/integrations/supabase/types";
 import { formatSpDateTime } from "@/lib/dates/sao-paulo";
 import { AUTHORSHIP_TEXTS as TEXTS } from "@/lib/audit/texts";
@@ -19,10 +20,22 @@ export interface Authorship {
   updated_at: string | null;
   updated_by_kind: AuthorKind | null;
   updated_by_name: string | null;
+  /** Só no membro: a origem do cadastro e o nome da turma ou do evento, se ainda existir (GER-08). */
+  registration_source?: RegistrationSource | null;
+  registration_source_name?: string | null;
 }
 
 /** As colunas que a tela pede à view para montar o bloco. */
 export const AUTHORSHIP_SELECT = "created_at, created_by_kind, created_by_name, updated_at, updated_by_kind, updated_by_name";
+
+// Uma string literal só: o supabase-js deriva o tipo do resultado dela.
+export const MEMBER_AUTHORSHIP_SELECT =
+  "created_at, created_by_kind, created_by_name, updated_at, updated_by_kind, updated_by_name, registration_source, registration_source_name";
+
+/** A origem do cadastro do membro (GER-08, T20); `null` nos outros registros. */
+export function registrationOrigin({ registration_source: source, registration_source_name: name }: Authorship): string | null {
+  return source ? registrationSourceText(source, name) : null;
+}
 
 /** O nome do legado como a tela mostra: "AdminUser" vira "Administrador" (RN-10 b), mesmo que a view não troque. */
 function legacyName(name: string): string {
