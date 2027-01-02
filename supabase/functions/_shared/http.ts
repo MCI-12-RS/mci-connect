@@ -33,22 +33,19 @@ export function jsonReply(status: number, body: object, extraHeaders: Record<str
   })
 }
 
-/** Resposta ao preflight do CORS. */
-export function preflight(): Response {
-  return new Response('ok', { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } })
+/** Resposta ao preflight do CORS. `extraHeaders`: os da função que aceita outro cabeçalho. */
+export function preflight(extraHeaders: Record<string, string> = {}): Response {
+  return new Response('ok', { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store', ...extraHeaders } })
 }
 
 export type BodyRead = { kind: 'ok'; value: unknown } | { kind: 'too_large' }
+export type BytesRead = { kind: 'ok'; bytes: Uint8Array } | { kind: 'too_large' }
 
-/**
- * Lê o corpo como JSON, com teto de bytes (DA-3). Acima do teto: too_large,
- * sem ler o resto. JSON inválido ou corpo vazio: `{ kind: 'ok', value: null }`
- * (a função responde como campos vazios).
- */
-export async function readJsonBody(req: Request, maxBytes: number = MAX_BODY_BYTES): Promise<BodyRead> {
+/** Lê o corpo, com teto de bytes. Acima do teto: too_large, sem ler o resto. */
+export async function readBodyBytes(req: Request, maxBytes: number): Promise<BytesRead> {
   const declared = Number(req.headers.get('content-length') ?? '')
   if (Number.isFinite(declared) && declared > maxBytes) return { kind: 'too_large' }
-  if (!req.body) return { kind: 'ok', value: null }
+  if (!req.body) return { kind: 'ok', bytes: new Uint8Array(0) }
 
   const reader = req.body.getReader()
   const chunks: Uint8Array[] = []
@@ -70,8 +67,19 @@ export async function readJsonBody(req: Request, maxBytes: number = MAX_BODY_BYT
     bytes.set(chunk, offset)
     offset += chunk.byteLength
   }
+  return { kind: 'ok', bytes }
+}
+
+/**
+ * Lê o corpo como JSON, com teto de bytes (DA-3). Acima do teto: too_large,
+ * sem ler o resto. JSON inválido ou corpo vazio: `{ kind: 'ok', value: null }`
+ * (a função responde como campos vazios).
+ */
+export async function readJsonBody(req: Request, maxBytes: number = MAX_BODY_BYTES): Promise<BodyRead> {
+  const body = await readBodyBytes(req, maxBytes)
+  if (body.kind === 'too_large') return body
   try {
-    return { kind: 'ok', value: JSON.parse(new TextDecoder().decode(bytes)) }
+    return { kind: 'ok', value: JSON.parse(new TextDecoder().decode(body.bytes)) }
   } catch {
     return { kind: 'ok', value: null }
   }

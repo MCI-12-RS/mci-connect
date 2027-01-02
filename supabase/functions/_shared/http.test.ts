@@ -1,6 +1,6 @@
 // Vitest. Transporte comum (E1.04: DA-3; E2.03: DT-18).
 import { describe, expect, it } from 'vitest'
-import { bearerToken, jsonReply, MAX_BODY_BYTES, preflight, readJsonBody } from './http.ts'
+import { bearerToken, jsonReply, MAX_BODY_BYTES, preflight, readBodyBytes, readJsonBody } from './http.ts'
 
 const post = (body: BodyInit | null, headers: Record<string, string> = {}) =>
   new Request('http://localhost/functions/v1/sign-in', { method: 'POST', body, headers })
@@ -67,6 +67,21 @@ describe('readJsonBody', () => {
     const body = JSON.stringify({ identifier: 'a', password: 'é'.repeat(MAX_BODY_BYTES / 2) })
     expect(await readJsonBody(post(body))).toEqual({ kind: 'too_large' })
   })
+})
+
+describe('readBodyBytes', () => {
+  it('os bytes como vieram, com o teto de quem chama', async () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0x00, 0x80])
+    expect(await readBodyBytes(post(bytes), 4)).toEqual({ kind: 'ok', bytes })
+    expect(await readBodyBytes(post(bytes), 3)).toEqual({ kind: 'too_large' })
+    expect(await readBodyBytes(post(null), 3)).toEqual({ kind: 'ok', bytes: new Uint8Array(0) })
+  })
+})
+
+it('preflight com o cabeçalho da função', () => {
+  const headers = preflight({ 'Access-Control-Allow-Headers': 'x-outro' }).headers
+  expect(headers.get('Access-Control-Allow-Headers')).toBe('x-outro')
+  expect(headers.get('Cache-Control')).toBe('no-store')
 })
 
 describe('bearerToken', () => {

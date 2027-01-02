@@ -3,7 +3,7 @@
 -- Rodar com: supabase test db
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(63);
+SELECT plan(73);
 
 -- m = membros (e contas e sessões, com o mesmo id), escolas, turmas e eventos.
 CREATE FUNCTION pg_temp.m(_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
@@ -231,6 +231,21 @@ SELECT is((SELECT coalesce(sum(cardinality(failures)), 0)::int FROM private.sign
 SELECT is((SELECT string_agg(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'par' || n), pg_temp.ev('Ins Aberto'), 52, pg_temp.person(406, jsonb_build_object('cpf', pg_temp.cpf(n), 'mobile_whatsapp', '51987000005')), '203.0.113.13')), ' ' ORDER BY n) FROM (VALUES (4), (406)) c (n)),
   'refused/not_confirmed refused/value_in_use/mobile_whatsapp', 'a diferença só no fim');
 SELECT is((SELECT cardinality(failures) FROM private.sign_in_throttle WHERE kind = 'registration_origin' AND key_hash = private.sign_in_key('registration_origin', private.registration_origin_key('203.0.113.13'))), 2, 'e sempre contada');
+
+-- INS.02: o cadastro que nasceu entre identificar e enviar (duas abas)
+INSERT INTO s SELECT 'aba' || o, pg_temp.identify(pg_temp.ev(e), pg_temp.cpf(n), '2000-01-15', '203.0.113.14') FROM (VALUES (1, 'Ins Aberto', 407), (2, 'Ins Lotado', 407), (3, 'Ins Membros', 407), (4, 'Ins Mulheres', 407), (5, 'Ins Aberto', 408)) v (o, e, n);
+SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba1'), pg_temp.ev('Ins Aberto'), 60, pg_temp.person(407, '{"name": "Dora Duas", "gender": "F"}'), '203.0.113.14')), 'ok/true/Dora/confirmed', 'a primeira aba cria o cadastro');
+SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba4'), pg_temp.ev('Ins Mulheres'), 61, pg_temp.person(407, '{"name": "Outro Nome", "gender": "M", "mobile_whatsapp": "51987000005"}'), '203.0.113.14')), 'ok/true/Dora/confirmed', 'a segunda a reconhece e não lê os dados enviados');
+SELECT is((SELECT concat_ws('/', count(*), min(m.name), min(m.gender)) FROM public.members m WHERE public.normalize_digits(m.cpf) = pg_temp.cpf(407)), '1/Dora Duas/F', 'um cadastro só, sem mudança');
+SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba4'), pg_temp.ev('Ins Mulheres'), 62, 'NULL', '203.0.113.14')), 'ok/false/Dora/confirmed', 'a credencial passa a ser dela');
+SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba2'), pg_temp.ev('Ins Lotado'), 63, pg_temp.person(407), '203.0.113.14')), 'refused/sold_out', 'as regras continuam valendo para ela');
+SELECT is((SELECT concat_ws('/', r ->> 'code', (r ->> 'message') = (i #>> '{blocked,message}')) FROM pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba3'), pg_temp.ev('Ins Membros'), 64, pg_temp.person(407), '203.0.113.14') r, pg_temp.identify(pg_temp.ev('Ins Membros'), pg_temp.cpf(407), '2000-01-15', '203.0.113.14') i), 'members_only/t', 'com o que uma identificação nova já diria');
+SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba5'), pg_temp.ev('Ins Aberto'), 65, pg_temp.person(407), '203.0.113.14')), 'session_expired', 'só com o CPF e a data da própria credencial');
+SELECT is((SELECT coalesce(sum(cardinality(failures)), 0)::int FROM private.sign_in_throttle WHERE kind = 'registration_origin' AND key_hash = private.sign_in_key('registration_origin', private.registration_origin_key('203.0.113.14'))), 0, 'e nada disso conta como erro');
+-- Quem passa a ter cadastro com outra data continua sem ser reconhecido
+INSERT INTO public.members (id, name, gender, leader_id, has_leadership, mobile_whatsapp, cpf, birth_date) VALUES (pg_temp.m(16), 'Hugo Ins', 'M', pg_temp.m(4), true, '51987000016', pg_temp.cpf(408), '1999-12-31');
+SELECT is(pg_temp.pout(pg_temp.send((SELECT j ->> 'token' FROM s WHERE k = 'aba5'), pg_temp.ev('Ins Aberto'), 66, pg_temp.person(408), '203.0.113.14')), 'refused/not_confirmed', 'data diferente: a recusa de sempre');
+SELECT is((SELECT cardinality(failures) FROM private.sign_in_throttle WHERE kind = 'registration_origin' AND key_hash = private.sign_in_key('registration_origin', private.registration_origin_key('203.0.113.14'))), 1, 'contada');
 
 -- ===========================================================================
 -- 4. Limites, separados dos do login (INS-25, DT-EE-21)

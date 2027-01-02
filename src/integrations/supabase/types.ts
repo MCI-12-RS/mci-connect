@@ -4240,6 +4240,19 @@ export type Database = {
         Args: { _class_id: string; _member_ids: string[] }
         Returns: number
       }
+      entity_image_authorize: { Args: { _kind: string }; Returns: string }
+      entity_image_orphans_claim: {
+        Args: { _limit?: number }
+        Returns: string[]
+      }
+      entity_image_orphans_done: {
+        Args: { _paths: string[] }
+        Returns: undefined
+      }
+      entity_image_register: {
+        Args: { _format: string; _kind: string; _member_id: string }
+        Returns: string
+      }
       find_deleted_member_matches: {
         Args: { _cpf: string; _email: string; _mobile: string }
         Returns: {

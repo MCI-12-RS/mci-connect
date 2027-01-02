@@ -2,9 +2,9 @@
 // E2.03: `must_change_password`; E3: `credential` e a DA-1).
 //
 // Módulo puro (sem Deno nem import remoto), testado pelo Vitest: corpos da
-// função, piso de tempo das falhas e leitura das respostas da RPC
-// `sign_in_attempt` e do Auth. O transporte (CORS, no-store, leitura do corpo)
-// é o de `_shared/http.ts`.
+// função e leitura das respostas da RPC `sign_in_attempt` e do Auth. O
+// transporte (CORS, no-store, leitura do corpo) é o de `_shared/http.ts`; o piso
+// de tempo das falhas, o de `_shared/floor.ts`.
 //
 // Respostas (sempre com `result` e `Cache-Control: no-store`):
 //   200 { result: 'ok', session, must_change_password }   RN-13 do E1.04 (só a sessão, sem `user`);
@@ -16,8 +16,8 @@
 //   405, 413 { result: 'server_error' }      método errado ou corpo acima de 4 KB
 import { isRecord, jsonReply } from '../../_shared/http.ts'
 
-/** Piso das respostas 401 e 429, contado da chegada do pedido (RN-07, DT-07). */
-export const FAILURE_FLOOR_MS = 700
+export { FAILURE_FLOOR_MS, remainingFloorMs, waitForFloor } from '../../_shared/floor.ts'
+export { isWellFormedText } from '../../_shared/text.ts'
 
 /** A sessão devolvida à tela: só estes campos (RN-13). */
 export interface Session {
@@ -122,35 +122,6 @@ export function readCredentials(body: unknown): { identifier: string; password: 
 /** A credencial do sucesso, com o padrão da RPC anterior ao E3 ('account'). */
 export function attemptCredential(attempt: { credential?: Credential }): Credential {
   return attempt.credential ?? 'account'
-}
-
-// Caracteres que o Postgres não guarda num texto: U+0000 e as metades de par
-// UTF-16 (*surrogates*) isoladas, que não têm UTF-8.
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
-
-/**
- * O texto chega ao banco como veio (E3, DA-1)? Falso com U+0000 ou com um
- * *surrogate* isolado: o legado não calculava o MD5 dessa senha, e o banco não
- * aceita o texto. A função responde como senha errada, sem contar nem
- * registrar.
- */
-export function isWellFormedText(value: string): boolean {
-  return !value.includes('\u0000') && !LONE_SURROGATE.test(value)
-}
-
-/** Quanto falta para o piso das falhas (DT-07). */
-export function remainingFloorMs(startedAt: number, now: number, floorMs: number = FAILURE_FLOOR_MS): number {
-  return Math.max(0, startedAt + floorMs - now)
-}
-
-/** Espera até o piso das falhas, contado de `startedAt` (relógio de `performance.now()`). */
-export async function waitForFloor(
-  startedAt: number,
-  now: () => number = () => performance.now(),
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-): Promise<void> {
-  const remaining = remainingFloorMs(startedAt, now())
-  if (remaining > 0) await sleep(remaining)
 }
 
 /** A resposta 429, com os minutos no corpo e os segundos no `Retry-After`. */
