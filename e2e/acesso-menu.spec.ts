@@ -36,7 +36,7 @@ const PEOPLE = [CAIO, CARLA, PEDRO, HUGO, GABRIEL, RITA];
 const MEMBER_PERMISSIONS = ["view_dashboard", "view_own_ministry", "edit_own_data", "submit_own_cell_report"];
 const LEADER_PERMISSIONS = [...MEMBER_PERMISSIONS, "create_member", "edit_member", "create_cell", "edit_cell"];
 
-const ALL_ITEMS = ["Dashboard", "Membros", "Células", "Relatórios", "Ministérios", "Funções", "Auditoria"];
+const ALL_ITEMS = ["Dashboard", "Eventos", "Membros", "Células", "Relatórios", "Ministérios", "Funções", "Auditoria"];
 const UPDATED = "Seu acesso foi atualizado.";
 
 let env: E2EEnv;
@@ -154,30 +154,30 @@ async function shownItems(page: Page) {
 }
 
 test.describe("Smoke de login e UX-08: o menu de cada pessoa", () => {
-  test("Dado Pedro (Líder), quando entra, então vê o menu de 5 itens e a função embaixo do nome", async ({ page }) => {
+  test("Dado Pedro (Líder), quando entra, então vê o menu de 6 itens e a função embaixo do nome", async ({ page }) => {
     await signIn(page, PEDRO.email);
-    expect(await shownItems(page)).toEqual(["Dashboard", "Membros", "Células", "Relatórios", "Ministérios"]);
+    expect(await shownItems(page)).toEqual(["Dashboard", "Eventos", "Membros", "Células", "Relatórios", "Ministérios"]);
     await expect(page.getByTestId("menu-role")).toHaveText("QA Menu Líder");
     await expect(menuItem(page, "Dashboard")).toHaveAttribute("aria-current", "page");
   });
 
-  test("Dado Caio (Membro), então vê os mesmos 5 itens", async ({ page }) => {
+  test("Dado Caio (Membro), então vê os mesmos 6 itens", async ({ page }) => {
     await signIn(page, CAIO.email);
-    expect(await shownItems(page)).toEqual(["Dashboard", "Membros", "Células", "Relatórios", "Ministérios"]);
+    expect(await shownItems(page)).toEqual(["Dashboard", "Eventos", "Membros", "Células", "Relatórios", "Ministérios"]);
   });
 
-  test("Dado Gabriel (só Visualizar Relatórios do Seu Ministério), então vê só Relatórios", async ({ page }) => {
+  test("Dado Gabriel (só Visualizar Relatórios do Seu Ministério), então vê Eventos e Relatórios", async ({ page }) => {
     await signIn(page, GABRIEL.email);
-    expect(await shownItems(page)).toEqual(["Relatórios"]);
+    expect(await shownItems(page)).toEqual(["Eventos", "Relatórios"]);
   });
 
-  test("Dado Hugo (sem função), então não vê nenhum item, e a função é 'Sem função'", async ({ page }) => {
+  test("Dado Hugo (sem função), então vê só Eventos (EVT-01), e a função é 'Sem função'", async ({ page }) => {
     await signIn(page, HUGO.email);
-    expect(await shownItems(page)).toEqual([]);
+    expect(await shownItems(page)).toEqual(["Eventos"]);
     await expect(page.getByTestId("menu-role")).toHaveText("Sem função");
   });
 
-  test("Dado a administradora, então vê os 7 itens", async ({ page }) => {
+  test("Dado a administradora, então vê os 8 itens", async ({ page }) => {
     await signIn(page, RITA.email);
     expect(await shownItems(page)).toEqual(ALL_ITEMS);
   });
@@ -269,13 +269,13 @@ test.describe("UX-10: o acesso muda com a sessão aberta (duas sessões)", () =>
   test("Dado Carla aberta, quando a função perde Visualizar Seu Ministério, então Membros, Células e Ministérios somem do menu na navegação seguinte", async ({ browser }) => {
     const carla = await openSession(browser, CARLA.email);
     try {
-      expect(await shownItems(carla.page)).toEqual(["Dashboard", "Membros", "Células", "Relatórios", "Ministérios"]);
+      expect(await shownItems(carla.page)).toEqual(["Dashboard", "Eventos", "Membros", "Células", "Relatórios", "Ministérios"]);
 
       setPermissions(ROLE_MEMBER, MEMBER_PERMISSIONS.filter((p) => p !== "view_own_ministry"));
       await menuItem(carla.page, "Relatórios").click();
 
       await expect(menuItem(carla.page, "Membros")).toHaveCount(0);
-      expect(await shownItems(carla.page)).toEqual(["Dashboard", "Relatórios"]);
+      expect(await shownItems(carla.page)).toEqual(["Dashboard", "Eventos", "Relatórios"]);
       await expect(toast(carla.page, UPDATED)).toHaveCount(1);
 
       // A rota que saiu do menu mostra o estado sem acesso, sem redirecionar.

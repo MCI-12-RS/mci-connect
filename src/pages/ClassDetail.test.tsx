@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fakeQueries, fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable, type FakeError } from "@/test/fake-supabase";
-import { CLASS_ID, classRow, enrollmentRow, lessonRow, SCHOOL_ID } from "@/test/schools-fixture";
+import { CLASS_ID, classRow, enrollmentRow, lessonRow, SCHOOL_ID, schoolRow } from "@/test/schools-fixture";
 import type { ClassDetailRow, EnrollmentRow } from "@/lib/schools/fields";
 import ClassDetail from "./ClassDetail";
 
@@ -225,6 +225,27 @@ describe("motivo, lote misto e foco", () => {
     await waitFor(() => expect(opener).toHaveFocus());
   });
 
+  it.each(["Editar", "Duplicar"])("%s relê a turma: abre com o que outra pessoa mudou", async (action) => {
+    respondToTable("school_classes_view", { data: classRow({ location: "Sala 3" }) }, { error: { code: "XX000", message: "x" } });
+    respondClass(classRow({ location: "Auditório", materials: "Livro novo", end_date: "2027-05-30" }));
+    respondToTable("schools_view", { data: schoolRow() });
+    respondToRpc("person_options", { data: [] });
+    respondToRpc("save_school_class", { data: CLASS_ID });
+    renderClass();
+    await chooseAction("2027.1", action);
+    // A releitura falhou: nada de abrir com o que estava na tela.
+    fireEvent.click(await screen.findByRole("button", { name: /Tentar/ }));
+    const name = await screen.findByLabelText("Nome da turma *");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Fim das aulas *")).toHaveValue("2027-05-30");
+    if (action === "Duplicar") return expect(within(dialog).getByDisplayValue("Auditório")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "2027.1 noite" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    await waitFor(() =>
+      expect(rpc("save_school_class")[0]?.args).toMatchObject({ _name: "2027.1 noite", _location: "Auditório", _materials: "Livro novo" }),
+    );
+  });
+
   it("a escola travada por outra pessoa volta à gravada, com a recusa no topo", async () => {
     const locked = "Não é possível trocar a escola.";
     respondClass(classRow({ school_locked: false }));
@@ -370,4 +391,81 @@ it("a escola aparece com o link da página dela", async () => {
   respondClass(classRow());
   renderClass();
   expect(await screen.findByRole("link", { name: "Pré-Encontro" })).toHaveAttribute("href", `/schools/${SCHOOL_ID}`);
+});
+
+describe("inscrições da turma (INS.03, T7 e T8)", () => {
+  const open = { registrations_enabled: true, has_registrations: true };
+
+  it("o gestor copia o link e cancela as inscrições, com as contagens", async () => {
+    respondClass(classRow(open));
+    for (let i = 0; i < 3; i += 1) {
+      respondToRpc("registration_target_summary", { data: { to_cancel: 2, students_to_remove: 1, refund_due: 0, approved_students: 1 } });
+    }
+    respondToRpc("cancel_class_registrations", { data: { cancelled: 2, paid_kept: 0 } });
+    renderClass();
+    const labels = within(await openMenu("2027.1")).getAllByRole("menuitem").map((item) => item.textContent);
+    expect(labels).toEqual(["Copiar link de inscrição", "Editar", "Duplicar", "Encerrar", "Cancelar inscrições da turma", "Excluir"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cancelar inscrições da turma" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Cancelar as inscrições da turma 2027.1?" });
+    expect(await within(dialog).findByText("2 inscrições serão canceladas.")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 aluno sai da turma.")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 inscrição de aluno aprovado continua.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar inscrições" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "2 inscrições canceladas." })));
+  });
+
+  it("o professor só tem o link, e só com as inscrições ligadas", async () => {
+    respondClass(classRow({ ...open, viewer_role: "teacher", viewer_is_teacher: true }));
+    renderClass();
+    expect(await screen.findByRole("button", { name: "Copiar link de inscrição" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ações de 2027.1" })).not.toBeInTheDocument();
+  });
+
+  it("encerrar com inscrição pendente e excluir com inscrição ativa levam às inscrições que impedem", async () => {
+    respondClass(classRow({ ...open, in_progress_count: 0, registrations_awaiting_approval_count: 1, approved_count: 0 }));
+    respondToRpc("delete_school_class", { error: refusal("class_has_registrations", "Cancele as inscrições antes de excluir.") });
+    renderClass();
+    await chooseAction("2027.1", "Encerrar");
+    expect(await screen.findByText("Resolva as inscrições pendentes antes de encerrar a turma.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver inscrições" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("tab=registrations&step=awaiting_approval%2Cpending");
+    expect(screen.getByRole("tab", { name: "Inscritos" })).toHaveAttribute("aria-selected", "true");
+    await chooseAction("2027.1", "Excluir");
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir turma" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ver inscrições" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("tab=registrations&registration=pending_payment%2Cconfirmed");
+  });
+
+  it("os selos do aluno, e remover quem veio de inscrição avisa que ela também é cancelada", async () => {
+    respondClass(classRow(open), [
+      enrollmentRow("e1", "Aline Moraes", { member_in_consolidation: true, is_direct: false }),
+      enrollmentRow("e2", "Leo Nunes"),
+    ]);
+    renderClass();
+    const aline = (await screen.findByRole("button", { name: "Aline Moraes" })).closest("tr");
+    expect(aline).toHaveTextContent("Em Consolidação");
+    expect(aline).not.toHaveTextContent("Matrícula direta");
+    expect(screen.getByRole("button", { name: "Leo Nunes" }).closest("tr")).toHaveTextContent("Matrícula direta");
+    await chooseAction("Aline Moraes", "Remover da turma");
+    expect(await screen.findByText("A inscrição também será cancelada.")).toBeInTheDocument();
+  });
+
+  it("na turma paga, a matrícula direta avisa que não cobra; quem aguarda pagamento vem com o motivo", async () => {
+    respondClass(classRow({ ...open, is_paid: true }));
+    respondToRpc("person_options", {
+      data: [
+        { member_id: "m1", name: "Ana Lima", in_consolidation: true },
+        { member_id: "m2", name: "Bia Reis", registration_status: "pending_payment" },
+      ],
+    });
+    renderClass();
+    fireEvent.click(await screen.findByRole("button", { name: "Matricular alunos" }));
+    const dialog = await screen.findByRole("dialog", { name: "Matricular alunos" });
+    expect(within(dialog).getByText("Esta turma é paga. A matrícula direta não gera cobrança.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Em Consolidação")).toBeInTheDocument();
+    expect(within(dialog).getByRole("checkbox", { name: /Ana Lima/ })).toBeEnabled();
+    expect(within(dialog).getByRole("checkbox", { name: /Bia Reis/ })).toHaveAccessibleDescription(
+      "Esta pessoa tem uma inscrição aguardando pagamento. Isente o pagamento ou cancele a inscrição.",
+    );
+  });
 });

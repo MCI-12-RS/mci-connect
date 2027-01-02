@@ -11,6 +11,7 @@ import {
   type ClassLessonRow,
   type ClassListRow,
   type EnrollmentRow,
+  type OpenClassRow,
 } from "@/lib/schools/fields";
 import type { ClassFilters } from "@/lib/schools/filters";
 import { toSearchPatterns } from "@/lib/search";
@@ -75,11 +76,28 @@ export function useClassesOfSchool(schoolId: string, { enabled = true } = {}) {
   });
 }
 
-/** Uma turma; `null` se ela não existe, foi excluída ou não é visível. */
-export function useSchoolClass(classId: string, { enabled = true } = {}) {
+/** As turmas com inscrições de uma escola, para quem não cuida dela (T2, ESC-39), já ordenadas. */
+export function useSchoolOpenClasses(schoolId: string, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["school_classes", "open", schoolId],
+    enabled,
+    queryFn: async (): Promise<OpenClassRow[]> => {
+      const { data, error } = await supabase.rpc("school_open_classes", { _school_id: schoolId });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/**
+ * Uma turma; `null` se ela não existe, foi excluída ou não é visível. `fresh`: relê ao montar, mesmo com a
+ * turma no cache (o formulário de edição, `useOpeningRead`).
+ */
+export function useSchoolClass(classId: string | null, { enabled = true, fresh = false } = {}) {
   return useQuery({
     queryKey: ["school_classes", "detail", classId],
-    enabled,
+    enabled: enabled && !!classId,
+    refetchOnMount: fresh ? "always" : true,
     queryFn: async (): Promise<ClassDetailRow | null> => {
       const { data, error } = await supabase
         .from("school_classes_view")

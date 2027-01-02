@@ -1,12 +1,15 @@
 import { forwardRef, type ReactNode, type Ref } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowLeft, Search } from "lucide-react";
+import { invalidBorder } from "@/components/cells/cell-form-ui";
+import { FieldMessages } from "@/components/members/FieldMessages";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FROM_DETAIL_STATE } from "@/hooks/use-list-return-focus";
+import { fieldA11yProps } from "@/lib/a11y";
 import { cameFromList } from "@/lib/cells/detail";
 import { schoolColorStyle } from "@/lib/schools/school-form";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
@@ -105,11 +108,13 @@ interface SearchFieldProps {
   value: string;
   onChange: (value: string) => void;
   inputRef?: Ref<HTMLInputElement>;
+  /** O erro da escolha que a busca serve (P21). */
+  error?: string | null;
   className?: string;
 }
 
 /** O campo de busca das listas de Escolas, Turmas e Alunos. */
-export function SearchField({ id, label, placeholder, value, onChange, inputRef, className }: SearchFieldProps) {
+export function SearchField({ id, label, placeholder, value, onChange, inputRef, error, className }: SearchFieldProps) {
   return (
     <div className={cn("min-w-0 space-y-1", className)}>
       <Label htmlFor={id}>{label}</Label>
@@ -128,9 +133,11 @@ export function SearchField({ id, label, placeholder, value, onChange, inputRef,
           onKeyDown={(event) => {
             if (event.key === "Enter") event.preventDefault();
           }}
-          className="h-11 pl-10 lg:h-10"
+          className={cn("h-11 pl-10 lg:h-10", invalidBorder(!!error))}
+          {...fieldA11yProps(id, { error })}
         />
       </div>
+      <FieldMessages id={id} error={error} />
     </div>
   );
 }

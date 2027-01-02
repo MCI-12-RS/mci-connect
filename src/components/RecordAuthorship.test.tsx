@@ -75,6 +75,12 @@ describe("T1: o bloco de autoria", () => {
     expect(hook.calls[0]).toEqual(["member", IGOR, { enabled: true }]);
   });
 
+  it("no membro, a origem do cadastro, só leitura, com a turma ou o evento se ainda existir (GER-08, UX-EE-44)", () => {
+    hook.state.data = { ...igor, registration_source: "class_registration", registration_source_name: "UV · 2027.1" };
+    renderBlock();
+    expect(screen.getByTestId("record-authorship")).toHaveTextContent("Origem do cadastro: Inscrição em turma · UV · 2027.1");
+  });
+
   it("com a autoria lida junto com o registro, não lê de novo", () => {
     hook.state = { isPending: true, isError: false, refetch: vi.fn() };
     renderBlock({ entity: "cell_report", recordName: "25/11/2026", authorship: { ...igor, updated_at: null, updated_by_kind: null } });

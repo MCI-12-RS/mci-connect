@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { STRETCHED_LINK, RECORD_LINK } from "@/components/record-link";
+import { TargetStateBadge } from "@/components/enrollment/EnrollmentBadges";
 import { SchoolStatusBadge } from "@/components/schools/SchoolBadges";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRowLink } from "@/hooks/use-row-link";
@@ -34,6 +35,7 @@ export function SchoolCards({ rows, refreshing }: SchoolRowsProps) {
                 {school.name}
               </Link>
               {school.is_active === false && <SchoolStatusBadge active={false} />}
+              {school.has_open_registrations && <TargetStateBadge state="open" />}
             </div>
             <p className="break-words text-sm text-muted-foreground">{schoolSummary(school)}</p>
             {school.description && <p className="line-clamp-2 break-words text-sm">{school.description}</p>}
@@ -83,7 +85,10 @@ export function SchoolsTable({ rows, refreshing }: SchoolRowsProps) {
               <TableCell className="tabular-nums">{school.lessons_count ?? 0}</TableCell>
               <TableCell className="hidden min-w-36 lg:table-cell">{school.prerequisite_names?.join(", ") || "—"}</TableCell>
               <TableCell>
-                <SchoolStatusBadge active={school.is_active === true} />
+                <div className="flex flex-wrap gap-1">
+                  <SchoolStatusBadge active={school.is_active === true} />
+                  {school.has_open_registrations && <TargetStateBadge state="open" />}
+                </div>
               </TableCell>
             </TableRow>
           );

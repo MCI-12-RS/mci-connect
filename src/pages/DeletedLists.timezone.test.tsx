@@ -58,6 +58,7 @@ const bruno: DeletedMemberRow = {
   deleted_at: MORNING_UTC,
   deleted_by_name: "Elisa Martins",
   deleted_by_kind: "member",
+  in_consolidation: false,
 };
 
 const paula: DeletedMemberRow = { ...bruno, id: "p1", name: "Paula Reis", deleted_at: NIGHT_UTC, deleted_by_name: null };

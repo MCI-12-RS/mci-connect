@@ -74,13 +74,19 @@ describe("classifyRestoreError", () => {
 });
 
 describe("membro: confirmação (T5, UX-20)", () => {
-  const base = { restore_role_name: "Líder", has_account: true, leader_name: "Gil Souza", leader_deleted: false };
+  const base = { restore_role_name: "Líder", has_account: true, leader_name: "Gil Souza", leader_deleted: false, in_consolidation: false };
 
   it("com conta: a função, a volta do acesso e o cônjuge", () => {
     expect(memberRestoreConsequences(base)).toEqual([
       "O cadastro volta às listas e aos totais, com os mesmos dados e a função Líder.",
       "A pessoa volta a entrar no sistema com a mesma senha.",
       "O vínculo de cônjuge não volta. Se havia, refaça-o no cadastro.",
+    ]);
+  });
+
+  it("quem estava Em Consolidação volta para essa lista, sem falar de função, acesso nem líder (GER-07)", () => {
+    expect(memberRestoreConsequences({ ...base, leader_deleted: true, in_consolidation: true })).toEqual([
+      "O cadastro volta para a lista Em Consolidação, com os mesmos dados.",
     ]);
   });
 

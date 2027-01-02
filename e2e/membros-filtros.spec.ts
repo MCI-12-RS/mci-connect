@@ -29,7 +29,7 @@ const TABLET = { width: 768, height: 1024 };
 const LAPTOP = { width: 1024, height: 768 };
 const DESKTOP = { width: 1280, height: 800 };
 
-/** As 9 legendas e rótulos do painel, na ordem do legado (UXD-3). */
+/** As 10 legendas e rótulos do painel, na ordem do legado (UXD-3). */
 const FILTER_ORDER = [
   "Liderança",
   "Bairro",
@@ -40,6 +40,7 @@ const FILTER_ORDER = [
   "Nível",
   "Vínculo celular",
   "Cadastrado a partir de",
+  "Origem do cadastro",
 ];
 
 async function openMembers(page: Page, query = "") {
@@ -58,7 +59,7 @@ async function chooseLeader(page: Page, scope: Page | ReturnType<Page["locator"]
 }
 
 test.describe("celular e tablet (Sheet)", () => {
-  test("UX-01, UX-17: Buscar e Filtros de 44 px, sem campo de filtro na página; o Sheet com os 9 filtros na ordem", async ({ page }) => {
+  test("UX-01, UX-17: Buscar e Filtros de 44 px, sem campo de filtro na página; o Sheet com os 10 filtros na ordem", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await F.signIn(page, F.RITA);
     await openMembers(page);

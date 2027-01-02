@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { ClipboardCheck } from "lucide-react";
 import { ActionsCell, ActionsHead } from "@/components/ActionsColumn";
 import { RECORD_LINK, STRETCHED_LINK } from "@/components/record-link";
+import { TargetStateBadge } from "@/components/enrollment/EnrollmentBadges";
+import { ClassRegistrationLink } from "@/components/enrollment/RegistrationPageLink";
 import { ClassSituationBadge } from "@/components/schools/SchoolBadges";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,6 +23,27 @@ const FROM_LIST = { fromList: true };
 /** "Lançar chamada": só nas turmas que a pessoa leciona, abertas e com alguma aula já liberada (T4). */
 const canTakeAttendance = (schoolClass: ClassListRow): boolean =>
   schoolClass.viewer_is_teacher === true && schoolClass.is_closed === false && schoolClass.has_open_lesson === true;
+
+/** Aberta e recebendo inscrições; encerrada, a configuração continua gravada, mas não vale. */
+const takesRegistrations = (schoolClass: ClassListRow): boolean =>
+  schoolClass.registrations_enabled === true && schoolClass.is_closed === false;
+
+/** "18 alunos · 3 aguardando aprovação" (T4). */
+function studentsSummary(schoolClass: ClassListRow): string | null {
+  if (schoolClass.students_count === null) return null;
+  const waiting = schoolClass.registrations_awaiting_approval_count ?? 0;
+  const students = studentsCountText(schoolClass.students_count);
+  return waiting > 0 ? `${students} · ${TEXTS.awaitingApproval(waiting)}` : students;
+}
+
+function ClassBadges({ schoolClass }: { schoolClass: ClassListRow }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      <ClassSituationBadge closed={schoolClass.is_closed === true} />
+      {takesRegistrations(schoolClass) && <TargetStateBadge state="open" />}
+    </div>
+  );
+}
 
 interface AttendanceLinkProps {
   schoolClass: ClassListRow;
@@ -59,6 +82,9 @@ interface ClassCardProps {
 export function ClassCard({ schoolClass, showSchool = true, style, className }: ClassCardProps) {
   const meeting = classMeeting(schoolClass);
   const teachers = schoolClass.teacher_names ?? [];
+  const students = studentsSummary(schoolClass);
+  // Na lista de Turmas, o link fica na própria turma.
+  const showRegistration = !showSchool && takesRegistrations(schoolClass);
   return (
     <li className={cn("relative space-y-2 px-4 py-4", className)} style={style}>
       {showSchool && <p className="break-words text-sm text-muted-foreground">{schoolClass.school_name}</p>}
@@ -71,18 +97,21 @@ export function ClassCard({ schoolClass, showSchool = true, style, className }: 
         >
           {schoolClass.name}
         </Link>
-        <ClassSituationBadge closed={schoolClass.is_closed === true} />
+        <ClassBadges schoolClass={schoolClass} />
       </div>
       <div className="space-y-1 text-sm text-muted-foreground">
         <p>{classPeriod(schoolClass.start_date, schoolClass.end_date)}</p>
         {meeting && <p>{meeting}</p>}
         {teachers.length > 0 && <p className="break-words">{TEXTS.teachers(teachers)}</p>}
-        {schoolClass.students_count !== null && <p>{studentsCountText(schoolClass.students_count)}</p>}
+        {students && <p>{students}</p>}
         {schoolClass.viewer_is_teacher && <p className="text-foreground">{TEXTS.youTeach}</p>}
       </div>
-      {canTakeAttendance(schoolClass) && (
-        <div className="relative z-10">
-          <AttendanceLink schoolClass={schoolClass} className="h-11 w-full sm:w-auto" fromList={showSchool} />
+      {(canTakeAttendance(schoolClass) || showRegistration) && (
+        <div className="relative z-10 flex flex-wrap gap-2">
+          {canTakeAttendance(schoolClass) && (
+            <AttendanceLink schoolClass={schoolClass} className="h-11 w-full sm:w-auto" fromList={showSchool} />
+          )}
+          {showRegistration && <ClassRegistrationLink classId={schoolClass.id ?? ""} name={schoolClass.name ?? ""} />}
         </div>
       )}
     </li>
@@ -146,7 +175,7 @@ export function ClassesTable({ rows, refreshing }: ClassRowsProps) {
                   {classMeeting(schoolClass) && <p>{classMeeting(schoolClass)}</p>}
                   <p>{TEXTS.teachers(schoolClass.teacher_names ?? [])}</p>
                   {schoolClass.viewer_is_teacher && <p className="text-foreground">{TEXTS.youTeach}</p>}
-                  <ClassSituationBadge closed={schoolClass.is_closed === true} />
+                  <ClassBadges schoolClass={schoolClass} />
                 </div>
               </TableCell>
               <TableCell className={cn(WIDE_ONLY, "min-w-32")}>{schoolClass.school_name}</TableCell>
@@ -158,9 +187,18 @@ export function ClassesTable({ rows, refreshing }: ClassRowsProps) {
                   <span className="block text-xs text-muted-foreground">{TEXTS.youTeach}</span>
                 )}
               </TableCell>
-              {showStudents && <TableCell className="tabular-nums">{schoolClass.students_count ?? "—"}</TableCell>}
+              {showStudents && (
+                <TableCell className="tabular-nums">
+                  {schoolClass.students_count ?? "—"}
+                  {(schoolClass.registrations_awaiting_approval_count ?? 0) > 0 && (
+                    <span className="block text-xs text-muted-foreground">
+                      {TEXTS.awaitingApproval(schoolClass.registrations_awaiting_approval_count ?? 0)}
+                    </span>
+                  )}
+                </TableCell>
+              )}
               <TableCell className={WIDE_ONLY}>
-                <ClassSituationBadge closed={schoolClass.is_closed === true} />
+                <ClassBadges schoolClass={schoolClass} />
               </TableCell>
               {showActions && (
                 <ActionsCell>

@@ -26,10 +26,15 @@ import CellDetail from "./pages/CellDetail";
 import CellReports from "./pages/CellReports";
 import CellReportsDeleted from "./pages/CellReportsDeleted";
 import Events from "./pages/Events";
+import ChurchEvents from "./pages/ChurchEvents";
+import ChurchEventDetail from "./pages/ChurchEventDetail";
 import Schools from "./pages/Schools";
 import SchoolDetail from "./pages/SchoolDetail";
 import Classes from "./pages/Classes";
+import Consolidation from "./pages/Consolidation";
 import ClassDetail from "./pages/ClassDetail";
+import MyRegistrations from "./pages/MyRegistrations";
+import Register from "./pages/Register";
 import NotFound from "./pages/NotFound";
 
 // Toda recusa 42501 de leitura ou gravação pede:
@@ -74,11 +79,19 @@ const App = () => (
               <Route path="/cell-reports" element={<ProtectedRoute><RouteAccess path="/cell-reports" title={SCREEN_TITLES.cellReports}><CellReports /></RouteAccess></ProtectedRoute>} />
               <Route path="/cell-reports/deleted" element={<ProtectedRoute><CellReportsDeleted /></ProtectedRoute>} />
               <Route path="/events" element={<ProtectedRoute><RouteAccess path="/events" title={SCREEN_TITLES.events}><Events /></RouteAccess></ProtectedRoute>} />
+              {/* Eventos da igreja (INS.03); `/events` é a Auditoria. */}
+              <Route path="/church-events" element={<ProtectedRoute><RouteAccess path="/church-events" title={SCREEN_TITLES.churchEvents}><ChurchEvents /></RouteAccess></ProtectedRoute>} />
+              <Route path="/church-events/:id" element={<ProtectedRoute><RouteAccess path="/church-events" title={SCREEN_TITLES.churchEvents}><ChurchEventDetail /></RouteAccess></ProtectedRoute>} />
               <Route path="/schools" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><Schools /></RouteAccess></ProtectedRoute>} />
               <Route path="/schools/:id" element={<ProtectedRoute><RouteAccess path="/schools" title={SCREEN_TITLES.schools}><SchoolDetail /></RouteAccess></ProtectedRoute>} />
               <Route path="/classes" element={<ProtectedRoute><RouteAccess path="/classes" title={SCREEN_TITLES.classes}><Classes /></RouteAccess></ProtectedRoute>} />
+              <Route path="/consolidation" element={<ProtectedRoute><RouteAccess path="/consolidation" title={SCREEN_TITLES.consolidation}><Consolidation /></RouteAccess></ProtectedRoute>} />
               {/* O aluno também abre a turma (ESC.02, T10): quem entra é decidido pela visibilidade da turma na view. */}
               <Route path="/classes/:id" element={<ProtectedRoute><ClassDetail /></ProtectedRoute>} />
+              <Route path="/my-registrations" element={<ProtectedRoute><MyRegistrations /></ProtectedRoute>} />
+              {/* Públicas (INS.03, INS-24): com ou sem sessão, sem menu. */}
+              <Route path="/register/class/:id" element={<Register key="class" kind="class" />} />
+              <Route path="/register/event/:id" element={<Register key="event" kind="event" />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthProvider>

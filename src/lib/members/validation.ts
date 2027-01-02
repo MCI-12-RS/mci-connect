@@ -48,6 +48,11 @@ export interface MemberValidationContext {
   today: string;
   /** Quem edita vê (e altera) Celular, E-mail e CPF (E1.08). Sem isso, o grupo Identificação não é conferido. */
   sensitiveVisible: boolean;
+  /**
+   * O grupo Identificação sem o CPF, na pessoa Em Consolidação (INS-22). "Nenhum identificador" fica
+   * para o servidor: a pessoa pode ter um CPF que a tela não mostra.
+   */
+  cpfHidden?: boolean;
   /** Quem edita altera os dados ministeriais ("Editar Membro"). Sem isso, eles não são conferidos. */
   canEditMinistry: boolean;
   /** Quem edita vê a igreja toda: muda o texto do líder obrigatório (DA-2). */
@@ -208,7 +213,7 @@ export function validateMemberForm(values: MemberRuleValues, context: MemberVali
       counts("cpf", values, stored) ? cpfError(values.cpf) : null,
     ];
     errors.push(...formatErrors);
-    const required = stored === null || hasLoginIdentifier(identifiersOf(stored));
+    const required = !context.cpfHidden && (stored === null || hasLoginIdentifier(identifiersOf(stored)));
     if (formatErrors.every((error) => error === null) && required && !hasLoginIdentifier(identifiersOf(values))) {
       errors.push({ field: "identification", code: "identifier_required", message: MEMBER_RULE_TEXTS.identifierRequired });
     }

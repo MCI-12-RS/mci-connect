@@ -14,6 +14,7 @@ import { requestSignIn } from "@/services/auth/sign-in";
 import { refreshAccess, useAccessQuery } from "@/hooks/use-access";
 import { hasPermission as accessHasPermission, type Access } from "@/lib/access/access";
 import type { PermissionAction } from "@/lib/access/permissions";
+import { clearAllCredentials } from "@/lib/registration/credential";
 
 type Member = MemberRow;
 
@@ -148,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setMember(null);
       setPasswordStatus(null, "unknown");
+      clearAllCredentials();
       queryClient.clear();
     }
   }, [queryClient, setPasswordStatus]);
@@ -209,7 +211,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           signOutRequestedRef.current = false;
           endingRef.current = false;
-          // Nada do usuário anterior fica na memória para o próximo login.
+          // Nada do usuário anterior fica na memória nem na aba para o próximo login.
+          clearAllCredentials();
           queryClient.clear();
         } else if (session && !endingRef.current) {
           setSessionEnded(false);

@@ -42,6 +42,12 @@ export function isHierarchyQueryKey(queryKey: QueryKey): boolean {
 }
 
 /**
+ * As inscrições (INS.03): a configuração e as contagens da turma e do evento, e o que a pessoa vê na
+ * página de inscrição, no comprovante e em "Minhas inscrições".
+ */
+const REGISTRATION_QUERY_ROOTS: readonly QueryKey[] = [["registration_config"], ["registration_summary"], ["registration"]];
+
+/**
  * As telas de Escolas e Turmas (ESC.02): as escolas, as turmas (com as aulas e as presenças), os
  * alunos, as pessoas que se pode escolher e as "Escolas concluídas" do cadastro. Uma gravação em
  * qualquer uma muda as contagens ou os nomes das outras.
@@ -52,11 +58,28 @@ const SCHOOL_QUERY_ROOTS: readonly QueryKey[] = [
   ["school_enrollments"],
   ["school_people"],
   ["member_certifications"],
+  ...REGISTRATION_QUERY_ROOTS,
 ];
 
 /** Depois de toda gravação de escola, aluno, situação ou certificação. */
 export function refreshAfterSchoolWrite(queryClient: QueryClient): Promise<void> {
   return refreshRoots(queryClient, SCHOOL_QUERY_ROOTS);
+}
+
+/** A lista "Em Consolidação" e a pessoa aberta nela (INS.03, T19). */
+const CONSOLIDATION_ROOT: QueryKey = ["consolidation"];
+
+/**
+ * Depois de toda inscrição: a situação, as vagas, "Minhas inscrições", os eventos, os alunos da turma e a
+ * lista "Em Consolidação", em que entra quem ainda não tinha cadastro.
+ */
+export async function refreshAfterRegistrationWrite(queryClient: QueryClient): Promise<void> {
+  await refreshRoots(queryClient, [["church_events"], CONSOLIDATION_ROOT, ...SCHOOL_QUERY_ROOTS]);
+}
+
+/** Depois de toda gravação de evento, inclusive o cancelamento (T11, T12). */
+export function refreshAfterEventWrite(queryClient: QueryClient): Promise<void> {
+  return refreshRoots(queryClient, [["church_events"], ...REGISTRATION_QUERY_ROOTS]);
 }
 
 /**
@@ -71,11 +94,24 @@ export async function refreshAfterClassWrite(queryClient: QueryClient): Promise<
 }
 
 /**
+ * Depois de editar ou excluir alguém Em Consolidação: o nome aparece também nos alunos e nas
+ * certificações, e a exclusão, na lista de membros excluídos. Os totais e a árvore não o contam (GER-07).
+ */
+export function refreshAfterConsolidationWrite(queryClient: QueryClient): Promise<void> {
+  return refreshRoots(queryClient, [CONSOLIDATION_ROOT, ["members", "deleted"], ...SCHOOL_QUERY_ROOTS]);
+}
+
+/**
  * Depois de toda gravação de membro: cadastro, edição, inativação, exclusão e restauração. O nome, a
- * situação e a exclusão aparecem também nos alunos, nos professores e nas certificações (ESC.02).
+ * situação e a exclusão aparecem também nos alunos, nos professores e nas certificações (ESC.02). A
+ * conclusão da consolidação cria um membro, e a restauração pode devolver alguém à lista dela (INS.03).
  */
 export async function refreshAfterMemberWrite(queryClient: QueryClient): Promise<void> {
-  await Promise.all([refreshHierarchyQueries(queryClient), refreshAfterSchoolWrite(queryClient)]);
+  await Promise.all([
+    refreshHierarchyQueries(queryClient),
+    refreshAfterSchoolWrite(queryClient),
+    refreshRoots(queryClient, [CONSOLIDATION_ROOT]),
+  ]);
 }
 
 /**

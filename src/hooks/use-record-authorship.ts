@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { AUTHORSHIP_SELECT, type Authorship, type AuthorshipEntity } from "@/lib/audit/authorship";
+import { AUTHORSHIP_SELECT, MEMBER_AUTHORSHIP_SELECT, type Authorship, type AuthorshipEntity } from "@/lib/audit/authorship";
 import { retryOnceOnNetworkError } from "@/lib/errors";
 
 /** A view de cada registro com autoria (AQ-1) e a chave do cache da entidade (recarregada depois de gravar). */
@@ -13,7 +13,7 @@ const SOURCES = {
 async function fetchAuthorship(entity: AuthorshipEntity, recordId: string): Promise<Authorship | null> {
   const query =
     entity === "member"
-      ? supabase.from(SOURCES.member.view).select(AUTHORSHIP_SELECT)
+      ? supabase.from(SOURCES.member.view).select(MEMBER_AUTHORSHIP_SELECT)
       : entity === "cell"
         ? supabase.from(SOURCES.cell.view).select(AUTHORSHIP_SELECT)
         : supabase.from(SOURCES.cell_report.view).select(AUTHORSHIP_SELECT);

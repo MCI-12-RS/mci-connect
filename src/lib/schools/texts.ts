@@ -1,6 +1,7 @@
 // Todos os textos das telas de Escolas e Turmas (ESC.02, T1 a T10 e T13). Sem React.
 
 import { formatCount, formatList } from "@/lib/format";
+import { REGISTRANTS_TEXTS } from "@/lib/registrants/texts";
 
 const plural = (count: number, one: string, many: string): string => `${formatCount(count)} ${count === 1 ? one : many}`;
 
@@ -105,6 +106,7 @@ export const SCHOOLS_TEXTS = {
     name: "Nome da escola *",
     namePlaceholder: "Ex.: Pré-Encontro",
     description: "Descrição",
+    image: "Imagem da escola",
     primaryColor: "Cor primária",
     secondaryColor: "Cor secundária",
     colorPlaceholder: "#RRGGBB (opcional)",
@@ -159,6 +161,7 @@ export const SCHOOLS_TEXTS = {
     what: "as turmas",
     teachers: (names: readonly string[]) => `Prof.: ${formatList(names)}`,
     youTeach: "Você é professor",
+    awaitingApproval: (count: number) => `${formatCount(count)} aguardando aprovação`,
     takeAttendance: "Lançar chamada",
     takeAttendanceLabel: (name: string) => `Lançar chamada da turma ${name}`,
     columns: {
@@ -243,10 +246,12 @@ export const SCHOOLS_TEXTS = {
     backToHome: "Ir para o início",
     what: "a turma",
     notFound: "Turma não encontrada ou você não tem acesso.",
-    tabs: { class: "Turma", students: "Alunos", attendance: "Chamada" },
+    tabs: { class: "Turma", registrations: REGISTRANTS_TEXTS.tab, students: "Alunos", attendance: "Chamada" },
     tabsLabel: "Partes da turma",
     edit: "Editar",
     duplicate: "Duplicar",
+    cancelRegistrations: "Cancelar inscrições da turma",
+    registration: "Inscrição pelo app",
     close: "Encerrar",
     reopen: "Reabrir",
     delete: "Excluir",
@@ -300,6 +305,13 @@ export const SCHOOLS_TEXTS = {
     blocked: "Defina a situação de todos os alunos antes de encerrar a turma.",
     remaining: (count: number) => (count === 1 ? "Falta 1 aluno em andamento." : `Faltam ${formatCount(count)} alunos em andamento.`),
     viewInProgress: "Ver alunos em andamento",
+    registrationsPending: "Resolva as inscrições pendentes antes de encerrar a turma.",
+  },
+  cancelClassRegistrations: {
+    title: (name: string) => `Cancelar as inscrições da turma ${name}?`,
+    confirm: "Cancelar inscrições",
+    keep: "Manter inscrições",
+    done: (count: number) => (count === 0 ? "Nenhuma inscrição foi cancelada." : plural(count, "inscrição cancelada.", "inscrições canceladas.")),
   },
   reopenClass: {
     title: (name: string) => `Reabrir a turma ${name}?`,
@@ -319,6 +331,7 @@ export const SCHOOLS_TEXTS = {
     done: "Turma excluída.",
     blockedTitle: (name: string) => `Não é possível excluir a turma ${name}`,
     hasApproved: "Esta turma tem alunos aprovados. Desfaça as aprovações antes de excluí-la.",
+    hasRegistrations: "Cancele as inscrições antes de excluir.",
     viewApproved: "Ver aprovados",
     closed: "Esta turma está encerrada. Reabra a turma para alterá-la.",
   },
@@ -418,6 +431,7 @@ export const SCHOOLS_TEXTS = {
   removeStudent: {
     title: (name: string, className: string) => `Remover ${name} da turma ${className}?`,
     lines: ["As presenças nesta turma deixam de aparecer. Se matricular de novo, volta sem presenças."],
+    registrationToo: "A inscrição também será cancelada.",
     confirm: "Remover da turma",
     busy: "Removendo…",
     done: "Aluno removido da turma.",
@@ -438,7 +452,9 @@ export const SCHOOLS_TEXTS = {
     missing: (schools: readonly string[]) => `Falta concluir: ${schools.join(", ")}`,
     lastFailed: (className: string) => `Reprovado(a) na turma ${className}`,
     empty: "Nenhuma pessoa encontrada.",
-    emptyHint: "Quem ainda não é membro precisa ser cadastrado em Membros antes da matrícula.",
+    paidNotice: "Esta turma é paga. A matrícula direta não gera cobrança.",
+    pendingPayment: "Esta pessoa tem uma inscrição aguardando pagamento. Isente o pagamento ou cancele a inscrição.",
+    registeredElsewhere: "Já está cursando esta escola ou inscrita em outra turma dela",
     loadMore: "Carregar mais",
     loading: "Carregando…",
     submit: (count: number) => (count === 0 ? "Matricular alunos" : `Matricular ${studentsCountText(count)}`),

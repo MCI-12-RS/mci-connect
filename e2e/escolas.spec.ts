@@ -51,6 +51,60 @@ test("o diretor cria a escola e, pela página dela, a turma", async ({ page }) =
   await expect(page).toHaveURL(new RegExp(`/classes/${S.classId(env, NEW_CLASS)}\\?tab=class$`));
 });
 
+test("as inscrições da turma: nascem desligadas, a prévia dos valores, o bloqueio de cobrar e a turma no catálogo (UX-EE-10 a 13, ESC-39)", async ({ page, browser }) => {
+  await S.signIn(page, S.DORA);
+  await page.goto(`/classes/${S.classId(env, NEW_CLASS)}`);
+  const menu = page.getByRole("button", { name: `Ações de ${NEW_CLASS}` });
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Copiar link de inscrição" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
+  const form = page.getByRole("dialog");
+  const receive = form.getByRole("switch", { name: "Receber inscrições" });
+  await expect(receive).not.toBeChecked();
+  await expect(form.getByRole("radio")).toHaveCount(0);
+  await receive.click();
+  await expect(form.getByRole("radio", { name: /^(Automática|Com aprovação)/, checked: true })).toHaveCount(0);
+
+  await form.getByRole("radio", { name: "Pago" }).click();
+  await form.getByRole("group", { name: "Valor 1" }).getByLabel(/^Valor/).fill("12000");
+  await form.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(form.getByRole("alert").filter({ hasText: "pagamentos" }).first()).toBeVisible();
+  await expect(form.getByText("Escolha como a matrícula acontece.")).toBeVisible();
+
+  await form.getByRole("radio", { name: "Gratuito" }).click();
+  await form.getByRole("radio", { name: /^Automática/ }).click();
+  await form.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(form).toHaveCount(0);
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Copiar link de inscrição" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Quem só tem "Ver Escolas" (o professor, na escola da turma) vê a turma, com o link da página de inscrição.
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await S.signIn(other, S.PAULO);
+    await other.goto(`/schools/${S.schoolId(env, NEW_SCHOOL)}`);
+    await expect(other.getByRole("link", { name: `Abrir página de inscrição da turma ${NEW_CLASS}` })).toHaveAttribute(
+      "href",
+      `/register/class/${S.classId(env, NEW_CLASS)}`,
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("a imagem da escola fora do padrão é recusada com o motivo, e sem imagem fica a faixa do tema (UX-EE-49)", async ({ page }) => {
+  await S.signIn(page, S.DORA);
+  await page.goto(`/schools/${S.schoolId(env, S.PRE)}`);
+  await expect(page.getByRole("heading", { level: 1, name: S.PRE })).toBeVisible();
+  await expect(page.getByRole("img", { name: S.PRE })).toHaveCount(0);
+  await page.getByRole("button", { name: `Ações de ${S.PRE}` }).click();
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles({ name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await expect(page.getByRole("dialog").getByText("Não foi possível ler a imagem. Envie um arquivo JPEG, PNG ou WebP, sem animação.")).toBeVisible();
+});
+
 test("o diretor duplica a turma com o nome vazio e a data que já passou em branco (GER-04)", async ({ page }) => {
   await S.signIn(page, S.DORA);
   await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}`);
@@ -326,9 +380,6 @@ test("o diretor edita as aulas, reabre e exclui a turma (ESC-09, ESC-22, ESC-23)
 });
 
 /** Nenhuma tabela passa da largura dela: a rolagem interna esconderia a última coluna. */
-const expectTablesToFit = async (page: Page) =>
-  expect(await page.locator("table").evaluateAll((tables) => tables.map((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0)).filter((extra) => extra > 0))).toEqual([]);
-
 for (const width of [360, 768, 1024, 1100, 1280]) {
   test(`${width} px: sem rolagem horizontal da página, e a barra do lote fica à vista`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
@@ -339,7 +390,7 @@ for (const width of [360, 768, 1024, 1100, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await S.expectNoHorizontalScroll(page);
-      await expectTablesToFit(page);
+      await S.expectTablesToFit(page);
     }
     await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=attendance&lesson=3`);
     for (const option of ["Presente", "Ausente", "Reposição"]) {
@@ -349,7 +400,7 @@ for (const width of [360, 768, 1024, 1100, 1280]) {
       expect(await presence(page, S.LONG_NAME, option).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0);
     }
     await S.expectNoHorizontalScroll(page);
-    await expectTablesToFit(page);
+    await S.expectTablesToFit(page);
     await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=students`);
     if (width < 1280) await page.getByRole("button", { name: "Selecionar", exact: true }).click();
     await page.getByRole("button", { name: /^Selecionar os \d+ em andamento$/ }).click();
@@ -403,3 +454,14 @@ test("as telas não têm violação séria de acessibilidade, fora o contraste d
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${path}: ${v.id}`)).toEqual([]);
   }
 });
+
+for (const [width, height] of [[320, 640], [360, 740], [768, 700]] as const) {
+  test(`${width}×${height}: escolhendo alunos pelo teclado, o foco nunca fica atrás da barra do lote`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await S.signIn(page, S.DORA);
+    await page.goto(`/classes/${S.classId(env, S.OPEN_CLASS)}?tab=students`);
+    await page.getByRole("button", { name: "Selecionar", exact: true }).press("Enter");
+    await page.getByRole("button", { name: /^Selecionar os \d+ em andamento$/ }).press("Enter");
+    expect(await S.tabUntilBar(page, "Ações dos alunos selecionados")).toBeGreaterThan(10);
+  });
+}

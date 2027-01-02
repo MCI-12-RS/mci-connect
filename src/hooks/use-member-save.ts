@@ -126,8 +126,8 @@ async function updateMember({ memberId, patch, loadedUpdatedAt }: UpdateMemberRe
   return unchangedOnServer(loadedUpdatedAt, row.updated_at) ? "unchanged" : "saved";
 }
 
-/** A falha de uma edição, sem nenhum texto técnico (UX-30). */
-function classifyUpdateError(error: unknown): MemberSaveResult {
+/** A falha de uma edição, sem nenhum texto técnico (UX-30). Também a da pessoa Em Consolidação (INS.03). */
+export function classifyUpdateError(error: unknown): MemberSaveResult {
   // O portão também vem com 42501, e o `MutationCache` já o avisou: nada de "sem permissão" (E2.03).
   if (gateCode(error)) return { kind: "gate" };
   // Antes das recusas: a falha no recálculo também vem como `app_error` (E2.06, AQ-5).

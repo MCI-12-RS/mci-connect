@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Home, Users, Shield, LogOut, Network, LayoutGrid, ClipboardList, Menu, Pencil, History, Eye, KeyRound, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, GraduationCap, Home, Users, Shield, LogOut, Network, LayoutGrid, ClipboardList, Menu, Pencil, History, Eye, KeyRound, UserRoundSearch, type LucideIcon } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import logo from "@/assets/logo.png";
@@ -18,12 +18,14 @@ import { MEMBER_FORM_LAYOUT_TEXTS } from "@/lib/members/texts";
 
 const MENU_ICONS: Record<MenuItemKey, LucideIcon> = {
   dashboard: Home,
+  church_events: CalendarDays,
   members: Users,
   cells: LayoutGrid,
   reports: ClipboardList,
   ministries: Network,
   schools: GraduationCap,
   classes: BookOpen,
+  consolidation: UserRoundSearch,
   roles: Shield,
   events: History,
 };

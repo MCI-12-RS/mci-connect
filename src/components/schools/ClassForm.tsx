@@ -16,22 +16,40 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { FIELD_BLOCK, invalidBorder, LEGEND } from "@/components/cells/cell-form-ui";
+import { EnrollmentConfigFields } from "@/components/enrollment/EnrollmentConfigFields";
+import { RadioChoice } from "@/components/form/RadioChoice";
+import { SwitchField } from "@/components/form/SwitchField";
 import { FormDialog } from "@/components/form/FormDialog";
 import { TimeInput } from "@/components/form/TimeInput";
 import LongAlertDialogContent, { DIALOG_FOOTER_BUTTON } from "@/components/LongAlertDialogContent";
 import { FieldMessages } from "@/components/members/FieldMessages";
 import { ReadOnlyValue } from "@/components/members/FormFieldParts";
+import { LoadFailed, LoadingBlocks } from "@/components/schools/SchoolScreenParts";
 import { FormTopAlert } from "@/components/schools/FormTopAlert";
 import { SchoolSelect } from "@/components/schools/SchoolSelect";
 import { TeacherSelect } from "@/components/schools/TeacherSelect";
 import { useDraftForm } from "@/hooks/use-draft-form";
+import { useClassEnrollmentConfig } from "@/hooks/use-enrollment-config";
+import { useOpeningRead } from "@/hooks/use-opening-read";
+import { useSchoolClass } from "@/hooks/use-school-classes";
 import { useSchoolFormResult } from "@/hooks/use-school-form-result";
 import { useSaveClass } from "@/hooks/use-school-writes";
+import { useServerWeeks } from "@/hooks/use-server-weeks";
 import { useToast } from "@/hooks/use-toast";
 import { fieldA11yProps } from "@/lib/a11y";
 import { WEEKDAY_OPTIONS } from "@/lib/cells/weekdays";
 import {
+  ENROLLMENT_FIELDS,
+  enrollmentErrorField,
+  savedUntilDates,
+  type EnrollmentConfig,
+  type EnrollmentMode,
+  type EnrollmentValues,
+} from "@/lib/enrollment/config";
+import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
+import {
   CLASS_FORM_FIELDS,
+  classEnrollmentContext,
   classFormFromRow,
   emptyClassForm,
   sameClassContent,
@@ -56,13 +74,19 @@ export type ClassFormMode =
   | { kind: "create"; school: ClassSchoolRef | null }
   /** "Duplicar" (GER-04): o formulário de criação preenchido; nada é gravado antes de "Criar turma". */
   | { kind: "duplicate"; sourceName: string; values: ClassFormValues; notice: string | null }
-  | { kind: "edit"; schoolClass: ClassDetailRow };
+  | { kind: "edit"; classId: string };
+
+const MODES: readonly { value: EnrollmentMode; label: string }[] = [
+  { value: "automatic", label: ENROLLMENT_TEXTS.modes.automatic },
+  { value: "approval", label: ENROLLMENT_TEXTS.modes.approval },
+];
 
 const TITLES = { create: TEXTS.createTitle, duplicate: TEXTS.duplicateTitle, edit: TEXTS.editTitle } as const;
 
-function openingValues(mode: ClassFormMode): ClassFormValues {
-  if (mode.kind === "edit") return classFormFromRow(mode.schoolClass);
-  return mode.kind === "duplicate" ? mode.values : emptyClassForm(mode.school);
+function openingValues(mode: ClassFormMode, editing: ClassDetailRow | null, config: EnrollmentConfig | null): ClassFormValues {
+  if (editing) return classFormFromRow(editing, config?.settings ?? null);
+  if (mode.kind === "duplicate") return mode.values;
+  return emptyClassForm(mode.kind === "create" ? mode.school : null);
 }
 
 interface ClassFormProps {
@@ -73,22 +97,69 @@ interface ClassFormProps {
   onCloseAutoFocus?: (event: Event) => void;
 }
 
-/** O formulário da turma (T5): criar, duplicar e editar, numa gravação só, pela `save_school_class`. */
-export function ClassForm({ mode, onClose, onCreated, onCloseAutoFocus }: ClassFormProps) {
+/**
+ * O formulário da turma (T5): criar, duplicar e editar. Na edição, ele abre depois de reler a turma e a
+ * configuração das inscrições: sem isso, salvar poderia trocar o que está gravado.
+ */
+export function ClassForm(props: ClassFormProps) {
+  const { mode, onClose, onCloseAutoFocus } = props;
+  const classId = mode.kind === "edit" ? mode.classId : null;
+  const classQuery = useSchoolClass(classId, { fresh: true });
+  const source = useOpeningRead(classQuery);
+  const config = useClassEnrollmentConfig(classId);
+  const editing = source.state === "ready" ? source.data : null;
+  if (classId && !(editing && config.data)) {
+    return (
+      <FormDialog title={TEXTS.editTitle} texts={SCHOOL_DIALOG_TEXTS} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus}>
+        {config.isError || source.state === "failed" ? (
+          <LoadFailed
+            what={SCHOOLS_TEXTS.class.what}
+            onRetry={() => {
+              if (config.isError) void config.refetch();
+              if (source.state === "failed") void classQuery.refetch();
+            }}
+          />
+        ) : (
+          <LoadingBlocks count={4} className="h-11 w-full" />
+        )}
+      </FormDialog>
+    );
+  }
+  return <ClassFields {...props} editing={editing} config={config.data ?? null} />;
+}
+
+interface ClassFieldsProps extends ClassFormProps {
+  /** A turma em edição, como está gravada. */
+  editing: ClassDetailRow | null;
+  /** Nula enquanto não se sabe se já dá para cobrar (na criação). */
+  config: EnrollmentConfig | null;
+}
+
+/** Os campos da turma, numa gravação só, pela `save_school_class`. */
+function ClassFields({ mode, editing, config, onClose, onCreated, onCloseAutoFocus }: ClassFieldsProps) {
   const formId = `${useId()}-class`;
   const { toast } = useToast();
-  const editing = mode.kind === "edit" ? mode.schoolClass : null;
   const classId = editing?.id ?? null;
   const schoolLocked = editing?.school_locked === true;
-  const [opening] = useState(() => openingValues(mode));
-  const form = useDraftForm({ opening, validate: validateClassForm, fields: CLASS_FORM_FIELDS, fieldId });
+  const today = useServerWeeks().data?.today ?? null;
+  const [opening] = useState(() => openingValues(mode, editing, config));
+  const enrollmentFacts = {
+    today,
+    savedUntil: savedUntilDates(config?.settings ?? null),
+    paymentsReady: config?.paymentsReady ?? null,
+  };
+  const form = useDraftForm({ opening, validate: (next: ClassFormValues) => validateClassForm(next, enrollmentFacts), fields: CLASS_FORM_FIELDS, fieldId });
   const { values, errors, update } = form;
   // A escola escolhida na edição espera a confirmação: ela substitui as aulas da turma (ESC-08).
   const [schoolChange, setSchoolChange] = useState<ClassSchoolRef | null>(null);
 
   const save = useSaveClass();
   const result = useSchoolFormResult({
-    form: { fields: CLASS_FORM_FIELDS, showServerError: form.showServerError },
+    form: {
+      fields: CLASS_FORM_FIELDS,
+      showServerError: form.showServerError,
+      fieldOf: ({ field, code, index }) => enrollmentErrorField(field, code, index),
+    },
     onClose,
     busy: save.isPending,
   });
@@ -126,6 +197,9 @@ export function ClassForm({ mode, onClose, onCreated, onCloseAutoFocus }: ClassF
     else update({ school }, "school_id");
   };
   const lessonsCount = values.school?.lessonsCount ?? null;
+  const { enrollment } = values;
+  const changeEnrollment = (changes: Partial<EnrollmentValues>, field: ClassFormField | readonly ClassFormField[]) =>
+    update({ enrollment: { ...enrollment, ...changes } }, field);
 
   return (
     <FormDialog
@@ -312,6 +386,45 @@ export function ClassForm({ mode, onClose, onCreated, onCloseAutoFocus }: ClassF
               />
               <FieldMessages id={fieldId("materials")} error={errors.materials} hint={TEXTS.materialsHint} />
             </div>
+          </div>
+        </fieldset>
+
+        <Separator />
+
+        <fieldset className="min-w-0">
+          <legend className={LEGEND}>{ENROLLMENT_TEXTS.group}</legend>
+          <div className="space-y-4">
+            <SwitchField
+              id="class-is-open"
+              label={ENROLLMENT_TEXTS.receive}
+              hint={
+                !enrollment.isOpen && opening.enrollment.isOpen && config?.hasActiveRegistrations
+                  ? ENROLLMENT_TEXTS.existingContinue
+                  : undefined
+              }
+              checked={enrollment.isOpen}
+              onChange={(isOpen) => changeEnrollment({ isOpen }, ENROLLMENT_FIELDS)}
+            />
+            {enrollment.isOpen && (
+              <>
+                <RadioChoice
+                  id={fieldId("enrollment_mode")}
+                  label={ENROLLMENT_TEXTS.mode}
+                  options={MODES}
+                  value={enrollment.mode}
+                  onChange={(next) => changeEnrollment({ mode: next }, "enrollment_mode")}
+                  error={errors.enrollment_mode}
+                />
+                <EnrollmentConfigFields
+                  values={enrollment}
+                  errors={errors}
+                  context={classEnrollmentContext(values, enrollmentFacts)}
+                  fieldId={fieldId}
+                  onChange={changeEnrollment}
+                  isEditing={!!editing && !!config?.settings}
+                />
+              </>
+            )}
           </div>
         </fieldset>
 

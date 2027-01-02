@@ -60,6 +60,7 @@ const bruno: DeletedMemberRow = {
   deleted_at: "2026-11-10T17:32:00+00:00",
   deleted_by_name: "Elisa Martins",
   deleted_by_kind: "member",
+  in_consolidation: false,
 };
 
 const paula: DeletedMemberRow = {
@@ -73,6 +74,7 @@ const paula: DeletedMemberRow = {
   deleted_at: "2026-11-02T12:10:00+00:00",
   deleted_by_name: null,
   deleted_by_kind: null,
+  in_consolidation: false,
 };
 
 /** O cadastro de Bruno restaurado, como a `members_view` o devolve ao abrir "Definir líder". */
@@ -215,6 +217,15 @@ describe("Membros excluídos: itens", () => {
     expect(row).toHaveTextContent("Gil Souza (cadastro excluído)");
     expect(row).toHaveTextContent("10/11/2026 14:32");
     expect(screen.getByText("Paula Reis").closest("tr")).toHaveTextContent("Não registrado");
+  });
+
+  it("Quem estava Em Consolidação tem o selo no lugar da situação (T20)", async () => {
+    setWidth(360);
+    renderPage([{ ...bruno, in_consolidation: true }, paula]);
+    const card = (await screen.findByText("Bruno Almeida")).closest("li");
+    expect(within(card).getByText("Em Consolidação")).toBeInTheDocument();
+    expect(within(card).queryByText("Ativo")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Em Consolidação")).toHaveLength(1);
   });
 
   it("Lista vazia: o aviso e a explicação, sem paginação", async () => {

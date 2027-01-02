@@ -2,6 +2,7 @@
 // opção de enum tem rótulo: a compilação falha se surgir uma opção nova sem texto (`satisfies`).
 
 import type { Database } from "@/integrations/supabase/types";
+import { REGISTRATION_SOURCE_FIELD } from "@/lib/consolidation/sources";
 import { LEVEL_TEXTS } from "@/lib/hierarchy/texts";
 import { levelLabel } from "@/lib/hierarchy/level";
 
@@ -19,6 +20,7 @@ export const MEMBER_FILTER_LABELS = {
   dates: "Data de cadastro",
   from: "Cadastrado a partir de",
   to: "Cadastrado até",
+  registrationSource: REGISTRATION_SOURCE_FIELD,
 } as const;
 
 export const MEMBER_STATUS_LABELS = { active: "Ativo", inactive: "Inativo" } as const;

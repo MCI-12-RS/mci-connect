@@ -27,12 +27,15 @@ export const ACCESS_TEXTS = {
 /** Menu lateral (T1, UXD-13, UXD-14). */
 export const MENU_TEXTS = {
   dashboard: "Dashboard",
+  /** Eventos da igreja; `events` é a Auditoria. */
+  churchEvents: "Eventos",
   members: "Membros",
   cells: "Células",
   reports: "Relatórios",
   ministries: "Ministérios",
   schools: "Escolas",
   classes: "Turmas",
+  consolidation: "Em Consolidação",
   roles: "Funções",
   events: "Auditoria",
   noRole: "Sem função",
@@ -55,12 +58,14 @@ export const OWN_DATA_TEXTS = {
 
 /** Títulos (`h1`) das telas, para o estado sem acesso manter o da rota (T12). */
 export const SCREEN_TITLES = {
+  churchEvents: "Eventos",
   members: "Membros",
   cells: "Células",
   cellReports: "Relatórios de Células",
   ministries: "Ministérios",
   schools: "Escolas",
   classes: "Turmas",
+  consolidation: "Em Consolidação",
   roles: "Funções",
   events: "Auditoria",
 } as const;
@@ -216,8 +221,8 @@ export const ROLE_TEXTS = {
   checkedCount: (count: number) => (count === 1 ? "1 marcada" : `${count} marcadas`),
   /** O aviso do P121 (E2.13, RN-01): a exportação sem a lista de Relatórios. */
   exportNeedsReportsList: "Para valer, a função também precisa de uma permissão que mostre Relatórios.",
-  /** O aviso da T20 (ESC.02): "Criar Escolas" sem "Gerenciar Escolas". */
-  createSchoolsNeedsManage: "Esta permissão não libera nada sem Gerenciar.",
+  /** O aviso da T20: "Criar Escolas" ou "Criar Eventos" sem o "Gerenciar" correspondente. */
+  createNeedsManage: "Esta permissão não libera nada sem Gerenciar.",
   scopeNote: "Fora a Auditoria, todas as permissões valem só para o que a pessoa vê.",
   defaultLabel: "Função padrão",
   defaultHint: "Novos membros recebem esta função quando quem cadastra não escolhe outra.",

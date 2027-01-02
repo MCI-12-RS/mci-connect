@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
+import { CircleSlash, Copy, Link2, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import RowActionsMenu, { type RowAction } from "@/components/RowActionsMenu";
 import { RECORD_LINK } from "@/components/record-link";
+import { CopyLinkDialog } from "@/components/enrollment/CopyLinkDialog";
 import { ClassAttendanceTab } from "@/components/schools/ClassAttendanceTab";
-import { CloseClassFlow, DeleteClassFlow, ReopenClassFlow } from "@/components/schools/ClassFlows";
+import { CancelClassRegistrationsFlow, CloseClassFlow, DeleteClassFlow, ReopenClassFlow } from "@/components/schools/ClassFlows";
 import { ClassForm } from "@/components/schools/ClassForm";
 import { ClassInfoTab } from "@/components/schools/ClassInfoTab";
 import { DuplicateClassForm } from "@/components/schools/DuplicateClassForm";
 import { EditLessonsDialog } from "@/components/schools/EditLessonsDialog";
 import { MyClass } from "@/components/schools/MyClass";
 import { ClassSituationBadge } from "@/components/schools/SchoolBadges";
+import { RegistrantsTab } from "@/components/registrants/RegistrantsTab";
 import { BackToList, LoadFailed, LoadingBlocks, RecordHeader, RecordNotFound } from "@/components/schools/SchoolScreenParts";
 import { StudentsTab } from "@/components/schools/StudentsTab";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCopyRegistrationLink } from "@/hooks/use-copy-registration-link";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
 import { FROM_DETAIL_STATE, rememberOpened } from "@/hooks/use-list-return-focus";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -28,9 +31,11 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { canSeeRoute } from "@/lib/access/access";
 import { cameFromList } from "@/lib/cells/detail";
 import { formatSpDate } from "@/lib/dates/sao-paulo";
+import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
 import { isUuid } from "@/lib/ids";
 import { requestLeave } from "@/lib/navigation/leave-guard";
 import { refreshAfterClassWrite } from "@/lib/query-refresh";
+import { ACTIVE_FILTERS, openRegistrations, pendingRegistrationFilters, type RegistrantFilters } from "@/lib/registrants/filters";
 import type { ClassDetailRow } from "@/lib/schools/fields";
 import {
   CLASSES_PATH,
@@ -49,9 +54,9 @@ import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 import { cn } from "@/lib/utils";
 
 const TEXTS = SCHOOLS_TEXTS.class;
-const TABS: readonly ClassTab[] = ["class", "students", "attendance"];
+const TABS: readonly ClassTab[] = ["class", "registrations", "students", "attendance"];
 
-type ClassDialog = "edit" | "duplicate" | "close" | "reopen" | "delete" | "lessons";
+type ClassDialog = "edit" | "duplicate" | "close" | "reopen" | "delete" | "lessons" | "cancel_registrations";
 
 interface StaffClassProps {
   schoolClass: ClassDetailRow;
@@ -61,7 +66,7 @@ interface StaffClassProps {
   onDeleted: () => void;
 }
 
-/** A turma para o gestor e o professor (T7): as abas Turma, Alunos e Chamada. */
+/** A turma para o gestor e o professor (T7): as abas Turma, Inscritos (com inscrição pelo app), Alunos e Chamada. */
 function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassProps) {
   const classId = schoolClass.id ?? "";
   const navigate = useNavigate();
@@ -69,7 +74,9 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
   const isManager = schoolClass.viewer_role === "manager";
   const closed = schoolClass.is_closed === true;
   const canChange = isManager && !closed && !leaving;
-  const tab = readClassTab(params, isManager ? "manager" : "teacher");
+  const hasRegistrations = schoolClass.has_registrations === true;
+  const tabs = TABS.filter((option) => option !== "registrations" || hasRegistrations);
+  const tab = readClassTab(params, isManager ? "manager" : "teacher", hasRegistrations);
 
   const lessons = useClassLessons(classId);
   const students = useClassStudents(classId);
@@ -77,7 +84,15 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
 
   const headingRef = useHeadingFocus("class");
   const studentsTabRef = useRef<HTMLButtonElement>(null);
+  const registrationsTabRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useReturnFocus(headingRef, schoolClass);
+  // "Ver aprovados", em Inscritos: o foco vai para a aba Alunos depois da troca.
+  const focusStudentsTab = useRef(false);
+  useEffect(() => {
+    if (!focusStudentsTab.current || tab !== "students") return;
+    focusStudentsTab.current = false;
+    studentsTabRef.current?.focus();
+  });
   const [dialog, setDialog] = useState<ClassDialog | null>(null);
   const open = (next: ClassDialog) => (opener: HTMLElement | null) => {
     returnFocus.setOpener(opener);
@@ -94,15 +109,32 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
     showTab("students", { status });
     close();
   };
+  /** O mesmo na aba Inscritos. */
+  const showRegistrations = (filters: RegistrantFilters) => {
+    returnFocus.setOpener(registrationsTabRef.current);
+    update((current) => openRegistrations(writeClassTab(current, "registrations"), filters));
+    close();
+  };
+
+  const link = useCopyRegistrationLink("class", classId);
+  const canShare = schoolClass.registrations_enabled === true && !closed && !leaving;
+  const copyLink = (opener: HTMLElement | null) => {
+    returnFocus.setOpener(opener);
+    void link.copy();
+  };
 
   const actions: RowAction[] =
     isManager && !leaving
       ? [
+          ...(canShare ? [{ label: ENROLLMENT_TEXTS.copyLink, icon: Link2, onSelect: copyLink }] : []),
           ...(closed ? [] : [{ label: TEXTS.edit, icon: Pencil, onSelect: open("edit") }]),
           ...(schoolClass.school_is_active ? [{ label: TEXTS.duplicate, icon: Copy, onSelect: open("duplicate") }] : []),
           closed
             ? { label: TEXTS.reopen, icon: LockOpen, onSelect: open("reopen") }
             : { label: TEXTS.close, icon: Lock, onSelect: open("close") },
+          ...(schoolClass.has_registrations && !closed
+            ? [{ label: TEXTS.cancelRegistrations, icon: CircleSlash, onSelect: open("cancel_registrations") }]
+            : []),
           { label: TEXTS.delete, icon: Trash2, onSelect: open("delete") },
         ]
       : [];
@@ -128,6 +160,14 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         actions={actions.length > 0 && <RowActionsMenu label={SCHOOLS_TEXTS.actionsLabel(schoolClass.name ?? "")} actions={actions} />}
       />
 
+      {/* O professor não tem o "⋯": só o link para divulgar a turma. */}
+      {!isManager && canShare && (
+        <Button type="button" variant="outline" className="h-11 w-full sm:w-auto md:h-9" onClick={(event) => copyLink(event.currentTarget)}>
+          <Link2 className="h-4 w-4" aria-hidden="true" />
+          {ENROLLMENT_TEXTS.copyLink}
+        </Button>
+      )}
+
       {closed && (
         <Alert role="note">
           <Lock className="h-4 w-4" aria-hidden="true" />
@@ -145,13 +185,18 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          const next = TABS.find((option) => option === value);
+          const next = tabs.find((option) => option === value);
           if (next) requestLeave(() => showTab(next));
         }}
       >
-        <TabsList aria-label={TEXTS.tabsLabel} className="grid h-auto w-full grid-cols-3 sm:max-w-md">
-          {TABS.map((option) => (
-            <TabsTrigger key={option} ref={option === "students" ? studentsTabRef : undefined} value={option} className="h-11 px-1 md:h-9">
+        <TabsList aria-label={TEXTS.tabsLabel} className={cn("grid h-auto w-full", hasRegistrations ? "grid-cols-4 sm:max-w-xl" : "grid-cols-3 sm:max-w-md")}>
+          {tabs.map((option) => (
+            <TabsTrigger
+              key={option}
+              ref={option === "students" ? studentsTabRef : option === "registrations" ? registrationsTabRef : undefined}
+              value={option}
+              className="h-11 px-1 md:h-9"
+            >
               {TEXTS.tabs[option]}
             </TabsTrigger>
           ))}
@@ -169,6 +214,20 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
             onOpenLesson={(lesson) => showTab("attendance", { lesson })}
           />
         </TabsContent>
+        {hasRegistrations && (
+          <TabsContent value="registrations" className="mt-6">
+            <RegistrantsTab
+              target={{ kind: "class", id: classId }}
+              isManager={isManager}
+              canChange={!closed && !leaving}
+              today={today}
+              onViewApproved={() => {
+                focusStudentsTab.current = true;
+                showStudents("approved");
+              }}
+            />
+          </TabsContent>
+        )}
         <TabsContent value="students" className="mt-6">
           <StudentsTab
             schoolClass={schoolClass}
@@ -197,21 +256,29 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         </TabsContent>
       </Tabs>
 
-      {dialog === "edit" && <ClassForm mode={{ kind: "edit", schoolClass }} {...dialogProps} />}
-      {dialog === "duplicate" && <DuplicateClassForm schoolClass={schoolClass} onCreated={openCreated} {...dialogProps} />}
+      {dialog === "edit" && <ClassForm mode={{ kind: "edit", classId }} {...dialogProps} />}
+      {dialog === "duplicate" && <DuplicateClassForm classId={classId} onCreated={openCreated} {...dialogProps} />}
       {dialog === "lessons" && lessons.data && (
         <EditLessonsDialog schoolClass={schoolClass} lessons={lessons.data} today={today} {...dialogProps} />
       )}
       {dialog === "close" && (
-        <CloseClassFlow schoolClass={schoolClass} onViewInProgress={() => showStudents("in_progress")} {...dialogProps} />
+        <CloseClassFlow
+          schoolClass={schoolClass}
+          onViewInProgress={() => showStudents("in_progress")}
+          onViewRegistrations={() => showRegistrations(pendingRegistrationFilters(schoolClass))}
+          {...dialogProps}
+        />
       )}
       {dialog === "reopen" && <ReopenClassFlow schoolClass={schoolClass} {...dialogProps} />}
+      {dialog === "cancel_registrations" && <CancelClassRegistrationsFlow schoolClass={schoolClass} {...dialogProps} />}
+      {link.failedUrl && <CopyLinkDialog url={link.failedUrl} onClose={link.dismiss} onCloseAutoFocus={returnFocus.onCloseAutoFocus} />}
       {dialog === "delete" && (
         <DeleteClassFlow
           schoolClass={schoolClass}
           onDeleted={onDeleted}
           onViewApproved={() => showStudents("approved")}
           onReopen={() => setDialog("reopen")}
+          onViewRegistrations={() => showRegistrations(ACTIVE_FILTERS)}
           {...dialogProps}
         />
       )}

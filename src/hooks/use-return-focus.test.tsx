@@ -70,6 +70,23 @@ describe("useReturnFocus", () => {
     expect(search).toHaveFocus();
   });
 
+  it("Com um substituto na página, ele recebe o foco antes da busca; sem ele, a busca", () => {
+    const standIn: { current: HTMLElement | null } = { current: other };
+    const { result, rerender } = renderHook(({ listData }) => useReturnFocus({ current: search }, listData, () => standIn.current), {
+      initialProps: { listData: 1 },
+    });
+    result.current.setOpener(opener);
+    act(() => result.current.onCloseAutoFocus(closeEvent()));
+    opener.remove();
+    rerender({ listData: 2 });
+    expect(other).toHaveFocus();
+
+    standIn.current = null;
+    result.current.setOpener(opener);
+    act(() => result.current.onCloseAutoFocus(closeEvent()));
+    expect(search).toHaveFocus();
+  });
+
   it("Se a lista recarrega com o item, o foco fica nele", () => {
     const { result, rerender } = renderReturnFocus();
     result.current.setOpener(opener);

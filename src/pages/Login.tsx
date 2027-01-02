@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, Clock, Info, Loader2, WifiOff, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,6 +17,7 @@ import {
   noticeForOutcome,
   type LoginNotice,
 } from "@/lib/auth/session";
+import { nextPathFrom, nextSearch, opensWithoutSession } from "@/lib/auth/next-path";
 import { LOGIN_PASSWORD_TEXTS, REVEAL_LABELS } from "@/lib/auth/password-texts";
 import { CHANGE_PASSWORD_PATH, type ChangePasswordState } from "@/lib/auth/password-change-route";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,8 @@ const Login = () => {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  // Para onde voltar depois de entrar (INS.03): só um caminho deste site.
+  const nextPath = nextPathFrom(location.search);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -83,8 +86,8 @@ const Login = () => {
 
   // O aviso fica no estado da tela; tirado do histórico, recarregar ou voltar não o mostra de novo.
   useEffect(() => {
-    if (isSessionEndedState(location.state)) navigate(location.pathname, { replace: true, state: null });
-  }, [location.state, location.pathname, navigate]);
+    if (isSessionEndedState(location.state)) navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, navigate]);
 
   // O foco vai para o que a pessoa faz em seguida (UXD-3), depois de a mensagem estar na tela.
   useEffect(() => {
@@ -135,9 +138,9 @@ const Login = () => {
         // Com a marca, a troca obrigatória, com a identificação para o gerenciador de senhas (E2.03, T2).
         if (outcome.mustChangePassword) {
           const state: ChangePasswordState = { username: identifier };
-          navigate(CHANGE_PASSWORD_PATH, { replace: true, state });
+          navigate(CHANGE_PASSWORD_PATH + nextSearch(nextPath), { replace: true, state });
         } else {
-          navigate("/", { replace: true });
+          navigate(nextPath, { replace: true });
         }
         return;
       }
@@ -266,6 +269,13 @@ const Login = () => {
               )}
             </Button>
           </form>
+          {opensWithoutSession(nextPath) && (
+            <Button asChild variant="outline" size="lg" className="mt-3 w-full">
+              <Link to={nextPath} replace>
+                {LOGIN_TEXTS.continueWithoutAccount}
+              </Link>
+            </Button>
+          )}
           {/* RN-15: sem link e sem botão; não muda com o que foi digitado nem com as mensagens (UX-01). */}
           <p className="mt-4 text-center text-sm text-muted-foreground">{LOGIN_PASSWORD_TEXTS.forgot}</p>
         </CardContent>

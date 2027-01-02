@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
-import { refreshAfterCellWrite, refreshAfterMemberWrite, refreshAfterReportWrite } from "./query-refresh";
+import { refreshAfterCellWrite, refreshAfterMemberWrite, refreshAfterRegistrationWrite, refreshAfterReportWrite } from "./query-refresh";
 
 // E2.06, AQ-6, DT-16 e UXD-10; E2.09, AQ-3 e RN-09: depois de gravar, a tela
 // fechada carrega do zero (sem o valor de antes) e a aberta recarrega.
@@ -34,6 +34,16 @@ function observe(client: QueryClient, queryKey: QueryKey, queryFn: () => Promise
 afterEach(() => {
   unsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
   clients.splice(0).forEach((client) => client.clear());
+});
+
+it("a inscrição recarrega a página do alvo e a lista Em Consolidação", async () => {
+  const client = newClient();
+  const page = await seed(client, ["registration", "page", "event", "1", "session"]);
+  observe(client, page.queryKey, page.queryFn);
+  await seed(client, ["consolidation", "list"]);
+  await refreshAfterRegistrationWrite(client);
+  expect(page.calls.count).toBe(2);
+  expect(client.getQueryData(["consolidation", "list"])).toBeUndefined();
 });
 
 describe.each([

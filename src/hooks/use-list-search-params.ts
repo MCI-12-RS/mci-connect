@@ -89,7 +89,7 @@ export interface ListQueryState {
  * antigo pode ser de outra busca (ex.: voltar no navegador de `?q=ana` para
  * `?page=5` levaria para a página 1).
  */
-export function useClampPage({ params, setPage }: ListSearchState, { data, isPlaceholderData }: ListQueryState): void {
+export function useClampPage({ params, setPage }: Pick<ListSearchState, "params" | "setPage">, { data, isPlaceholderData }: ListQueryState): void {
   const { page, pageSize } = params;
   const total = isPlaceholderData ? undefined : data?.total;
   useEffect(() => {

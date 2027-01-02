@@ -5,6 +5,7 @@
 // O servidor normaliza os mesmos casos (DA-1 do E2.07): esta regra só adianta o que ele faz.
 
 import { Constants, type Database } from "@/integrations/supabase/types";
+import { REGISTRATION_SOURCE_LABELS, REGISTRATION_SOURCES, type RegistrationSource } from "@/lib/consolidation/sources";
 import { toSearchPatterns } from "@/lib/search";
 import { formatFilterDate, isDateRangeInverted, isIsoDate } from "@/lib/filters/dates";
 import { isUuid, oneOf, readListParam, setParam, writeList } from "@/lib/filters/url";
@@ -55,6 +56,8 @@ export interface MemberFilters {
   /** "aaaa-mm-dd", data de Brasília, inclusive (RN-12). */
   from: string | null;
   to: string | null;
+  /** Origem do cadastro (GER-08, T20). */
+  registrationSources: RegistrationSource[];
 }
 
 export const EMPTY_MEMBER_FILTERS: MemberFilters = {
@@ -68,6 +71,7 @@ export const EMPTY_MEMBER_FILTERS: MemberFilters = {
   cellLinks: [],
   from: null,
   to: null,
+  registrationSources: [],
 };
 
 /** Os nomes na URL (AQ-1). */
@@ -82,6 +86,7 @@ export const MEMBER_FILTER_PARAMS = {
   cellLinks: "cell_link",
   from: "from",
   to: "to",
+  registrationSources: "source",
 } as const satisfies Record<keyof MemberFilters, string>;
 
 const FILTER_PARAM_NAMES: readonly string[] = Object.values(MEMBER_FILTER_PARAMS);
@@ -91,6 +96,7 @@ const isBaptized = oneOf(MEMBER_BAPTIZED_OPTIONS);
 const isLeadership = oneOf(MEMBER_LEADERSHIP_OPTIONS);
 const isLevel = oneOf(MEMBER_LEVEL_OPTIONS);
 const isCellLink = oneOf(MEMBER_CELL_LINK_OPTIONS);
+const isRegistrationSource = oneOf(REGISTRATION_SOURCES);
 const isLeaderId = (value: string): value is string => isUuid(value);
 
 /** Bairro e cidade como vão para a URL: sem espaços nas pontas, até 100 caracteres; vazio é nulo. */
@@ -135,6 +141,7 @@ export function parseMemberFilters(params: URLSearchParams): ParsedMemberFilters
     cellLinks: readListParam(params, P.cellLinks, isCellLink, MEMBER_CELL_LINK_OPTIONS),
     from: readDate(P.from),
     to: readDate(P.to),
+    registrationSources: readListParam(params, P.registrationSources, isRegistrationSource, REGISTRATION_SOURCES),
   };
   const clean = writeFilterParams(new URLSearchParams(params), filters);
   return {
@@ -158,6 +165,7 @@ function writeFilterParams(params: URLSearchParams, filters: MemberFilters): URL
   setParam(params, P.cellLinks, writeList(MEMBER_CELL_LINK_OPTIONS.filter((o) => filters.cellLinks.includes(o))));
   setParam(params, P.from, filters.from);
   setParam(params, P.to, filters.to);
+  setParam(params, P.registrationSources, writeList(REGISTRATION_SOURCES.filter((o) => filters.registrationSources.includes(o))));
   return params;
 }
 
@@ -185,7 +193,7 @@ export function effectiveDates(filters: MemberFilters): { from: string | null; t
 }
 
 /**
- * Quantos filtros estão em uso, de 0 a 9 (RN-14, P-FIL-19): a Liderança conta 1 com qualquer número
+ * Quantos filtros estão em uso, de 0 a 10 (RN-14, P-FIL-19): a Liderança conta 1 com qualquer número
  * de pessoas, as duas datas contam 1, e a busca e os valores inválidos não contam. Uma múltipla
  * escolha com todas as opções conta (DA-8).
  */
@@ -201,6 +209,7 @@ export function countActiveFilters(filters: MemberFilters): number {
     filters.levels.length > 0,
     filters.cellLinks.length > 0,
     dates.from !== null || dates.to !== null,
+    filters.registrationSources.length > 0,
   ].filter(Boolean).length;
 }
 
@@ -215,7 +224,8 @@ export type MemberFilterChipKey =
   | `level:${MemberLevelOption}`
   | `cell_link:${MemberCellLinkOption}`
   | "from"
-  | "to";
+  | "to"
+  | `source:${RegistrationSource}`;
 
 /**
  * Os chips, um por valor, na ordem dos campos (UXD-3, UXD-5); a Liderança na ordem da escolha.
@@ -241,6 +251,8 @@ export function memberFilterChips(
   const dates = effectiveDates(filters);
   if (dates.from) chips.push({ key: "from", text: MEMBER_FILTER_TEXTS.chips.from(formatFilterDate(dates.from)) });
   if (dates.to) chips.push({ key: "to", text: MEMBER_FILTER_TEXTS.chips.to(formatFilterDate(dates.to)) });
+  for (const value of filters.registrationSources)
+    chips.push({ key: `source:${value}`, text: chip(L.registrationSource, REGISTRATION_SOURCE_LABELS[value]) });
   return chips;
 }
 
@@ -256,6 +268,8 @@ export function removeMemberFilterChip(filters: MemberFilters, key: MemberFilter
       return { ...filters, levels: filters.levels.filter((option) => option !== value) };
     case "cell_link":
       return { ...filters, cellLinks: filters.cellLinks.filter((option) => option !== value) };
+    case "source":
+      return { ...filters, registrationSources: filters.registrationSources.filter((option) => option !== value) };
     case "neighborhood":
     case "city":
     case "status":
@@ -288,6 +302,7 @@ export function toMembersListArgs(filters: MemberFilters, search: string): Membe
   const dates = effectiveDates(filters);
   if (dates.from) args._created_from = dates.from;
   if (dates.to) args._created_to = dates.to;
+  if (filters.registrationSources.length > 0) args._registration_sources = filters.registrationSources;
   return args;
 }
 

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { SESSION_ENDED_REASON } from "@/lib/auth/session";
+import { nextPathFrom, nextSearch } from "@/lib/auth/next-path";
 import { CHANGE_PASSWORD_PATH } from "@/lib/auth/password-change-route";
 
 const Loading = () => (
@@ -22,20 +23,22 @@ export const ProtectedRoute = ({ children }: { children: ReactNode }) => {
   return <>{children}</>;
 };
 
-/** Só sem sessão (o login). Com ela, o Dashboard, ou a troca obrigatória com a marca. */
+/** Só sem sessão (o login). Com ela, o `?next=` ou o Dashboard; com a marca, a troca obrigatória antes. */
 export const PublicRoute = ({ children }: { children: ReactNode }) => {
   const { session, loading, mustChangePassword } = useAuth();
+  const next = nextPathFrom(useLocation().search);
   if (loading) return <Loading />;
-  if (session) return <Navigate to={mustChangePassword ? CHANGE_PASSWORD_PATH : "/"} replace />;
+  if (session) return <Navigate to={mustChangePassword ? CHANGE_PASSWORD_PATH + nextSearch(next) : next} replace />;
   return <>{children}</>;
 };
 
-/** A troca obrigatória (T2): só com sessão e com a marca. Sem a marca, o início. */
+/** A troca obrigatória (T2): só com sessão e com a marca. Sem a marca, o `?next=` ou o início. */
 export const ChangePasswordRoute = ({ children }: { children: ReactNode }) => {
   const { session, loading, sessionEnded, mustChangePassword, passwordStatusLoaded } = useAuth();
+  const next = nextPathFrom(useLocation().search);
   if (loading) return <Loading />;
   if (!session) return <Navigate to="/login" replace state={sessionEnded ? { reason: SESSION_ENDED_REASON } : undefined} />;
   if (!passwordStatusLoaded) return <Loading />;
-  if (!mustChangePassword) return <Navigate to="/" replace />;
+  if (!mustChangePassword) return <Navigate to={next} replace />;
   return <>{children}</>;
 };

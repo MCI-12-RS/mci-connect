@@ -55,7 +55,7 @@ export function RemoveStudentFlow({ student, onClose, onCloseAutoFocus, onSetSta
   return (
     <ConfirmActionDialog
       title={TEXTS.title(name, student.class_name ?? "")}
-      lines={TEXTS.lines}
+      lines={student.is_direct === false ? [...TEXTS.lines, TEXTS.registrationToo] : TEXTS.lines}
       confirmLabel={TEXTS.confirm}
       busyLabel={TEXTS.busy}
       busy={write.isPending}

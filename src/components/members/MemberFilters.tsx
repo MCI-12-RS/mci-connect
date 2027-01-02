@@ -6,6 +6,7 @@ import { SingleChoiceFilter } from "@/components/filters/SingleChoiceFilter";
 import { TextFilter } from "@/components/filters/TextFilter";
 import type { FilterOption } from "@/components/filters/filter-options";
 import { useFilterDates } from "@/hooks/use-filter-dates";
+import { REGISTRATION_SOURCE_LABELS, REGISTRATION_SOURCES } from "@/lib/consolidation/sources";
 import type { SelectOption } from "@/lib/selectors";
 import {
   FILTER_TEXT_MAX_LENGTH,
@@ -33,6 +34,7 @@ const STATUS_OPTIONS = MEMBER_STATUS_OPTIONS.map((value) => ({ value, label: MEM
 const BAPTIZED_OPTIONS = MEMBER_BAPTIZED_OPTIONS.map((value) => ({ value, label: MEMBER_BAPTIZED_LABELS[value] }));
 const LEADERSHIP_OPTIONS = MEMBER_LEADERSHIP_OPTIONS.map((value) => ({ value, label: MEMBER_LEADERSHIP_LABELS[value] }));
 const LEVEL_OPTIONS = MEMBER_LEVEL_OPTIONS.map((value) => ({ value, label: MEMBER_LEVEL_LABELS[value] }));
+const SOURCE_OPTIONS = REGISTRATION_SOURCES.map((value) => ({ value, label: REGISTRATION_SOURCE_LABELS[value] }));
 const CELL_LINK_OPTIONS: FilterOption<(typeof MEMBER_CELL_LINK_OPTIONS)[number]>[] = MEMBER_CELL_LINK_OPTIONS.map((value) => ({
   value,
   label: MEMBER_CELL_LINK_LABELS[value],
@@ -60,8 +62,8 @@ interface MemberFiltersProps {
 }
 
 /**
- * Os 9 filtros de Membros (E2.07, T2 e T3), na ordem do legado (UXD-3): Liderança, Bairro, Cidade,
- * Situação, Situação de liderança, Batizado, Nível, Vínculo celular e as datas de cadastro.
+ * Os 10 filtros de Membros (E2.07, T2 e T3; INS.03, T20), na ordem do legado (UXD-3): Liderança, Bairro, Cidade,
+ * Situação, Situação de liderança, Batizado, Nível, Vínculo celular e as datas de cadastro; no fim, a Origem do cadastro.
  */
 export const MemberFilters = forwardRef<MemberFiltersHandle, MemberFiltersProps>(function MemberFilters(
   { variant, value, onChange, leaders, onLeadersPicked, unavailableCount, noResultsLabel },
@@ -178,6 +180,15 @@ export const MemberFilters = forwardRef<MemberFiltersHandle, MemberFiltersProps>
         groupHintPosition="before"
       />
     ),
+    registrationSource: (
+      <MultiChoiceFilter
+        legend={LABELS.registrationSource}
+        options={SOURCE_OPTIONS}
+        values={value.registrationSources}
+        onChange={(registrationSources) => onChange({ registrationSources })}
+        variant={panel ? "popover" : "checkboxes"}
+      />
+    ),
   };
 
   if (panel) {
@@ -192,6 +203,7 @@ export const MemberFilters = forwardRef<MemberFiltersHandle, MemberFiltersProps>
         {fields.level}
         {fields.cellLink}
         <div className="col-span-2 min-w-0">{datesField}</div>
+        {fields.registrationSource}
       </>
     );
   }
@@ -207,6 +219,7 @@ export const MemberFilters = forwardRef<MemberFiltersHandle, MemberFiltersProps>
       {fields.level}
       {fields.cellLink}
       {datesField}
+      {fields.registrationSource}
     </>
   );
 });

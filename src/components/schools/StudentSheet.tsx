@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DiscardChangesDialog } from "@/components/form/DiscardChangesDialog";
 import { RecordSheet } from "@/components/RecordSheet";
 import { LessonStateList } from "@/components/schools/LessonStateList";
-import { EnrollmentStatusBadge, InactiveStudentBadge } from "@/components/schools/SchoolBadges";
+import { StudentBadges } from "@/components/schools/SchoolBadges";
 import { LoadFailed, LoadingBlocks } from "@/components/schools/SchoolScreenParts";
 import { useStudentJustifications } from "@/hooks/use-school-classes";
 import { useSchoolAction } from "@/hooks/use-school-action";
@@ -38,6 +38,8 @@ interface StudentSheetProps {
   today: string | null;
   /** Gestor, turma aberta e outra pessoa: "Definir situação" e "Remover da turma". */
   canChange: boolean;
+  /** "Matrícula direta": só na turma com inscrições. */
+  showDirect: boolean;
   onRemove: (opener: HTMLElement) => void;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
@@ -73,6 +75,7 @@ export function StudentSheet({
   onRetryLessons,
   today,
   canChange,
+  showDirect,
   onRemove,
   onClose,
   onCloseAutoFocus,
@@ -243,8 +246,7 @@ export function StudentSheet({
                 <h3 id={`${formId}-status`} className="font-sans text-sm font-medium">
                   {TEXTS.status}
                 </h3>
-                <EnrollmentStatusBadge status={student.status} gender={student.member_gender} />
-                {student.member_is_active === false && <InactiveStudentBadge gender={student.member_gender} />}
+                <StudentBadges student={student} showDirect={showDirect} />
               </div>
               {changedOn && (
                 <p className="text-sm text-muted-foreground">{TEXTS.changedBy(student.status_changed_by_name, changedOn)}</p>

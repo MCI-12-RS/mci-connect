@@ -61,6 +61,7 @@ const bruno: DeletedMemberRow = {
   deleted_at: "2026-11-10T17:32:00+00:00",
   deleted_by_name: "Elisa Martins",
   deleted_by_kind: "member",
+  in_consolidation: false,
 };
 
 const paula: DeletedMemberRow = {
@@ -74,6 +75,7 @@ const paula: DeletedMemberRow = {
   deleted_at: "2026-11-02T12:10:00+00:00",
   deleted_by_name: null,
   deleted_by_kind: null,
+  in_consolidation: false,
 };
 
 const cell = (id: string, leader: string, people: Partial<DeletedCellRow> = {}): DeletedCellRow => ({

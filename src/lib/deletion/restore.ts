@@ -119,15 +119,16 @@ export function memberRestoreNotices(outcome: MemberRestoreOutcome): MemberResto
 
 export type MemberRestoreSource = Pick<
   DeletedMemberRow,
-  "restore_role_name" | "has_account" | "leader_name" | "leader_deleted"
+  "restore_role_name" | "has_account" | "leader_name" | "leader_deleted" | "in_consolidation"
 >;
 
 /**
  * Os tópicos da confirmação (T5, UX-20): a função com que ele volta, a volta
  * do acesso (só com conta), o cônjuge e, quando a lista já sabe, a volta sem
- * líder.
+ * líder. Quem estava Em Consolidação volta para essa lista, sem função, conta nem líder (GER-07).
  */
 export function memberRestoreConsequences(member: MemberRestoreSource): string[] {
+  if (member.in_consolidation) return [MEMBER_RESTORE_TEXTS.backToConsolidation];
   const role = member.restore_role_name?.trim();
   const consequences = [role ? MEMBER_RESTORE_TEXTS.backWithRole(role) : MEMBER_RESTORE_TEXTS.backWithoutRole];
   if (member.has_account === true) consequences.push(MEMBER_RESTORE_TEXTS.backWithAccess);

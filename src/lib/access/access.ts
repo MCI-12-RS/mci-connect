@@ -53,12 +53,14 @@ export function hasPermission(access: Access | null | undefined, ...permissions:
 
 export type MenuItemKey =
   | "dashboard"
+  | "church_events"
   | "members"
   | "cells"
   | "reports"
   | "ministries"
   | "schools"
   | "classes"
+  | "consolidation"
   | "roles"
   | "events";
 
@@ -88,11 +90,14 @@ interface MenuRule extends MenuItem {
   anyOf: readonly PermissionAction[];
   /** O professor de alguma turma também tem o item, sem permissão nenhuma (ESC-30). */
   orTeacher?: boolean;
+  /** Todo logado com cadastro, mesmo sem função (EVT-01). */
+  everyone?: boolean;
 }
 
 /** O que libera cada item do menu (e a rota dele), na ordem do menu. */
 const MENU_RULES: readonly MenuRule[] = [
   { key: "dashboard", label: MENU_TEXTS.dashboard, path: "/", anyOf: ["view_dashboard"] },
+  { key: "church_events", label: MENU_TEXTS.churchEvents, path: "/church-events", anyOf: [], everyone: true },
   { key: "members", label: MENU_TEXTS.members, path: "/members", anyOf: SEES_PEOPLE },
   { key: "cells", label: MENU_TEXTS.cells, path: "/cells", anyOf: SEES_PEOPLE },
   {
@@ -110,12 +115,22 @@ const MENU_RULES: readonly MenuRule[] = [
     orTeacher: true,
   },
   { key: "classes", label: MENU_TEXTS.classes, path: "/classes", anyOf: ["manage_schools"], orTeacher: true },
+  {
+    key: "consolidation",
+    label: MENU_TEXTS.consolidation,
+    path: "/consolidation",
+    anyOf: ["manage_consolidation"],
+  },
   { key: "roles", label: MENU_TEXTS.roles, path: "/roles", anyOf: ["view_roles", "manage_roles"] },
   { key: "events", label: MENU_TEXTS.events, path: "/events", anyOf: ["view_audit_log"] },
 ];
 
 function passesRule(access: Access | null | undefined, rule: MenuRule): boolean {
-  return hasPermission(access, ...rule.anyOf) || (rule.orTeacher === true && access?.teaches_class === true);
+  return (
+    hasPermission(access, ...rule.anyOf) ||
+    (rule.orTeacher === true && access?.teaches_class === true) ||
+    (rule.everyone === true && !!access?.member_id)
+  );
 }
 
 /** Os itens do menu de quem está logado, na ordem do menu. Sem acesso lido, nenhum. */
@@ -172,6 +187,18 @@ export function createSchoolsNeedsManage(permissions: readonly string[]): boolea
   return permissions.includes("create_schools") && !permissions.includes("manage_schools");
 }
 
+/** O mesmo aviso para "Criar Eventos" sem "Gerenciar Eventos" (T20, INS.03). */
+export function createEventsNeedsManage(permissions: readonly string[]): boolean {
+  return permissions.includes("create_events") && !permissions.includes("manage_events");
+}
+
+// --- Eventos (INS.03, EVT-02, GER-02) ---
+
+/** "Criar evento", "Duplicar" e "Excluir": só com as duas permissões. */
+export function canCreateEvents(access: Access | null | undefined): boolean {
+  return hasPermission(access, "manage_events") && hasPermission(access, "create_events");
+}
+
 /** Sufixo das listas de excluídos do E2.01 (`/members/deleted`…). */
 const DELETED_SUFFIX = "/deleted";
 
@@ -181,6 +208,9 @@ const CELL_DETAIL_PREFIX = "/cells/";
 /** A página da turma, `/classes/:id`, e a da escola, `/schools/:id`. */
 const CLASS_DETAIL_PREFIX = "/classes/";
 const SCHOOL_DETAIL_PREFIX = "/schools/";
+
+/** A página do evento, `/church-events/:id`. */
+const EVENT_DETAIL_PREFIX = "/church-events/";
 
 /** Listas que têm a sub-rota de excluídos. */
 const LISTS_WITH_DELETED: readonly string[] = ["/members", "/cells", "/cell-reports"];
@@ -205,6 +235,7 @@ export function canSeeRoute(access: Access | null | undefined, path: string): bo
   // da escola segue o item do menu.
   if (pathname.startsWith(CLASS_DETAIL_PREFIX)) return !!access;
   if (pathname.startsWith(SCHOOL_DETAIL_PREFIX)) return canSeeRoute(access, "/schools");
+  if (pathname.startsWith(EVENT_DETAIL_PREFIX)) return canSeeRoute(access, "/church-events");
   const rule = MENU_RULES.find((item) => item.path === pathname);
   return !!rule && passesRule(access, rule);
 }

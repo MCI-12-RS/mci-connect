@@ -675,3 +675,48 @@ describe("E2.03: login (T1)", () => {
     expect(screen.getByText(`troca {"username":"${EMAIL}"}`)).toBeInTheDocument();
   });
 });
+
+describe("INS.03: o ?next=", () => {
+  function CurrentPath() {
+    const { pathname, search } = useLocation();
+    return <p data-testid="path">{pathname + search}</p>;
+  }
+  const renderAt = (entry: string) =>
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <CurrentPath />
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="*" element={<p>Outra tela</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  const path = () => screen.getByTestId("path").textContent;
+  const signedIn = (mustChangePassword: boolean): SignInOutcome => ({ result: "ok", mustChangePassword });
+
+  it("depois de entrar, volta para a página de onde veio", async () => {
+    signInMock.mockResolvedValue(signedIn(false));
+    renderAt("/login?next=%2Fregister%2Fevent%2F1");
+    expect(screen.getByRole("link", { name: "Continuar sem conta" })).toHaveAttribute("href", "/register/event/1");
+    fill(EMAIL, "senha");
+    await submit();
+    expect(path()).toBe("/register/event/1");
+  });
+
+  it("com a troca obrigatória, o next segue junto", async () => {
+    signInMock.mockResolvedValue(signedIn(true));
+    renderAt("/login?next=%2Fregister%2Fevent%2F1");
+    fill(EMAIL, "senha");
+    await submit();
+    expect(path()).toBe("/change-password?next=%2Fregister%2Fevent%2F1");
+  });
+
+  it("um endereço de fora é ignorado, e sem página pública não há Continuar sem conta", async () => {
+    signInMock.mockResolvedValue(signedIn(false));
+    renderAt("/login?next=%2F%2Fexemplo.invalid");
+    expect(screen.queryByRole("link", { name: "Continuar sem conta" })).not.toBeInTheDocument();
+    fill(EMAIL, "senha");
+    await submit();
+    expect(path()).toBe("/");
+  });
+});

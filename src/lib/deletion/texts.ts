@@ -92,6 +92,7 @@ export const MEMBER_RESTORE_TEXTS = {
   backWithRole: (role: string) => `O cadastro volta às listas e aos totais, com os mesmos dados e a função ${role}.`,
   /** Não está no spec: o cadastro sem função e sem conta de acesso volta sem função (DA-2). */
   backWithoutRole: "O cadastro volta às listas e aos totais, com os mesmos dados.",
+  backToConsolidation: "O cadastro volta para a lista Em Consolidação, com os mesmos dados.",
   backWithAccess: "A pessoa volta a entrar no sistema com a mesma senha.",
   spouseNotBack: "O vínculo de cônjuge não volta. Se havia, refaça-o no cadastro.",
   backWithoutLeader: (leader: string) => `Volta sem líder, porque o líder anterior (${leader}) foi excluído.`,

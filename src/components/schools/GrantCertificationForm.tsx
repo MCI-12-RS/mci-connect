@@ -46,7 +46,7 @@ interface PersonSelectProps {
   "aria-invalid"?: boolean;
 }
 
-/** A pessoa que recebe a certificação: qualquer membro da igreja, também o inativo, menos quem concede. */
+/** A pessoa que recebe a certificação: qualquer membro da igreja, também o inativo, e quem está Em Consolidação, menos quem concede. */
 function PersonSelect({ schoolId, value, onChange, ...props }: PersonSelectProps) {
   const search = useSelectSearch();
   const query = usePersonOptions({ purpose: "certification", search: search.term, schoolId, enabled: search.isMenuOpen });

@@ -1,8 +1,10 @@
 import {
   NO_ACCESS,
   accessFingerprint,
+  canCreateEvents,
   canCreateSchools,
   canSeeRoute,
+  createEventsNeedsManage,
   createSchoolsNeedsManage,
   dashboardDeniedLines,
   dashboardHeader,
@@ -57,16 +59,18 @@ const contaX = NO_ACCESS;
 const keys = (access: Access | null) => menuItems(access).map((item) => item.key);
 
 describe("menuItems (RN-22, UX-08)", () => {
-  it("Rita (Administrador) vê os 9 itens, na ordem do menu", () => {
-    expect(keys(rita)).toEqual(["dashboard", "members", "cells", "reports", "ministries", "schools", "classes", "roles", "events"]);
+  it("Rita (Administrador) vê os 11 itens, na ordem do menu", () => {
+    expect(keys(rita)).toEqual(["dashboard", "church_events", "members", "cells", "reports", "ministries", "schools", "classes", "consolidation", "roles", "events"]);
     expect(menuItems(rita).map((i) => i.label)).toEqual([
       "Dashboard",
+      "Eventos",
       "Membros",
       "Células",
       "Relatórios",
       "Ministérios",
       "Escolas",
       "Turmas",
+      "Em Consolidação",
       "Funções",
       "Auditoria",
     ]);
@@ -75,29 +79,30 @@ describe("menuItems (RN-22, UX-08)", () => {
   it.each([
     ["Líder (Samuel, Pedro)", pedro],
     ["Membro (Caio, Carla)", caio],
-  ])("%s vê Dashboard, Membros, Células, Relatórios e Ministérios", (_, access) => {
-    expect(keys(access)).toEqual(["dashboard", "members", "cells", "reports", "ministries"]);
+  ])("%s vê Dashboard, Eventos, Membros, Células, Relatórios e Ministérios", (_, access) => {
+    expect(keys(access)).toEqual(["dashboard", "church_events", "members", "cells", "reports", "ministries"]);
   });
 
   it("Gabriel, só com view_own_reports, vê só Relatórios", () => {
-    expect(keys(gabriel)).toEqual(["reports"]);
+    expect(keys(gabriel)).toEqual(["church_events", "reports"]);
   });
 
   it.each<PermissionAction>(["submit_own_cell_report", "submit_any_visible_report", "edit_cell", "view_all_reports"])(
     "uma função só com %s vê Relatórios",
     (permission) => {
-      expect(keys(persona({ permissions: [permission] }))).toEqual(["reports"]);
+      expect(keys(persona({ permissions: [permission] }))).toEqual(["church_events", "reports"]);
     },
   );
 
-  it("Hugo (sem função) e a conta X (sem cadastro) não veem nenhum item", () => {
-    expect(keys(hugo)).toEqual([]);
+  it("Hugo (sem função) vê só Eventos, e a conta X (sem cadastro), nada (EVT-01)", () => {
+    expect(keys(hugo)).toEqual(["church_events"]);
     expect(keys(contaX)).toEqual([]);
     expect(keys(null)).toEqual([]);
   });
 
   it("uma função só com view_all_church vê Membros, Células, Relatórios e Ministérios", () => {
     expect(keys(persona({ permissions: ["view_all_church"], sees_whole_church: true }))).toEqual([
+      "church_events",
       "members",
       "cells",
       "reports",
@@ -106,21 +111,23 @@ describe("menuItems (RN-22, UX-08)", () => {
   });
 
   it("Funções aparece com view_roles ou manage_roles", () => {
-    expect(keys(persona({ permissions: ["view_roles"] }))).toEqual(["roles"]);
-    expect(keys(persona({ permissions: ["manage_roles"] }))).toEqual(["roles"]);
+    expect(keys(persona({ permissions: ["view_roles"] }))).toEqual(["church_events", "roles"]);
+    expect(keys(persona({ permissions: ["manage_roles"] }))).toEqual(["church_events", "roles"]);
   });
 
   it("as permissões aposentadas não abrem nenhum item", () => {
-    expect(keys(persona({ permissions: ["view_members", "view_own_ministry_dashboard"] }))).toEqual([]);
+    expect(keys(persona({ permissions: ["view_members", "view_own_ministry_dashboard"] }))).toEqual(["church_events"]);
   });
 });
 
 describe("RN-07: sem cadastro ou sem função, nada liberado", () => {
   it.each([
-    ["conta X (sem cadastro)", contaX],
-    ["Hugo (sem função)", hugo],
-  ])("%s: nenhum item e nenhuma rota", (_, access) => {
-    expect(menuItems(access)).toEqual([]);
+    ["conta X (sem cadastro)", contaX, []],
+    ["Hugo (sem função)", hugo, ["church_events"]],
+  ])("%s: nenhuma rota além de Eventos, que é de todo logado com cadastro", (_, access, items) => {
+    expect(keys(access)).toEqual(items);
+    expect(canSeeRoute(access, "/church-events")).toBe(items.length > 0);
+    expect(canSeeRoute(access, "/church-events/e-1")).toBe(items.length > 0);
     for (const path of ["/", "/members", "/cells", "/cell-reports", "/ministries", "/roles", "/events"]) {
       expect(canSeeRoute(access, path)).toBe(false);
     }
@@ -136,7 +143,7 @@ describe("RN-22: catálogo e permissões aposentadas", () => {
 
   it("view_members e view_own_ministry_dashboard sozinhas não abrem item nem rota", () => {
     const legacy = persona({ permissions: ["view_members", "view_own_ministry_dashboard"] });
-    expect(menuItems(legacy)).toEqual([]);
+    expect(keys(legacy)).toEqual(["church_events"]);
     expect(canSeeRoute(legacy, "/members")).toBe(false);
     expect(canSeeRoute(legacy, "/")).toBe(false);
   });
@@ -307,10 +314,10 @@ describe("Escolas e Turmas (ESC.02, ESC-30)", () => {
   const teacher = persona({ permissions: [], teaches_class: true });
 
   it("ver escolas libera Escolas, gerenciar libera as duas e o professor de uma turma vê as duas sem permissão", () => {
-    expect(keys(withPermissions("view_schools"))).toEqual(["schools"]);
-    expect(keys(withPermissions("manage_schools"))).toEqual(["schools", "classes"]);
-    expect(keys(teacher)).toEqual(["schools", "classes"]);
-    expect(keys(withPermissions("create_schools"))).toEqual([]);
+    expect(keys(withPermissions("view_schools"))).toEqual(["church_events", "schools"]);
+    expect(keys(withPermissions("manage_schools"))).toEqual(["church_events", "schools", "classes"]);
+    expect(keys(teacher)).toEqual(["church_events", "schools", "classes"]);
+    expect(keys(withPermissions("create_schools"))).toEqual(["church_events"]);
   });
 
   it("a página da escola segue o item do menu; a da turma abre para quem está logado", () => {
@@ -328,5 +335,24 @@ describe("Escolas e Turmas (ESC.02, ESC-30)", () => {
     expect(createSchoolsNeedsManage(["create_schools"])).toBe(true);
     expect(createSchoolsNeedsManage(["create_schools", "manage_schools"])).toBe(false);
     expect(createSchoolsNeedsManage([])).toBe(false);
+    expect(createEventsNeedsManage(["create_events", "manage_schools"])).toBe(true);
+    expect(createEventsNeedsManage(["create_events", "manage_events"])).toBe(false);
+  });
+
+  it("Em Consolidação só para quem tem Gerenciar Consolidação, no menu e na rota (T19)", () => {
+    expect(canSeeRoute(withPermissions("manage_consolidation"), "/consolidation")).toBe(true);
+    expect(canSeeRoute(withPermissions("manage_schools", "view_all_church"), "/consolidation")).toBe(false);
+  });
+});
+
+describe("Eventos (INS.03, EVT-02, GER-02)", () => {
+  it("criar exige as duas permissões; gerenciar sozinho cuida, mas não cria", () => {
+    const both = persona({ permissions: ["create_events", "manage_events"] });
+    const manager = persona({ permissions: ["manage_events"] });
+    expect([canCreateEvents(both), canCreateEvents(manager), canCreateEvents(persona({ permissions: ["create_events"] }))]).toEqual([true, false, false]);
+  });
+
+  it("Eventos não abre a Auditoria, que continua em /events", () => {
+    expect(canSeeRoute(persona({ permissions: ["manage_events"] }), "/events")).toBe(false);
   });
 });

@@ -7,7 +7,12 @@ import { clearReturnPosition, readReturnPosition, sessionStore, writeReturnPosit
  * As listas com volta ao registro aberto e o atributo do link de cada registro (P81), que a volta
  * procura. A chave é a tela no `return-position.ts` (o mesmo armazenamento da volta do Dashboard, E2.14).
  */
-const LINK_ATTRIBUTES = { cells: "data-cell-link", schools: "data-school-link", classes: "data-class-link" } as const;
+const LINK_ATTRIBUTES = {
+  cells: "data-cell-link",
+  schools: "data-school-link",
+  classes: "data-class-link",
+  church_events: "data-church-event-link",
+} as const;
 
 export type ReturnList = keyof typeof LINK_ATTRIBUTES;
 

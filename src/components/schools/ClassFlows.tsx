@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { BlockedActionDialog, type BlockedAction } from "@/components/BlockedActionDialog";
+import { BulkCancelDialog } from "@/components/enrollment/BulkCancelDialog";
 import { ConfirmActionDialog } from "@/components/schools/ConfirmActionDialog";
 import { useSchoolAction } from "@/hooks/use-school-action";
-import { useCloseClass, useDeleteClass, useReopenClass } from "@/hooks/use-school-writes";
+import { useCancelClassRegistrations, useCloseClass, useDeleteClass, useReopenClass } from "@/hooks/use-school-writes";
 import { useToast } from "@/hooks/use-toast";
+import { REGISTRANTS_TEXTS } from "@/lib/registrants/texts";
 import { classDeletionBlock, type DeletionBlock } from "@/lib/schools/blocks";
 import type { ClassDetailRow } from "@/lib/schools/fields";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
@@ -14,20 +16,27 @@ interface ClassFlowProps {
   onCloseAutoFocus?: (event: Event) => void;
 }
 
-/** Encerrar a turma (T7): com alunos em andamento, o bloqueio leva a eles. */
+/** Encerrar a turma (T7): com alunos em andamento ou inscrições pendentes, o bloqueio leva a eles. */
 export function CloseClassFlow({
   schoolClass,
   onClose,
   onCloseAutoFocus,
   onViewInProgress,
-}: ClassFlowProps & { onViewInProgress: () => void }) {
+  onViewRegistrations,
+}: ClassFlowProps & { onViewInProgress: () => void; onViewRegistrations: () => void }) {
   const texts = SCHOOLS_TEXTS.closeClass;
   const name = schoolClass.name ?? "";
   const { toast } = useToast();
   const write = useCloseClass();
   const action = useSchoolAction(onClose);
   const inProgress = schoolClass.in_progress_count ?? 0;
-  const [blocked, setBlocked] = useState(inProgress > 0);
+  const pendingRegistrations =
+    (schoolClass.registrations_pending_payment_count ?? 0) +
+    (schoolClass.registrations_awaiting_approval_count ?? 0) +
+    (schoolClass.registrations_pending_enrollment_count ?? 0);
+  const [blocked, setBlocked] = useState<"students" | "registrations" | null>(
+    inProgress > 0 ? "students" : pendingRegistrations > 0 ? "registrations" : null,
+  );
 
   const confirm = async () => {
     action.setError(null);
@@ -37,7 +46,8 @@ export function CloseClassFlow({
         onClose();
       },
       onRefused: (refusal) => {
-        if (refusal.code === "students_in_progress") setBlocked(true);
+        if (refusal.code === "students_in_progress") setBlocked("students");
+        else if (refusal.code === "registrations_pending") setBlocked("registrations");
         else action.setError(refusal.message);
       },
     });
@@ -50,10 +60,14 @@ export function CloseClassFlow({
         onOpenChange={(open) => !open && onClose()}
         onCloseAutoFocus={onCloseAutoFocus}
         title={texts.blockedTitle(name)}
-        action={{ label: texts.viewInProgress, onClick: onViewInProgress }}
+        action={
+          blocked === "students"
+            ? { label: texts.viewInProgress, onClick: onViewInProgress }
+            : { label: REGISTRANTS_TEXTS.viewRegistrations, onClick: onViewRegistrations }
+        }
       >
-        <p>{texts.blocked}</p>
-        {inProgress > 0 && <p>{texts.remaining(inProgress)}</p>}
+        <p>{blocked === "students" ? texts.blocked : texts.registrationsPending}</p>
+        {blocked === "students" && inProgress > 0 && <p>{texts.remaining(inProgress)}</p>}
       </BlockedActionDialog>
     );
   }
@@ -104,7 +118,25 @@ export function ReopenClassFlow({ schoolClass, onClose, onCloseAutoFocus }: Clas
   );
 }
 
-/** Excluir a turma (T7, T16): encerrada, reabre antes; com aprovados, leva a eles. */
+/** Cancelar as inscrições da turma (T7, ESC-31): as pagas esperam a devolução, e os aprovados ficam. */
+export function CancelClassRegistrationsFlow({ schoolClass, onClose, onCloseAutoFocus }: ClassFlowProps) {
+  const texts = SCHOOLS_TEXTS.cancelClassRegistrations;
+  return (
+    <BulkCancelDialog
+      kind="class"
+      id={schoolClass.id ?? ""}
+      title={texts.title(schoolClass.name ?? "")}
+      confirmLabel={texts.confirm}
+      cancelLabel={texts.keep}
+      doneText={({ cancelled }) => texts.done(cancelled)}
+      write={useCancelClassRegistrations()}
+      onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
+    />
+  );
+}
+
+/** Excluir a turma (T7, T16): encerrada, reabre antes; com inscrições ou aprovados, leva a eles. */
 export function DeleteClassFlow({
   schoolClass,
   onClose,
@@ -112,7 +144,13 @@ export function DeleteClassFlow({
   onDeleted,
   onViewApproved,
   onReopen,
-}: ClassFlowProps & { onDeleted: () => void; onViewApproved: () => void; onReopen: () => void }) {
+  onViewRegistrations,
+}: ClassFlowProps & {
+  onDeleted: () => void;
+  onViewApproved: () => void;
+  onReopen: () => void;
+  onViewRegistrations: () => void;
+}) {
   const texts = SCHOOLS_TEXTS.deleteClass;
   const name = schoolClass.name ?? "";
   const { toast } = useToast();
@@ -135,6 +173,7 @@ export function DeleteClassFlow({
   if (block) {
     const resolutions: Record<string, BlockedAction> = {
       class_closed: { label: SCHOOLS_TEXTS.reopenClass.confirm, onClick: onReopen },
+      class_has_registrations: { label: REGISTRANTS_TEXTS.viewRegistrations, onClick: onViewRegistrations },
       class_has_approved: { label: texts.viewApproved, onClick: onViewApproved },
     };
     return (

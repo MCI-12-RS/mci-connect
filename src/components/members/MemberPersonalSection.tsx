@@ -38,6 +38,8 @@ interface MemberPersonalSectionProps {
   today: string;
   /** Celular, E-mail, CPF e Telefone: só para quem vê os dados sensíveis (E1.08). */
   sensitiveVisible: boolean;
+  /** Sem os dados sensíveis, o Celular e o E-mail continuam, com esta dica (a pessoa Em Consolidação, INS-22). */
+  contactHint?: string;
   /** O Cônjuge: só com "Editar Membro" (E1.08). */
   spouse: SpouseField | null;
 }
@@ -46,7 +48,7 @@ interface MemberPersonalSectionProps {
  * Dados pessoais (E2.04, T1 a T3): Nome, Sexo, Data de nascimento,
  * Identificação, Telefone, Instagram, Cônjuge e Observações, nessa ordem.
  */
-export function MemberPersonalSection({ ui, today, sensitiveVisible, spouse }: MemberPersonalSectionProps) {
+export function MemberPersonalSection({ ui, today, sensitiveVisible, contactHint, spouse }: MemberPersonalSectionProps) {
   const { register, control, watch } = useFormContext<MemberFormFields>();
   const { readOnly, warnings, onBlurCheck } = ui;
 
@@ -145,7 +147,11 @@ export function MemberPersonalSection({ ui, today, sensitiveVisible, spouse }: M
           <FieldMessages id="birth_date" {...birth} />
         </div>
 
-        {sensitiveVisible && <MemberIdentificationFieldset ui={ui} />}
+        {sensitiveVisible ? (
+          <MemberIdentificationFieldset ui={ui} />
+        ) : (
+          contactHint && <MemberIdentificationFieldset ui={ui} withoutCpf={{ hint: contactHint }} />
+        )}
 
         {sensitiveVisible && (
           <div className={FIELD_BLOCK}>

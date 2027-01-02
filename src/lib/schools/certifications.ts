@@ -1,6 +1,7 @@
 // As "Escolas do membro" (T13; ESC-24 a ESC-27 e ESC-30): o que cada pessoa vê e faz, e o formulário de
 // conceder uma certificação. Sem React.
 
+import { IN_CONSOLIDATION_LABEL } from "@/lib/consolidation/texts";
 import { formatIsoDateBr, isCompleteIsoDate } from "@/lib/dates/sao-paulo";
 import type { SelectOption } from "@/lib/selectors";
 import type { CertificationRow, MemberClassRow } from "./fields";
@@ -99,8 +100,12 @@ export function toGrantSchoolOption(
   return completed.has(id) ? { value: id, label, disabledReason: TEXTS.alreadyCertified } : { value: id, label };
 }
 
-/** A pessoa como opção: quem já concluiu a escola aparece desabilitado. */
+/** A pessoa como opção: quem está Em Consolidação, identificado (GER-07), e quem já concluiu a escola, desabilitado. */
 export function toGrantPersonOption(person: PersonOptionRow): SelectOption {
-  const option: SelectOption = { value: person.member_id, label: person.name };
+  const option: SelectOption = {
+    value: person.member_id,
+    label: person.name,
+    ...(person.in_consolidation ? { description: IN_CONSOLIDATION_LABEL } : {}),
+  };
   return person.already_certified ? { ...option, disabledReason: TEXTS.alreadyCertified } : option;
 }

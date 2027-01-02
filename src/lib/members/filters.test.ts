@@ -30,9 +30,9 @@ describe("parseMemberFilters (RN-14, AQ-1)", () => {
     expect(parsed.cleanParams).toBeNull();
   });
 
-  it("lê os 9 filtros com os nomes confirmados", () => {
+  it("lê os 10 filtros com os nomes confirmados", () => {
     const parsed = parse(
-      `leaders=${PEDRO},${ANDRE}&neighborhood=Centro&city=Canoas&status=active&leadership=pastor,with_leader&baptized=no&level=5plus,0&cell_link=none,leader&from=2026-11-22&to=2026-11-28`,
+      `leaders=${PEDRO},${ANDRE}&neighborhood=Centro&city=Canoas&status=active&leadership=pastor,with_leader&baptized=no&level=5plus,0&cell_link=none,leader&from=2026-11-22&to=2026-11-28&source=legacy_import,manual,abc`,
     );
     expect(parsed.filters).toEqual({
       leaders: [PEDRO, ANDRE],
@@ -45,6 +45,7 @@ describe("parseMemberFilters (RN-14, AQ-1)", () => {
       cellLinks: ["leader", "none"],
       from: "2026-11-22",
       to: "2026-11-28",
+      registrationSources: ["manual", "legacy_import"],
     });
     // A ordem das opções vai para a URL limpa; a Liderança mantém a ordem da escolha.
     expect(parsed.cleanParams?.get("leadership")).toBe("with_leader,pastor");
@@ -105,7 +106,7 @@ describe("countActiveFilters (P-FIL-19, UX-05)", () => {
     expect(countActiveFilters(filters)).toBe(2);
   });
 
-  it("o equivalente de Sem Liderança (RN-17) conta 2; os 9 filtros contam 9", () => {
+  it("o equivalente de Sem Liderança (RN-17) conta 2; os 10 filtros contam 10", () => {
     expect(countActiveFilters(filtersOf({ status: "active", leadership: ["no_leadership"] }))).toBe(2);
     expect(
       countActiveFilters({
@@ -119,8 +120,9 @@ describe("countActiveFilters (P-FIL-19, UX-05)", () => {
         cellLinks: ["none"],
         from: "2026-01-01",
         to: null,
+        registrationSources: ["manual"],
       }),
-    ).toBe(9);
+    ).toBe(10);
   });
 
   it("múltipla escolha com todas as opções marcadas conta (DA-8)", () => {
@@ -145,6 +147,16 @@ describe("memberFilterChips (UX-06, UXD-5)", () => {
   it("datas: 'Cadastrado a partir de dd/mm/aaaa' e 'Cadastrado até dd/mm/aaaa' (UX-10)", () => {
     const chips = memberFilterChips(filtersOf({ from: "2026-11-22", to: "2026-11-28" }), () => "");
     expect(chips.map((chip) => chip.text)).toEqual(["Cadastrado a partir de 22/11/2026", "Cadastrado até 28/11/2026"]);
+  });
+
+  it("a origem do cadastro: um chip por origem, tirada uma a uma, e o argumento da lista (T20, UX-EE-44)", () => {
+    const filters = filtersOf({ registrationSources: ["class_registration", "legacy_import"] });
+    expect(memberFilterChips(filters, () => "").map((chip) => chip.text)).toEqual([
+      "Origem do cadastro: Inscrição em turma",
+      "Origem do cadastro: Sistema antigo",
+    ]);
+    expect(removeMemberFilterChip(filters, "source:legacy_import").registrationSources).toEqual(["class_registration"]);
+    expect(toMembersListArgs(filters, "")).toEqual({ _registration_sources: ["class_registration", "legacy_import"] });
   });
 
   it("o ✕ tira só aquele valor", () => {

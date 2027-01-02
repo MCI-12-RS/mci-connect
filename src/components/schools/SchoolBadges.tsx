@@ -1,6 +1,8 @@
 import { Check, CheckCircle2, CircleDot, Clock, FileText, Lock, Minus, PauseCircle, RotateCcw, PenLine, X, XCircle, type LucideIcon } from "lucide-react";
+import { InConsolidationBadge } from "@/components/consolidation/ConsolidationBadges";
+import { DirectEnrollmentBadge } from "@/components/registration/RegistrationBadges";
 import StatusBadge, { type StatusTone } from "@/components/StatusBadge";
-import type { EnrollmentStatus } from "@/lib/schools/fields";
+import type { EnrollmentRow, EnrollmentStatus } from "@/lib/schools/fields";
 import { inflectedGender, type ShownLessonState } from "@/lib/schools/labels";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 
@@ -69,11 +71,23 @@ export function SchoolStatusBadge({ active }: { active: boolean }) {
 }
 
 /** O aluno com o cadastro inativo. */
-export function InactiveStudentBadge({ gender }: { gender: string | null }) {
+function InactiveStudentBadge({ gender }: { gender: string | null }) {
   return (
     <StatusBadge tone="muted" icon={PauseCircle}>
       {SCHOOLS_TEXTS.students.inactive[inflectedGender(gender)]}
     </StatusBadge>
+  );
+}
+
+/** Os selos do aluno (T8): a situação, o cadastro inativo, Em Consolidação e, na turma com inscrições, a matrícula direta. */
+export function StudentBadges({ student, showDirect }: { student: EnrollmentRow; showDirect: boolean }) {
+  return (
+    <>
+      <EnrollmentStatusBadge status={student.status} gender={student.member_gender} />
+      {student.member_is_active === false && <InactiveStudentBadge gender={student.member_gender} />}
+      {student.member_in_consolidation && <InConsolidationBadge />}
+      {showDirect && student.is_direct && <DirectEnrollmentBadge />}
+    </>
   );
 }
 
