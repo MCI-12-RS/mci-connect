@@ -141,3 +141,6 @@ export function registrantActions(registrant: Registrant, { kind, canChange }: {
     ...(details.refundDue ? [] : (["cancel"] as const)),
   ];
 }
+
+/** O id do nome na lista: ele recebe o foco quando a ação da pessoa some depois de resolvida. */
+export const registrantNameId = (registrantId: string): string => `registrant-name-${registrantId}`;

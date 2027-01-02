@@ -18,7 +18,6 @@ export const REGISTRANTS_TEXTS = {
   columns: {
     select: "Selecionar",
     person: "Inscrito",
-    cpf: "CPF",
     status: "Situação",
     amount: "Valor e comprovante",
     origin: "Inscrição",

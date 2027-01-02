@@ -75,6 +75,7 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
   const { toast } = useToast();
   const [source, setSource] = useState<PersonSource>("existing");
   const [person, setPerson] = useState<PickedOption | null>(null);
+  const [personError, setPersonError] = useState<string | null>(null);
   const form = usePersonForm({ mode: "other", today, idPrefix: `${formId}-person` });
   const [topMessage, setTopMessage] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -98,7 +99,9 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
     setTopMessage(null);
     setFailure(null);
     if (source === "existing" && !person) {
-      setTopMessage(TEXTS.choose);
+      setPersonError(TEXTS.choose);
+      // Depois do render: a busca já tem o erro ligado a ela, para o leitor de tela ler junto.
+      requestAnimationFrame(() => document.getElementById(searchId)?.focus());
       return;
     }
     if (source === "new" && !form.check()) return;
@@ -144,6 +147,11 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
     }
   };
 
+  const choosePerson = (chosen: PickedOption) => {
+    setPerson(chosen);
+    setPersonError(null);
+  };
+
   if (unpaidName !== null) {
     return (
       <>
@@ -177,7 +185,7 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
         busyLabel: TEXTS.busy,
         busy,
         disabled: lockedMinutes !== null,
-        errorCount: source === "new" ? form.errorCount : 0,
+        errorCount: source === "new" ? form.errorCount : Number(personError !== null),
         failure: lockedMinutes === null ? failure : REGISTRATION_TEXTS.locked(lockedMinutes),
         primaryRef,
         isDirty: () => person !== null || changed,
@@ -193,6 +201,7 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
             onValueChange={(next) => {
               setSource(next === "new" ? "new" : "existing");
               setTopMessage(null);
+              setPersonError(null);
             }}
             disabled={busy}
             className="grid gap-2 sm:grid-cols-2"
@@ -210,7 +219,7 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
           </RadioGroup>
         </fieldset>
         {source === "existing" ? (
-          <PersonSearch target={target} searchId={searchId} value={person} onChange={setPerson} disabled={busy} />
+          <PersonSearch target={target} searchId={searchId} value={person} onChange={choosePerson} disabled={busy} error={personError} />
         ) : (
           <>
             <p className="text-sm text-muted-foreground">{REGISTRATION_TEXTS.person.requiredNote}</p>

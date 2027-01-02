@@ -30,8 +30,12 @@ function isBehindOpenDialog(element: HTMLElement): boolean {
  *
  * @param searchRef o campo de busca da lista.
  * @param listData os dados da lista: a cada mudança, confere se o botão saiu da página.
+ * @param standIn o que recebe o foco antes da busca, se ainda estiver na página (o nome de quem perdeu o botão).
  */
-export function useReturnFocus(searchRef: RefObject<HTMLElement>, listData: unknown): ReturnFocus {
+export function useReturnFocus(searchRef: RefObject<HTMLElement>, listData: unknown, standIn?: () => HTMLElement | null): ReturnFocus {
+  const standInRef = useRef(standIn);
+  standInRef.current = standIn;
+  const focusFallback = useCallback(() => (standInRef.current?.() ?? searchRef.current)?.focus(), [searchRef]);
   const opener = useRef<HTMLElement | null>(null);
   // O botão que recebeu o foco de volta, enquanto a lista pode recarregar sem ele.
   const returnedTo = useRef<HTMLElement | null>(null);
@@ -52,10 +56,10 @@ export function useReturnFocus(searchRef: RefObject<HTMLElement>, listData: unkn
         target.focus();
         returnedTo.current = target;
       } else {
-        searchRef.current?.focus();
+        focusFallback();
       }
     },
-    [searchRef],
+    [focusFallback],
   );
 
   const trackFocus = useCallback((element: HTMLElement | null) => {
@@ -69,8 +73,8 @@ export function useReturnFocus(searchRef: RefObject<HTMLElement>, listData: unkn
     returnedTo.current = null;
     // O botão saiu da página com o foco: o navegador o largou no `body`.
     const active = document.activeElement;
-    if (active === null || active === document.body) searchRef.current?.focus();
-  }, [listData, searchRef]);
+    if (active === null || active === document.body) focusFallback();
+  }, [listData, focusFallback]);
 
   return { setOpener, onCloseAutoFocus, trackFocus };
 }

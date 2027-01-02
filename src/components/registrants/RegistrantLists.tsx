@@ -8,7 +8,15 @@ import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { amountLine, awaitsEnrollment, isActive, type Registrant, type RegistrantAction, type RegistrantDetails } from "@/lib/registrants/registrant";
+import {
+  amountLine,
+  awaitsEnrollment,
+  isActive,
+  registrantNameId,
+  type Registrant,
+  type RegistrantAction,
+  type RegistrantDetails,
+} from "@/lib/registrants/registrant";
 import { REGISTRANTS_TEXTS as TEXTS } from "@/lib/registrants/texts";
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 import { cn } from "@/lib/utils";
@@ -56,7 +64,11 @@ function SelectBox({ registrant, selected, onSelect }: Pick<RegistrantListProps,
 }
 
 const Name = ({ registrant }: { registrant: Registrant }) => (
-  <p className="break-words font-medium">
+  <p
+    id={registrantNameId(registrant.id)}
+    tabIndex={-1}
+    className="break-words rounded-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+  >
     {registrant.name}
     {registrant.isSelf && <span className="font-normal text-muted-foreground"> ({ROW.you})</span>}
   </p>
@@ -165,7 +177,6 @@ interface RegistrantsTableProps extends RegistrantListProps {
 /** Os inscritos em tabela, a partir de 1280 px (T17). */
 export function RegistrantsTable({ rows, refreshing, selecting, selected, onSelect, actionsOf, onAction, showDetails, showCpf }: RegistrantsTableProps) {
   const showActions = rows.some((registrant) => actionsOf(registrant).length > 0);
-  const withCpf = showDetails && showCpf;
   return (
     <Table>
       <caption className="sr-only">{TEXTS.caption}</caption>
@@ -177,7 +188,6 @@ export function RegistrantsTable({ rows, refreshing, selecting, selected, onSele
             </TableHead>
           )}
           <TableHead scope="col">{COLUMNS.person}</TableHead>
-          {withCpf && <TableHead scope="col">{COLUMNS.cpf}</TableHead>}
           <TableHead scope="col">{COLUMNS.status}</TableHead>
           {showDetails && (
             <>
@@ -205,8 +215,8 @@ export function RegistrantsTable({ rows, refreshing, selecting, selected, onSele
               )}
               <TableCell className="min-w-40">
                 <Name registrant={registrant} />
+                {showCpf && details?.cpf && <p className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">{ROW.cpf(details.cpf)}</p>}
               </TableCell>
-              {withCpf && <TableCell className="whitespace-nowrap tabular-nums">{details?.cpf ?? TEXTS.noValue}</TableCell>}
               <TableCell className="space-y-1">
                 <Badges registrant={registrant} />
                 {details && <Notes step={registrant.step} details={details} />}

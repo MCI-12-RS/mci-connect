@@ -9,7 +9,7 @@ import { RegisterPersonDialog } from "@/components/registrants/RegisterPersonDia
 import { ApproveDialog, CancelRegistrationDialog, RefuseDialog } from "@/components/registrants/RegistrantDialogs";
 import { RegistrantFilterFields } from "@/components/registrants/RegistrantFilterFields";
 import { RegistrantCards, RegistrantsTable } from "@/components/registrants/RegistrantLists";
-import { BulkActionBar } from "@/components/schools/BulkActionBar";
+import { BulkActionArea, type BulkActionBarProps } from "@/components/schools/BulkActionBar";
 import { LoadFailed, LoadingBlocks, SearchField } from "@/components/schools/SchoolScreenParts";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -32,7 +32,7 @@ import {
   writeRegistrantFilters,
   type RegistrantFilters,
 } from "@/lib/registrants/filters";
-import { awaitsEnrollment, registrantActions, type Registrant, type RegistrantAction } from "@/lib/registrants/registrant";
+import { awaitsEnrollment, registrantActions, registrantNameId, type Registrant, type RegistrantAction } from "@/lib/registrants/registrant";
 import { REGISTRANTS_TEXTS as TEXTS } from "@/lib/registrants/texts";
 import type { PickedOption } from "@/lib/registration/person-form";
 import type { RegistrationTarget } from "@/services/registration/public";
@@ -74,7 +74,11 @@ export function RegistrantsTab({ target, isManager, canChange, today, onViewAppr
 
   const searchRef = useRef<HTMLInputElement>(null);
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
-  const returnFocus = useReturnFocus(searchRef, data);
+  // Quem recebeu a ação: se o botão dela sumir e a pessoa continuar na lista, o foco vai para o nome.
+  const actedOn = useRef<string | null>(null);
+  const returnFocus = useReturnFocus(searchRef, data, () =>
+    actedOn.current ? document.getElementById(registrantNameId(actedOn.current)) : null,
+  );
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
   // --- Filtros ---
@@ -130,12 +134,17 @@ export function RegistrantsTab({ target, isManager, canChange, today, onViewAppr
     });
   const unpick = (ids: readonly string[]) => setPicked((current) => new Map([...current].filter(([rowId]) => !ids.includes(rowId))));
 
-  const open = (next: OpenDialog, opener: HTMLElement | null) => {
+  const open = (next: OpenDialog, opener: HTMLElement | null, registrantId: string | null = null) => {
     returnFocus.setOpener(opener);
+    actedOn.current = registrantId;
     setDialog(next);
   };
   const onAction = (action: RegistrantAction, registrant: Registrant, opener: HTMLElement | null) =>
-    open(action === "approve" ? { kind: "approve", registrants: new Map([[registrant.id, registrant.name]]), bulk: false } : { kind: action, registrant }, opener);
+    open(
+      action === "approve" ? { kind: "approve", registrants: new Map([[registrant.id, registrant.name]]), bulk: false } : { kind: action, registrant },
+      opener,
+      registrant.id,
+    );
   // "Ver aprovados" sai desta aba: só depois de o bloqueio fechar, senão ele ainda prenderia o foco.
   const leavingToApproved = useRef(false);
   const dialogProps = { onClose: () => setDialog(null), onCloseAutoFocus: returnFocus.onCloseAutoFocus };
@@ -210,120 +219,122 @@ export function RegistrantsTab({ target, isManager, canChange, today, onViewAppr
     );
   };
 
+  const bulkBar: BulkActionBarProps | null = showBar
+    ? {
+        label: TEXTS.bulkLabel,
+        countText: TEXTS.selected(selected.size),
+        disabled: selected.size === 0,
+        actions: [
+          {
+            label: TEXTS.approve.bulk(selected.size),
+            icon: CheckCircle2,
+            onClick: (opener) => open({ kind: "approve", registrants: selected, bulk: true }, opener),
+          },
+        ],
+        more: [],
+        moreLabel: TEXTS.bulkMore,
+      }
+    : null;
+
   return (
     <div className="space-y-4">
-      {renderSummary()}
-      <Card className="min-w-0">
-        <CardHeader className="space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <SearchField
-              id={`${id}-search`}
-              label={TEXTS.search}
-              value={list.searchInput}
-              onChange={list.setSearchInput}
-              inputRef={searchRef}
-              className="sm:w-full sm:max-w-sm"
-            />
-            <div className="flex flex-wrap gap-2">
-              <FiltersButton
-                ref={filtersButtonRef}
-                count={filterCount}
-                mode={inlineFilters ? "panel" : "sheet"}
-                expanded={filtersOpen}
-                controlsId={`${id}-filters`}
-                onClick={() => {
-                  setDraft(filters);
-                  setFiltersOpen(!filtersOpen);
-                }}
+      <BulkActionArea bar={bulkBar}>
+        {renderSummary()}
+        <Card className="min-w-0">
+          <CardHeader className="space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <SearchField
+                id={`${id}-search`}
+                label={TEXTS.search}
+                value={list.searchInput}
+                onChange={list.setSearchInput}
+                inputRef={searchRef}
+                className="sm:w-full sm:max-w-sm"
               />
-              {filtered && (
-                <Button type="button" variant="ghost" className="h-11 lg:h-10" onClick={clearAll}>
-                  {FILTER_TEXTS.clearAll}
-                </Button>
-              )}
-            </div>
-          </div>
-          {inlineFilters && (
-            <FiltersPanel id={`${id}-filters`} open={filtersOpen}>
-              <RegistrantFilterFields {...filterProps} variant="popover" value={filters} onChange={apply} cellLabel={cellLabelOf(filters.cellId)} />
-            </FiltersPanel>
-          )}
-          <FilterChips
-            chips={registrantFilterChips(filters, cellLabelOf(filters.cellId))}
-            onRemove={(key) => apply(withoutRegistrantChip(filters, key))}
-            filtersButtonRef={filtersButtonRef}
-            compact
-          />
-          <p role="status" aria-busy={refreshing} className="text-sm text-muted-foreground">
-            {data ? `${formatCount(total)} ${total === 1 ? TEXTS.count[0] : TEXTS.count[1]}` : ""}
-          </p>
-          {canApprove && (awaiting.length > 0 || showBar) && (
-            <div className="flex flex-wrap gap-2">
-              {!showTable && !selectionMode && (
-                <Button
-                  ref={selectRef}
-                  type="button"
-                  variant="outline"
-                  className="h-11 md:h-9"
+              <div className="flex flex-wrap gap-2">
+                <FiltersButton
+                  ref={filtersButtonRef}
+                  count={filterCount}
+                  mode={inlineFilters ? "panel" : "sheet"}
+                  expanded={filtersOpen}
+                  controlsId={`${id}-filters`}
                   onClick={() => {
-                    selectionFocus.current = "started";
-                    setSelectionMode(true);
+                    setDraft(filters);
+                    setFiltersOpen(!filtersOpen);
                   }}
-                >
-                  {TEXTS.select}
-                </Button>
-              )}
-              {awaiting.length > 0 && (showTable || selectionMode) && (
-                <Button type="button" variant="outline" className="h-11 md:h-9" onClick={() => pick(awaiting)}>
-                  {TEXTS.selectPage(awaiting.length)}
-                </Button>
-              )}
-              {showBar && (
-                <Button
-                  ref={cancelSelectionRef}
-                  type="button"
-                  variant="ghost"
-                  className="h-11 md:h-9"
-                  onClick={() => {
-                    selectionFocus.current = "cancelled";
-                    clearSelection();
-                  }}
-                >
-                  {TEXTS.cancelSelection}
-                </Button>
-              )}
+                />
+                {filtered && (
+                  <Button type="button" variant="ghost" className="h-11 lg:h-10" onClick={clearAll}>
+                    {FILTER_TEXTS.clearAll}
+                  </Button>
+                )}
+              </div>
             </div>
+            {inlineFilters && (
+              <FiltersPanel id={`${id}-filters`} open={filtersOpen}>
+                <RegistrantFilterFields {...filterProps} variant="popover" value={filters} onChange={apply} cellLabel={cellLabelOf(filters.cellId)} />
+              </FiltersPanel>
+            )}
+            <FilterChips
+              chips={registrantFilterChips(filters, cellLabelOf(filters.cellId))}
+              onRemove={(key) => apply(withoutRegistrantChip(filters, key))}
+              filtersButtonRef={filtersButtonRef}
+              compact
+            />
+            <p role="status" aria-busy={refreshing} className="text-sm text-muted-foreground">
+              {data ? `${formatCount(total)} ${total === 1 ? TEXTS.count[0] : TEXTS.count[1]}` : ""}
+            </p>
+            {canApprove && (awaiting.length > 0 || showBar) && (
+              <div className="flex flex-wrap gap-2">
+                {!showTable && !selectionMode && (
+                  <Button
+                    ref={selectRef}
+                    type="button"
+                    variant="outline"
+                    className="h-11 md:h-9"
+                    onClick={() => {
+                      selectionFocus.current = "started";
+                      setSelectionMode(true);
+                    }}
+                  >
+                    {TEXTS.select}
+                  </Button>
+                )}
+                {awaiting.length > 0 && (showTable || selectionMode) && (
+                  <Button type="button" variant="outline" className="h-11 md:h-9" onClick={() => pick(awaiting)}>
+                    {TEXTS.selectPage(awaiting.length)}
+                  </Button>
+                )}
+                {showBar && (
+                  <Button
+                    ref={cancelSelectionRef}
+                    type="button"
+                    variant="ghost"
+                    className="h-11 md:h-9"
+                    onClick={() => {
+                      selectionFocus.current = "cancelled";
+                      clearSelection();
+                    }}
+                  >
+                    {TEXTS.cancelSelection}
+                  </Button>
+                )}
+              </div>
+            )}
+          </CardHeader>
+          {renderRows()}
+          {data && total > 0 && (
+            <ListPagination
+              page={list.params.page}
+              pageSize={list.params.pageSize}
+              total={total}
+              itemLabel={TEXTS.count}
+              onPageChange={list.setPage}
+              onPageSizeChange={list.setPageSize}
+            />
           )}
-        </CardHeader>
-        {renderRows()}
-        {data && total > 0 && (
-          <ListPagination
-            page={list.params.page}
-            pageSize={list.params.pageSize}
-            total={total}
-            itemLabel={TEXTS.count}
-            onPageChange={list.setPage}
-            onPageSizeChange={list.setPageSize}
-          />
-        )}
-      </Card>
-
-      {showBar && (
-        <BulkActionBar
-          label={TEXTS.bulkLabel}
-          countText={TEXTS.selected(selected.size)}
-          disabled={selected.size === 0}
-          actions={[
-            {
-              label: TEXTS.approve.bulk(selected.size),
-              icon: CheckCircle2,
-              onClick: (opener) => open({ kind: "approve", registrants: selected, bulk: true }, opener),
-            },
-          ]}
-          more={[]}
-          moreLabel={TEXTS.bulkMore}
-        />
-      )}
+        </Card>
+      </BulkActionArea>
 
       <FiltersSheet
         open={filtersOpen && !inlineFilters}

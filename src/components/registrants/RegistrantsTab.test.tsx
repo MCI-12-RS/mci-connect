@@ -85,15 +85,16 @@ describe("a lista (UX-EE-04, INS-22)", () => {
     const { unmount } = renderTab();
     expect(await screen.findByText("Ocupadas 18 de 25")).toBeInTheDocument();
     await waitFor(() => expect(total()).toBe("2 inscritos"));
-    expect(screen.getByRole("columnheader", { name: "CPF" })).toBeInTheDocument();
-    expect(screen.getByText("529.982.247-25")).toBeInTheDocument();
+    // O CPF fica embaixo do nome: uma coluna a mais cortaria as outras em 1280 px.
+    expect(screen.queryByRole("columnheader", { name: "CPF" })).not.toBeInTheDocument();
+    expect(screen.getByText("CPF 529.982.247-25").closest("td")).toHaveTextContent("Ana Lima");
     expect(screen.getByText("UV-2027-000123")).toBeInTheDocument();
     expect(screen.getByText("Motivo: Falta o pré-requisito.")).toBeInTheDocument();
     unmount();
     permissions = [];
     renderTab();
     await waitFor(() => expect(total()).toBe("2 inscritos"));
-    expect(screen.queryByRole("columnheader", { name: "CPF" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^CPF/)).not.toBeInTheDocument();
   });
 
   it("os filtros da URL vão ao servidor; sem resultado, 'Limpar filtros' traz todos", async () => {
@@ -163,7 +164,8 @@ describe("aprovar, recusar e cancelar (ESC-39, INS-15, UX-EE-27, UX-EE-28)", () 
     );
     renderTab();
     fireEvent.click(await screen.findByRole("button", { name: "Selecionar 2 para aprovar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Aprovar (2)" }));
+    const approve = screen.getByRole("button", { name: "Aprovar (2)" });
+    fireEvent.click(approve);
     const dialog = await screen.findByRole("alertdialog", { name: "Aprovar 2 matrículas?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Aprovar 2" }));
     expect(await within(dialog).findByText("Bia Reis: Falta o pré-requisito.")).toBeInTheDocument();
@@ -171,10 +173,30 @@ describe("aprovar, recusar e cancelar (ESC-39, INS-15, UX-EE-27, UX-EE-28)", () 
     fireEvent.click(within(dialog).getByRole("button", { name: "Retirar 1 da seleção" }));
     expect(screen.getByRole("checkbox", { name: "Selecionar Ana Lima" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Selecionar Bia Reis" })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "Aprovar (1)" }));
+    // O rótulo muda, o botão é o mesmo: o foco volta a ele.
+    expect(screen.getByRole("button", { name: "Aprovar (1)" })).toBe(approve);
+    await waitFor(() => expect(approve).toHaveFocus());
+    fireEvent.click(approve);
     fireEvent.click(await screen.findByRole("button", { name: "Aprovar matrícula" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Matrícula aprovada." }));
     expect(rpc("registration_approve").map((call) => call.args)).toEqual([{ _ids: ["r1", "r2"] }, { _ids: ["r1"] }]);
+  });
+
+  it.each([
+    ["a pessoa continua na lista: o foco vai ao nome dela", [{ ...ANA, enrollment_step: "enrolled" as const, enrollment_id: "e1" }], () => screen.getByText("Ana Lima")],
+    ["a pessoa sai da lista: o foco vai à busca", [BIA], () => screen.getByRole("searchbox", { name: "Buscar inscrito" })],
+  ])("aprovada pelo cartão, %s", async (_, after: ManagerRow[], target) => {
+    setWidth(360);
+    respondToRpc("registrations_list", { data: [ANA] }, { data: after });
+    respondToRpc("registrations_list_count", { data: 1 }, { data: 1 });
+    respondToRpc("registration_target_summary", { data: SUMMARY }, { data: SUMMARY });
+    respondToRpc("registration_approve", { data: 1 });
+    renderTab();
+    const button = await screen.findByRole("button", { name: "Aprovar matrícula de Ana Lima" });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button", { name: "Aprovar matrícula" }));
+    await waitFor(() => expect(target()).toHaveFocus());
   });
 
   it("recusar exige o motivo, com o foco no campo", async () => {
@@ -253,8 +275,13 @@ describe("inscrever pessoa (INS-28, UX-EE-47)", () => {
     expect(await within(dialog).findByRole("radio", { name: /Eva Sol/ })).toBeDisabled();
     expect(within(dialog).getByRole("radio", { name: /Eva Sol/ })).toHaveAccessibleDescription("Já tem uma inscrição.");
     fireEvent.click(within(dialog).getByRole("button", { name: "Inscrever" }));
-    expect(await within(dialog).findByText("Escolha a pessoa.")).toBeInTheDocument();
+    const search = within(dialog).getByLabelText("Buscar pessoa pelo nome");
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(search).toBeInvalid();
+    expect(search).toHaveAccessibleDescription("Escolha a pessoa.");
     fireEvent.click(within(dialog).getByRole("radio", { name: "Davi Luz" }));
+    expect(within(dialog).queryByText("Escolha a pessoa.")).not.toBeInTheDocument();
+    expect(search).toBeValid();
     fireEvent.click(within(dialog).getByRole("button", { name: "Inscrever" }));
     await waitFor(() => expect(rpc("registration_submit")[0]?.args).toMatchObject({ _kind: "class", _channel: "staff", _member_id: "m1" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Inscrição feita. A matrícula aguarda aprovação." }));

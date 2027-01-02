@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ClipboardList, Clock, UserMinus, UserPlus, XCircle } from "lucide-react";
 import type { RowAction } from "@/components/RowActionsMenu";
-import { BulkActionBar } from "@/components/schools/BulkActionBar";
+import { BulkActionArea, type BulkActionBarProps } from "@/components/schools/BulkActionBar";
 import { BulkStatusDialog } from "@/components/schools/BulkStatusDialog";
 import { EnrollDialog } from "@/components/schools/EnrollDialog";
 import { RemoveStudentFlow } from "@/components/schools/RemoveStudentFlow";
@@ -147,6 +147,19 @@ export function StudentsTab({
   );
   const List = showTable ? StudentsTable : StudentCards;
   const showBar = canChange && (selectionMode || selected.size > 0);
+  const bulkBar: BulkActionBarProps | null = showBar
+    ? {
+        label: TEXTS.bulkLabel,
+        countText: TEXTS.selected(selected.size),
+        disabled: selected.size === 0,
+        actions: [
+          { label: TEXTS.approve(toApprove), icon: CheckCircle2, disabled: toApprove === 0, onClick: startBulk("approved") },
+          { label: TEXTS.fail(toFail), icon: XCircle, variant: "outline", disabled: toFail === 0, onClick: startBulk("failed") },
+        ],
+        more: toProgress > 0 ? [{ label: TEXTS.backToProgress(toProgress), icon: Clock, onSelect: startBulk("in_progress") }] : [],
+        moreLabel: TEXTS.bulkMore,
+      }
+    : null;
 
   return (
     <div className="space-y-4">
@@ -156,7 +169,7 @@ export function StudentsTab({
           {enrollButton}
         </div>
       ) : (
-        <>
+        <BulkActionArea bar={bulkBar}>
           {canChange && allStatusesDefined(students) && (
             <Alert role="note">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -265,20 +278,7 @@ export function StudentsTab({
               {TEXTS.showMore(Math.min(STUDENT_BLOCK_SIZE, shown.length - visible))}
             </Button>
           )}
-          {showBar && (
-            <BulkActionBar
-              label={TEXTS.bulkLabel}
-              countText={TEXTS.selected(selected.size)}
-              disabled={selected.size === 0}
-              actions={[
-                { label: TEXTS.approve(toApprove), icon: CheckCircle2, disabled: toApprove === 0, onClick: startBulk("approved") },
-                { label: TEXTS.fail(toFail), icon: XCircle, variant: "outline", disabled: toFail === 0, onClick: startBulk("failed") },
-              ]}
-              more={toProgress > 0 ? [{ label: TEXTS.backToProgress(toProgress), icon: Clock, onSelect: startBulk("in_progress") }] : []}
-              moreLabel={TEXTS.bulkMore}
-            />
-          )}
-        </>
+        </BulkActionArea>
       )}
 
       {enrolling && <EnrollDialog classId={classId} isPaid={schoolClass.is_paid === true} onClose={() => setEnrolling(false)} onCloseAutoFocus={focus.onCloseAutoFocus} />}

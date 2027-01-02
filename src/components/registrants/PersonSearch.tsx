@@ -19,10 +19,12 @@ interface PersonSearchProps {
   value: PickedOption | null;
   onChange: (person: PickedOption) => void;
   disabled: boolean;
+  /** Ninguém foi escolhido ao enviar (P22). */
+  error: string | null;
 }
 
 /** O seletor de uma pessoa já cadastrada (P5): a busca é no servidor, e quem não pode vem com o motivo. */
-export function PersonSearch({ target, searchId, value, onChange, disabled }: PersonSearchProps) {
+export function PersonSearch({ target, searchId, value, onChange, disabled, error }: PersonSearchProps) {
   const id = useId();
   const [search, setSearch] = useState("");
   const term = useDebouncedValue(search.trim(), SEARCH_DELAY_MS);
@@ -97,7 +99,7 @@ export function PersonSearch({ target, searchId, value, onChange, disabled }: Pe
 
   return (
     <div className="space-y-3">
-      <SearchField id={searchId} label={TEXTS.search} value={search} onChange={setSearch} />
+      <SearchField id={searchId} label={TEXTS.search} value={search} onChange={setSearch} error={error} />
       {/* A busca pode tirar a pessoa escolhida da lista: ela continua dita aqui. */}
       <p role="status" className="break-words text-sm font-medium empty:hidden">
         {value && TEXTS.chosen(value.label)}
