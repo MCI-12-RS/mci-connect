@@ -88,6 +88,9 @@ describe("escolhas e recusas", () => {
     expect(droppedChoiceText(person({ guest: true }))).toBe("O ministério escolhido não será enviado.");
     expect(droppedChoiceText(person())).toBeNull();
   });
+  it("a falta da autorização, recusada pelo banco, volta à caixa dela", () => {
+    expect(refusedPersonFields(["consent"])).toEqual(["authorized"]);
+  });
   it("celular e e-mail repetidos: cada um no seu campo (INS-26)", () => {
     const refusal = { code: "value_in_use", message: "Este celular já está em uso em outro cadastro. Informe outro ou procure a secretaria da igreja." };
     expect(refusedPersonFields(["mobile_whatsapp", "email", "desconhecido"])).toEqual(["mobile_whatsapp", "email"]);

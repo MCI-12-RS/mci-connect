@@ -21,6 +21,8 @@ export interface RegistrationSubmitRequest {
   consentVersion?: string;
 }
 
+const REREAD_AFTER: readonly RegistrationOutcome<unknown>["kind"][] = ["ok", "refused", "try_again"];
+
 async function submit({ registrationId, target, channel, memberId, person, consentVersion }: RegistrationSubmitRequest): Promise<RegistrationOutcome<RegistrationSituation>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REGISTRATION_TIMEOUT_MS);
@@ -48,13 +50,16 @@ async function submit({ registrationId, target, channel, memberId, person, conse
 
 /**
  * A inscrição com login (`registration_submit`): a própria, a de outra pessoa ou a feita pelo gestor ou
- * professor. Não lança nas recusas: resolve com a resposta classificada.
+ * professor. Não lança nas recusas: resolve com a resposta classificada. Relê o que as telas mostram também
+ * na recusa (as vagas podem ter acabado) e sem resposta (a inscrição pode ter sido gravada).
  */
 export function useRegistrationSubmit() {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
     mutationFn: submit,
-    onSuccess: (outcome) => (outcome.kind === "ok" ? void refreshAfterRegistrationWrite(queryClient) : undefined),
+    onSettled: (outcome) => {
+      if (!outcome || REREAD_AFTER.includes(outcome.kind)) void refreshAfterRegistrationWrite(queryClient);
+    },
   });
 }

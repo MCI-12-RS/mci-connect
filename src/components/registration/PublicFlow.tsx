@@ -8,7 +8,7 @@ import { useTurnstile } from "@/hooks/use-turnstile";
 import { loginPathWithNext } from "@/lib/auth/next-path";
 import { normalizeDigits } from "@/lib/members/identifiers";
 import { clearCredential, readCredential, saveCredential } from "@/lib/registration/credential";
-import { closedText } from "@/lib/registration/labels";
+import { closedText, isActiveRegistration } from "@/lib/registration/labels";
 import type { RegistrationFailure } from "@/lib/registration/outcome";
 import { registrationPath, type RegistrationStep } from "@/lib/registration/paths";
 import { EMPTY_PERSON, reviewRows } from "@/lib/registration/person-form";
@@ -46,14 +46,14 @@ interface PublicFlowProps {
   onBack: () => void;
   /** "Consultar inscrição" com login: sem "Entrar com a minha conta". */
   signedIn: boolean;
-  /** Relê a página: as vagas e a situação mudaram. */
-  onRegistered: () => void;
+  /** Relê a página: as vagas e a situação podem ter mudado. */
+  onSubmitted: () => void;
 }
 
 const identityKey = ({ cpf, birthDate }: Identity) => `${normalizeDigits(cpf) ?? ""}:${birthDate}`;
 
 /** A inscrição sem login (T14, INS-25) e "Consultar inscrição". */
-export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }: PublicFlowProps) {
+export function PublicFlow({ page, step, goTo, onBack, signedIn, onSubmitted }: PublicFlowProps) {
   const target: RegistrationTarget = { kind: page.kind, id: page.id };
   const turnstile = useTurnstile();
   const { lockedMinutes, lock } = useLockout();
@@ -164,6 +164,30 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
     } finally {
       setBusy(false);
     }
+  };
+
+  const latestSession = useRef(session);
+  latestSession.current = session;
+  useEffect(
+    () => () => {
+      latestSession.current = null;
+    },
+    [],
+  );
+  /** Depois de uma recusa ou sem resposta: as vagas mudaram, ou a inscrição existe e a tela ainda não sabe. */
+  const rereadSituation = (sentId: string, typedName: string | null) => {
+    onSubmitted();
+    const credential = session?.credential;
+    if (!credential) return;
+    void fetchPublicStatus(target, credential).then((outcome) => {
+      const current = latestSession.current;
+      if (outcome.kind !== "ok" || !outcome.data.registration || current?.credential !== credential || current.registration) return;
+      const { firstName, registration } = outcome.data;
+      // A inscrição antiga, de quem está fazendo uma nova, não toma o lugar do que está aberto.
+      if (registration.id !== sentId && !isActiveRegistration(registration)) return;
+      setSession({ ...current, firstName, registration, justCreated: registration.id === sentId, typedName });
+      goTo("done", { replace: true });
+    });
   };
 
   const challengeSlot = <div ref={turnstile.containerRef} className="flex justify-center empty:hidden" />;
@@ -291,10 +315,11 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
             setNotice(TEXTS.failure.expired);
             goTo("identify");
           }}
+          onUncertain={rereadSituation}
           onDone={(result) => {
             setSession({ ...session, ...result, justCreated: true });
             goTo("done", { replace: true });
-            onRegistered();
+            onSubmitted();
           }}
         />
       )}
@@ -346,6 +371,8 @@ interface PublicPersonStepsProps {
   /** Ninguém se inscreve agora. */
   closed: string | null;
   onExpired: () => void;
+  /** O envio foi recusado ou ficou sem resposta: relê a página e a situação. */
+  onUncertain: (sentId: string, typedName: string | null) => void;
   onDone: (result: { firstName: string | null; registration: RegistrationSituation; typedName: string | null }) => void;
 }
 
@@ -361,7 +388,10 @@ function PublicPersonSteps(props: PublicPersonStepsProps) {
     today: page.today,
     initial: { ...EMPTY_PERSON, cpf: identity.cpf, birth_date: identity.birthDate },
   });
-  const reason = session.blocked?.message ?? closed;
+  // A releitura depois de uma recusa não tira da tela o passo já aberto, nem o que foi digitado nele.
+  const entered = useRef(false);
+  if (!closed) entered.current = true;
+  const reason = session.blocked?.message ?? (entered.current ? null : closed);
 
   // A falha é daquele envio: some ao sair da Revisão.
   useEffect(() => setFailure(null), [step]);
@@ -378,10 +408,12 @@ function PublicPersonSteps(props: PublicPersonStepsProps) {
     try {
       const challengeToken = await props.getChallenge();
       if (!challengeToken) return setFailure(TEXTS.failure.challenge);
+      const sentId = registrationId.current;
+      const typedName = session.known ? null : form.values.name.trim();
       const outcome = await submitPublic(
         { kind: page.kind, id: page.id },
         {
-          registrationId: registrationId.current,
+          registrationId: sentId,
           person: session.known ? null : form.payload(),
           consentVersion: PUBLIC_CONSENT_VERSION,
           challengeToken,
@@ -390,7 +422,7 @@ function PublicPersonSteps(props: PublicPersonStepsProps) {
       );
       switch (outcome.kind) {
         case "ok":
-          return props.onDone({ ...outcome.data, typedName: session.known ? null : form.values.name.trim() });
+          return props.onDone({ ...outcome.data, typedName });
         case "locked":
           return props.lock(outcome.minutes);
         case "session_expired":
@@ -398,15 +430,21 @@ function PublicPersonSteps(props: PublicPersonStepsProps) {
         case "refused":
           // Data diferente, cadastro sem data e CPF de excluído: a mesma tela para os três (INS-25).
           if (outcome.code === "not_confirmed") return setRefused(true);
-          if (outcome.code === "attempt_already_used") registrationId.current = crypto.randomUUID();
-          if (!session.known && form.showRefusal(outcome)) return goTo("person");
+          props.onUncertain(sentId, typedName);
+          if (outcome.code === "attempt_already_used") {
+            registrationId.current = crypto.randomUUID();
+            return setFailure(TEXTS.failure.attemptUsed);
+          }
+          // O aceite fica na Revisão, e não em "Seus dados".
+          if (!session.known && !outcome.fields.includes("consent") && form.showRefusal(outcome)) return goTo("person");
           return setFailure(outcome.message);
         case "challenge_failed":
           return setFailure(TEXTS.failure.challenge);
         case "not_found":
           return setFailure(TEXTS.page.notFound);
         default:
-          return setFailure(TEXTS.failure.save);
+          props.onUncertain(sentId, typedName);
+          return setFailure(TEXTS.failure.unconfirmed);
       }
     } finally {
       setBusy(false);

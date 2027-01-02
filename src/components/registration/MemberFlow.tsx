@@ -10,7 +10,7 @@ import { useRegistrationReceipt } from "@/hooks/use-my-registrations";
 import { usePersonForm } from "@/hooks/use-person-form";
 import { useRegistrationSubmit } from "@/hooks/use-registration-submit";
 import { ownDataMode } from "@/lib/access/access";
-import { closedText, selfProblem } from "@/lib/registration/labels";
+import { closedText, isActiveRegistration, selfProblem } from "@/lib/registration/labels";
 import { ownPersonValues } from "@/lib/registration/own-data";
 import type { RegistrationAudience, RegistrationStep } from "@/lib/registration/paths";
 import { reviewRows, type PersonPayload } from "@/lib/registration/person-form";
@@ -58,6 +58,10 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
 
   const closed = closedText(page);
   const meProblem = memberId && page.self ? selfProblem(page.self, canEdit) : TEXTS.own.incomplete;
+  // A releitura depois de uma recusa não tira da tela o passo já aberto, nem o que foi digitado nele.
+  const entered = useRef({ any: false, me: false });
+  if (!closed) entered.current.any = true;
+  if (!meProblem) entered.current.me = true;
   const shownFailure = lockedMinutes === null ? failure : TEXTS.locked(lockedMinutes);
 
   const shown = result?.who === who ? result : null;
@@ -70,6 +74,18 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
   useEffect(() => {
     if (nothingDone) goTo(null, { replace: true });
   }, [nothingDone, goTo]);
+
+  // A própria inscrição que já existe vem antes do formulário (INS-27): inclusive a deste envio, se ele ficou
+  // sem resposta e foi gravado, e ao voltar depois de concluir.
+  const recorded = who === "me" && (step === "data" || step === "review") && isActiveRegistration(registration) ? registration : null;
+  useEffect(() => {
+    if (!recorded) return;
+    if (recorded.id === registrationIds.current.me) {
+      registrationIds.current.me = crypto.randomUUID();
+      setResult({ who: "me", registration: recorded, personName: null });
+    }
+    goTo("done", { replace: true });
+  }, [recorded, goTo]);
 
   // A falha é daquele envio: some ao sair da Revisão ou trocar a pessoa.
   useEffect(() => setFailure(null), [step, who]);
@@ -92,14 +108,17 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
       case "locked":
         return lock(outcome.minutes);
       case "refused":
-        if (outcome.code === "attempt_already_used") registrationIds.current[who] = crypto.randomUUID();
+        if (outcome.code === "attempt_already_used") {
+          registrationIds.current[who] = crypto.randomUUID();
+          return setFailure(TEXTS.failure.attemptUsed);
+        }
         return onRefused(outcome) ? undefined : setFailure(outcome.message);
       case "gate":
         return;
       case "not_found":
         return setFailure(TEXTS.page.notFound);
       default:
-        return setFailure(TEXTS.failure.save);
+        return setFailure(TEXTS.failure.unconfirmed);
     }
   };
 
@@ -132,7 +151,7 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
     );
   }
 
-  if (closed) return <MessageStep title={TEXTS.blockedTitle} message={closed} onBack={onBack} />;
+  if (closed && !entered.current.any) return <MessageStep title={TEXTS.blockedTitle} message={closed} onBack={onBack} />;
 
   const shared = { page, step, goTo, onBack, busy: submit.isPending, failure: shownFailure, locked: lockedMinutes !== null, send };
   return (
@@ -144,7 +163,7 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
       )}
       {who === "me" &&
         step !== "who" &&
-        (meProblem || !memberId ? (
+        ((meProblem && !entered.current.me) || !memberId ? (
           <MessageStep title={TEXTS.blockedTitle} message={meProblem ?? TEXTS.own.incomplete} onBack={onBack}>
             <Button type="button" className="h-11 w-full" onClick={() => goTo("data", { who: "other", replace: true })}>
               {TEXTS.page.registerOther}
