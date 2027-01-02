@@ -1,11 +1,9 @@
-import { forwardRef, type ClipboardEvent } from "react";
-import { Input } from "@/components/ui/input";
+import { forwardRef } from "react";
 import { Label } from "@/components/ui/label";
+import { CurrencyInput } from "@/components/form/CurrencyInput";
 import { FieldError, FieldHint } from "@/components/members/FormFieldParts";
 import { describedBy } from "@/lib/a11y";
-import { maskTypedOffering, readPastedOffering } from "@/lib/cell-reports/offering";
 import { OFFERING_TEXTS, REPORT_FORM_TEXTS } from "@/lib/cell-reports/texts";
-import { cn } from "@/lib/utils";
 
 interface OfferingInputProps {
   value: string;
@@ -20,11 +18,6 @@ interface OfferingInputProps {
  * não é zero.
  */
 export const OfferingInput = forwardRef<HTMLInputElement, OfferingInputProps>(({ value, onChange, error, disabled }, ref) => {
-  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const read = readPastedOffering(event.clipboardData.getData("text"));
-    event.preventDefault();
-    if (read !== null) onChange(read);
-  };
   return (
     <div className="min-w-0 space-y-2 md:w-1/2">
       <Label htmlFor="report-offering">
@@ -32,31 +25,19 @@ export const OfferingInput = forwardRef<HTMLInputElement, OfferingInputProps>(({
         {REPORT_FORM_TEXTS.required}
       </Label>
       <FieldHint id="report-offering-hint">{OFFERING_TEXTS.hint}</FieldHint>
-      <div className="relative">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-        >
-          {OFFERING_TEXTS.currency}
-        </span>
-        <Input
-          id="report-offering"
-          ref={ref}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          enterKeyHint="next"
-          placeholder={OFFERING_TEXTS.placeholder}
-          value={value}
-          onChange={(event) => onChange(maskTypedOffering(event.target.value))}
-          onPaste={onPaste}
-          required
-          disabled={disabled}
-          className={cn("pl-10", error && "border-destructive")}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(error && "report-offering-error", "report-offering-hint")}
-        />
-      </div>
+      <CurrencyInput
+        id="report-offering"
+        ref={ref}
+        enterKeyHint="next"
+        placeholder={OFFERING_TEXTS.placeholder}
+        value={value}
+        onValueChange={onChange}
+        required
+        disabled={disabled}
+        className={error && "border-destructive"}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(error && "report-offering-error", "report-offering-hint")}
+      />
       {error && <FieldError id="report-offering-error">{error}</FieldError>}
     </div>
   );

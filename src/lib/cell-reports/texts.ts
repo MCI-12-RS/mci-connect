@@ -149,7 +149,6 @@ export const OFFERING_TEXTS = {
   label: "Oferta",
   hint: "Se não houve oferta, informe 0,00.",
   placeholder: "0,00",
-  currency: "R$",
 } as const;
 
 export const OBSERVATIONS_TEXTS = { label: "Observações" } as const;
