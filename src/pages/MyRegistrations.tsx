@@ -1,24 +1,24 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import ListPagination from "@/components/ListPagination";
 import { SingleChoiceFilter } from "@/components/filters/SingleChoiceFilter";
 import { MyRegistrationCards, MyRegistrationsTable } from "@/components/registration/MyRegistrationList";
+import { PendingPaymentNotice } from "@/components/registration/PendingPaymentNotice";
 import { ReceiptSheet } from "@/components/registration/ReceiptSheet";
 import { LoadFailed, LoadingBlocks } from "@/components/schools/SchoolScreenParts";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
 import { useClampPage, useListSearchParams } from "@/hooks/use-list-search-params";
 import { useMinWidth, WIDE_TABLE_MIN_WIDTH } from "@/hooks/use-min-width";
-import { useHasPendingPayment, useMyRegistrations } from "@/hooks/use-my-registrations";
+import { useMyRegistrations } from "@/hooks/use-my-registrations";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useUrlState } from "@/hooks/use-url-state";
 import { FILTER_TEXTS } from "@/lib/filters/texts";
 import { formatCount } from "@/lib/format";
-import { CHURCH_EVENTS_PATH, readStatusFilter, REGISTRATION_STATUS_OPTIONS, writeStatusFilter } from "@/lib/registration/paths";
+import { EVENTS_PATH } from "@/lib/events/event";
+import { readStatusFilter, REGISTRATION_STATUS_OPTIONS, writeStatusFilter } from "@/lib/registration/paths";
 import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
 
 const TEXTS = REGISTRATION_TEXTS.mine;
@@ -31,7 +31,6 @@ const MyRegistrations = () => {
   const query = useMyRegistrations(list.params, status);
   const { data, isPending, isPlaceholderData, isRefetching } = query;
   useClampPage(list, { data, isPlaceholderData });
-  const { data: hasPending } = useHasPendingPayment();
   const showTable = useMinWidth(WIDE_TABLE_MIN_WIDTH);
   const headingRef = useHeadingFocus("my-registrations");
   const returnFocus = useReturnFocus(headingRef, data);
@@ -84,7 +83,7 @@ const MyRegistrations = () => {
           </Button>
         ) : (
           <Button asChild variant="outline" className="h-11">
-            <Link to={CHURCH_EVENTS_PATH}>{TEXTS.viewEvents}</Link>
+            <Link to={EVENTS_PATH}>{TEXTS.viewEvents}</Link>
           </Button>
         )}
       </div>
@@ -98,12 +97,7 @@ const MyRegistrations = () => {
           <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold outline-none md:text-3xl">{TEXTS.title}</h1>
           <p className="text-sm text-muted-foreground">{TEXTS.subtitle}</p>
         </div>
-        {hasPending && (
-          <Alert>
-            <Clock className="h-4 w-4" aria-hidden="true" />
-            <AlertDescription>{TEXTS.awaitingPayment}</AlertDescription>
-          </Alert>
-        )}
+        <PendingPaymentNotice />
         <Card className="min-w-0">
           <CardHeader className="space-y-3">
             <div ref={filterRef} className="sm:w-56 [&_button]:h-11 lg:[&_button]:h-10">

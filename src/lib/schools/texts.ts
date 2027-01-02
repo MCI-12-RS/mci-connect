@@ -1,6 +1,7 @@
 // Todos os textos das telas de Escolas e Turmas (ESC.02, T1 a T10 e T13). Sem React.
 
 import { formatCount, formatList } from "@/lib/format";
+import { REGISTRANTS_TEXTS } from "@/lib/registrants/texts";
 
 const plural = (count: number, one: string, many: string): string => `${formatCount(count)} ${count === 1 ? one : many}`;
 
@@ -245,7 +246,7 @@ export const SCHOOLS_TEXTS = {
     backToHome: "Ir para o início",
     what: "a turma",
     notFound: "Turma não encontrada ou você não tem acesso.",
-    tabs: { class: "Turma", students: "Alunos", attendance: "Chamada" },
+    tabs: { class: "Turma", registrations: REGISTRANTS_TEXTS.tab, students: "Alunos", attendance: "Chamada" },
     tabsLabel: "Partes da turma",
     edit: "Editar",
     duplicate: "Duplicar",
@@ -349,7 +350,6 @@ export const SCHOOLS_TEXTS = {
     showMore: (count: number) => `Mostrar mais ${formatCount(count)}`,
     reason: (reason: string) => `Motivo: ${reason}`,
     inactive: { M: "Inativo", F: "Inativa", unknown: "Inativo(a)" },
-    direct: "Matrícula direta",
     selfNote: "Outro gestor define a sua situação.",
     allDefined: "Todos os alunos têm situação definida.",
     select: "Selecionar",

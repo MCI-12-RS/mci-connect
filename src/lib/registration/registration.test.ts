@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { classPage, CREDENTIAL, details, eventPage, pageJson, receipt, situation, TARGET_ID } from "@/test/registration-fixtures";
+import { priceLine } from "@/lib/enrollment/price";
 import { clearCredential, readCredential, saveCredential } from "./credential";
-import { audienceLines, cellOptionLabel, closedText, eventPeriod, payUntilText, priceLine, receiptLines, seatsLine, selfAction, selfProblem, targetPeriod, whereAndWhen } from "./labels";
+import { audienceLines, cellOptionLabel, closedText, payUntilText, receiptLines, seatsLine, selfAction, selfProblem, targetPeriod, whereAndWhen } from "./labels";
 import { failureFromError, readPublicResponse, readSubmitResult } from "./outcome";
 import { previousStep, readRegistrationLocation, registrationPath } from "./paths";
 import { parseCells, parseReceipt, parseRegistrationPage, parseSituation } from "./types";
@@ -70,9 +71,6 @@ describe("os textos da turma e do evento", () => {
     expect(audienceLines(details({ gender: "M", min_age: 18, max_age: 30, accepts_guests: false }))).toEqual(["Só homens · 18 a 30 anos", "Só para membros da igreja"]);
     expect(seatsLine(details({ seats_left: 1 }), "2027-01-02")).toBe("1 vaga · inscrições até 09/03");
     expect(seatsLine(details({ seats_left: null }), "2027-01-02")).toBe("Inscrições até 09/03");
-    expect(eventPeriod("2027-03-10T22:00:00Z", null)).toBe("10/03/2027 19:00");
-    expect(eventPeriod("2027-03-10T22:00:00Z", "2027-03-11T01:00:00Z")).toBe("10/03/2027, 19:00 a 22:00");
-    expect(eventPeriod("2027-03-12T22:00:00Z", "2027-03-14T15:00:00Z")).toBe("12/03/2027 19:00 a 14/03/2027 12:00");
     const classDetails = classPage().details ?? details();
     expect(targetPeriod(classDetails, "class")).toBe("15/05 a 30/07/2027");
     expect(whereAndWhen(classDetails)).toBe("Quarta, 20:00 · Sala 3");

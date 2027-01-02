@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { registrationUrl } from "@/lib/enrollment/links";
+import { registrationUrl } from "@/lib/registration/paths";
 import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
 import type { RegistrationKind } from "@/lib/registrations/price-rule";
 

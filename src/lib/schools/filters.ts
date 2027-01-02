@@ -2,6 +2,7 @@
 
 import type { FilterChip } from "@/lib/filters/chips";
 import { isUuid, oneOf, setParam } from "@/lib/filters/url";
+import { clearRegistrantParams, REGISTRATIONS_TAB } from "@/lib/registrants/filters";
 import { SCHOOLS_TEXTS as TEXTS } from "./texts";
 import type { EnrollmentStatus } from "./fields";
 
@@ -82,14 +83,17 @@ export function classFilterChips(filters: ClassFilters, schoolName: string): Fil
 
 // --- Turma: abas e filtro de Alunos ---
 
-export type ClassTab = "class" | "students" | "attendance";
+export type ClassTab = "class" | typeof REGISTRATIONS_TAB | "students" | "attendance";
 
-const isClassTab = oneOf<ClassTab>(["class", "students", "attendance"]);
+const isClassTab = oneOf<ClassTab>(["class", REGISTRATIONS_TAB, "students", "attendance"]);
 
-/** A aba da URL ou a padrão do papel: Alunos para o gestor e Chamada para o professor (T7). */
-export function readClassTab(params: URLSearchParams, role: "manager" | "teacher"): ClassTab {
+/**
+ * A aba da URL ou a padrão do papel: Alunos para o gestor e Chamada para o professor (T7). Inscritos só
+ * existe na turma que tem inscrição.
+ */
+export function readClassTab(params: URLSearchParams, role: "manager" | "teacher", hasRegistrations = false): ClassTab {
   const raw = params.get("tab") ?? "";
-  if (isClassTab(raw)) return raw;
+  if (isClassTab(raw) && (raw !== REGISTRATIONS_TAB || hasRegistrations)) return raw;
   return role === "manager" ? "students" : "attendance";
 }
 
@@ -126,9 +130,9 @@ export function readStudentFilter(params: URLSearchParams): StudentFilter {
   return isStudentFilter(raw) ? raw : "all";
 }
 
-/** Muda a aba e tira o que é das outras (a aula, a grade e a situação dos alunos). */
+/** Muda a aba e tira o que é das outras (a aula, a grade, a situação dos alunos e os filtros de Inscritos). */
 export function writeClassTab(params: URLSearchParams, tab: ClassTab, extra: { lesson?: number; status?: StudentFilter } = {}): URLSearchParams {
-  const next = new URLSearchParams(params);
+  const next = clearRegistrantParams(params);
   next.set("tab", tab);
   setParam(next, "lesson", extra.lesson ? String(extra.lesson) : null);
   setParam(next, "view", null);

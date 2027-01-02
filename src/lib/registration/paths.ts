@@ -17,8 +17,6 @@ export type RegistrationStep = (typeof REGISTRATION_STEPS)[number];
 export type RegistrationAudience = "me" | "other";
 
 export const MY_REGISTRATIONS_PATH = "/my-registrations";
-/** Eventos (T11), para onde "Minhas inscrições" vazia leva. */
-export const CHURCH_EVENTS_PATH = "/church-events";
 
 export interface RegistrationLocation {
   step?: RegistrationStep | null;
@@ -37,6 +35,9 @@ export function registrationSearch({ step, who }: RegistrationLocation): string 
 export function registrationPath(kind: RegistrationKind, id: string, location: RegistrationLocation = {}): string {
   return `/register/${kind}/${id}${registrationSearch(location)}`;
 }
+
+/** O endereço inteiro da página, para copiar e enviar. */
+export const registrationUrl = (kind: RegistrationKind, id: string, origin: string): string => `${origin}${registrationPath(kind, id)}`;
 
 /** O passo e o "para quem" da URL; valores desconhecidos não valem. */
 export function readRegistrationLocation(params: URLSearchParams): { step: RegistrationStep | null; who: RegistrationAudience | null } {
@@ -62,10 +63,10 @@ export function previousStep(step: RegistrationStep, signedIn: boolean): Registr
 
 // --- O filtro de Minhas inscrições (T16) ---
 
-const STATUSES: readonly RegistrationStatus[] = ["pending_payment", "confirmed", "expired", "cancelled"];
-const isStatus = oneOf<RegistrationStatus>(STATUSES);
+export const REGISTRATION_STATUSES: readonly RegistrationStatus[] = ["pending_payment", "confirmed", "expired", "cancelled"];
+const isStatus = oneOf<RegistrationStatus>(REGISTRATION_STATUSES);
 
-export const REGISTRATION_STATUS_OPTIONS: readonly { value: RegistrationStatus; label: string }[] = STATUSES.map((value) => ({
+export const REGISTRATION_STATUS_OPTIONS: readonly { value: RegistrationStatus; label: string }[] = REGISTRATION_STATUSES.map((value) => ({
   value,
   label: REGISTRATION_TEXTS.badges[value],
 }));

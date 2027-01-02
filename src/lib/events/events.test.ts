@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { eventPeriod, eventState, readEventConfig, readEventPage, type EventListRow } from "./event";
+import { parseRegistrationPage } from "@/lib/registration/types";
+import { eventState, readEventConfig, toEventPage, type EventListRow } from "./event";
 import { duplicateEvent, emptyEventForm, eventFormFromPage, isCreatedEvent, sameEventContent, toSaveEventArgs, validateEventForm, type EventFormFacts } from "./event-form";
+import { eventPeriod } from "./period";
 import { EVENT_TEXTS } from "./texts";
 
 // Eventos (T11 e T12; EVT-01 a EVT-07).
@@ -8,10 +10,12 @@ import { EVENT_TEXTS } from "./texts";
 const FACTS: EventFormFacts = { today: "2027-02-01", savedUntil: [], paymentsReady: false, hasStarted: false };
 const ERRORS = EVENT_TEXTS.form.errors;
 const valid = { ...emptyEventForm(), title: " Conferência ", description: "Três noites.", startDate: "2027-03-10", startTime: "19:00" };
-const page = readEventPage({
-  id: "e1", name: "Conferência", description: "Três noites.", image_path: "events/a.png", starts_at: "2027-03-10T22:00:00Z",
+const parsed = parseRegistrationPage({
+  kind: "event", id: "e1", name: "Conferência", state: "open", today: "2027-02-01", details: true, description: "Três noites.", image_path: "events/a.png", starts_at: "2027-03-10T22:00:00Z",
   ends_at: "2027-03-12T00:30:00Z", location: "Templo", blocked: null, viewer: { role: "manager" },
 });
+if (!parsed) throw new Error("massa fora do contrato");
+const page = toEventPage(parsed);
 const config = readEventConfig({
   payments_ready: false, receipt_prefix: "CF", has_started: false, starts_at_local: "2027-03-10T19:00:00", ends_at_local: "2027-03-11T21:30:00",
   settings: { is_open: true, prices: [{ amount: 0, until: null }], deadline: "2027-03-01" }, active_registrations: 0,
@@ -22,6 +26,7 @@ describe("datas e estado", () => {
     expect(eventPeriod("2027-03-10T22:00:00Z", null)).toBe("10/03/2027 19:00");
     expect(eventPeriod("2027-03-10T22:00:00Z", "2027-03-11T01:00:00Z")).toBe("10/03/2027 19:00");
     expect(eventPeriod("2027-03-10T22:00:00Z", "2027-03-11T01:00:00Z", { detailed: true })).toBe("10/03/2027, das 19:00 às 22:00");
+    expect(eventPeriod("2027-03-12T22:00:00Z", "2027-03-14T15:00:00Z", { detailed: true })).toBe("12/03/2027 19:00 a 14/03/2027 12:00");
     expect(eventPeriod("2027-03-12T22:00:00Z", "2027-03-14T22:00:00Z")).toBe("12/03 a 14/03/2027");
     expect(eventPeriod("2027-12-31T22:00:00Z", "2028-01-01T22:00:00Z")).toBe("31/12/2027 a 01/01/2028");
   });

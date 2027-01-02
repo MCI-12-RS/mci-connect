@@ -8,7 +8,6 @@ import { CurrencyInput } from "@/components/form/CurrencyInput";
 import { FieldMessages } from "@/components/members/FieldMessages";
 import { FieldHint } from "@/components/members/FormFieldParts";
 import { describedBy, fieldA11yProps } from "@/lib/a11y";
-import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
 import {
   newPrice,
   PRICE_FIELDS,
@@ -20,24 +19,19 @@ import {
   type EnrollmentValues,
   type PriceDraft,
 } from "@/lib/enrollment/config";
-import { amountText, ENROLLMENT_TEXTS as TEXTS } from "@/lib/enrollment/texts";
+import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
+import { priceLine } from "@/lib/enrollment/price";
+import { ENROLLMENT_TEXTS as TEXTS } from "@/lib/enrollment/texts";
 import { MAX_PRICES } from "@/lib/registrations/price-rule";
 import { cn } from "@/lib/utils";
 
 const INPUT = "h-11 md:h-10";
 
-/** "10/04": a prévia não repete o ano. */
-const shortDate = (date: string): string => formatIsoDateBr(date).slice(0, 5);
-
 /** O que a página pública diz hoje (INS-04), sem salvar. */
 function PricePreviewLine({ values, context }: { values: EnrollmentValues; context: EnrollmentContext }) {
   const preview = previewPrice(values, context);
   if (!preview) return null;
-  let text: string = TEXTS.closedToday;
-  if (preview.kind === "price") {
-    const { amount, until, next_amount } = preview.price;
-    text = TEXTS.currentPrice(amountText(amount), until && shortDate(until), next_amount === null ? null : amountText(next_amount));
-  }
+  const text = preview.kind === "price" ? priceLine(preview.price, context.today ?? "") : TEXTS.closedToday;
   return (
     <p className="text-sm">
       <span className="text-muted-foreground">{TEXTS.preview}</span> <span className="font-medium">{text}</span>

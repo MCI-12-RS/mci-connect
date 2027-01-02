@@ -1,34 +1,14 @@
-import { useState } from "react";
 import { CalendarDays, MapPin, UserRound } from "lucide-react";
+import { EntityImage } from "@/components/images/EntityImage";
+import { ReadMoreText } from "@/components/ReadMoreText";
 import { SchoolColorBand } from "@/components/schools/SchoolScreenParts";
-import { Button } from "@/components/ui/button";
 import { useHeadingFocus } from "@/hooks/use-heading-focus";
 import { pageTitle, targetPeriod, teachersLine, whereAndWhen } from "@/lib/registration/labels";
 import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
 import type { RegistrationPage } from "@/lib/registration/types";
-import { cn } from "@/lib/utils";
 import { RegistrationActions, RegistrationCard } from "./RegistrationCard";
-import { EntityImage } from "@/components/images/EntityImage";
 
 const TEXTS = REGISTRATION_TEXTS.page;
-
-/** Acima disto (ou de 5 linhas), a descrição começa recolhida. */
-const LONG_DESCRIPTION = 280;
-
-function Description({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const long = text.length > LONG_DESCRIPTION || text.split("\n").length > 5;
-  return (
-    <div>
-      <p className={cn("whitespace-pre-line break-words text-sm", long && !expanded && "line-clamp-5")}>{text}</p>
-      {long && (
-        <Button type="button" variant="link" className="h-11 px-0" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? TEXTS.readLess : TEXTS.readMore}
-        </Button>
-      )}
-    </div>
-  );
-}
 
 /** A página pública da turma ou do evento (T2P, INS-24): só divulgação, sem inscritos nem alunos. */
 export function TargetPage({ page, signedIn }: { page: RegistrationPage; signedIn: boolean }) {
@@ -71,7 +51,7 @@ export function TargetPage({ page, signedIn }: { page: RegistrationPage; signedI
           )}
         </ul>
       </div>
-      {details?.description && <Description text={details.description} />}
+      {details?.description && <ReadMoreText text={details.description} className="text-sm" />}
       {details ? <RegistrationCard page={page} signedIn={signedIn} /> : <RegistrationActions page={page} signedIn={signedIn} />}
     </div>
   );

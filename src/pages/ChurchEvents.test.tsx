@@ -37,7 +37,9 @@ const listRow = (overrides: Record<string, unknown> = {}) => ({
 });
 const eventPage = (overrides: Record<string, unknown> = {}) => ({
   kind: "event", id: EVENT_ID, name: TITLE, state: "open", description: "Três noites de celebração.", image_path: null,
-  starts_at: "2027-03-10T22:00:00Z", ends_at: null, location: "Templo", blocked: null, viewer: { role: null }, ...overrides,
+  starts_at: "2027-03-10T22:00:00Z", ends_at: null, location: "Templo", blocked: null, viewer: { role: null }, today: "2027-02-10", details: true, accepts_guests: true,
+  last_day: "2027-03-10", price: { amount: 50, until: null, next_amount: null, next_from: null },
+  self: { registration: null, enrollment_status: null, registered_directly: false, problem: null }, ...overrides,
 });
 const managed = (overrides: Record<string, unknown> = {}) => eventPage({ viewer: { role: "manager" }, ...overrides });
 const eventConfig = (overrides: Record<string, unknown> = {}) => ({
@@ -56,7 +58,10 @@ const respondEvent = (data: unknown, config: unknown = eventConfig()) => {
   }
 };
 
-const Address = () => <output data-testid="address">{useLocation().pathname}</output>;
+const Address = () => {
+  const { pathname, search } = useLocation();
+  return <output data-testid="address">{pathname + search}</output>;
+};
 function renderAt(path: string) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -99,6 +104,14 @@ describe("Eventos (T11)", () => {
     renderAt("/church-events");
     await screen.findByText("Nenhum evento no momento.");
     expect(screen.queryByRole("button", { name: "Criar evento" })).not.toBeInTheDocument();
+  });
+
+  it("avisa quem tem uma inscrição aguardando pagamento", async () => {
+    respondList([]);
+    respondToRpc("my_registrations_count", { data: 1 });
+    renderAt("/church-events");
+    expect(await screen.findByText("Você tem uma inscrição aguardando pagamento.")).toBeInTheDocument();
+    expect(rpc("my_registrations_count")[0].args).toEqual({ _statuses: ["pending_payment"] });
   });
 
   it("os cartões dizem a data, o local, o valor e o estado, e abrem a página", async () => {
@@ -162,6 +175,27 @@ describe("página do evento (T12)", () => {
     expect(screen.getByText("10/03/2027 19:00")).toBeInTheDocument();
     expect(screen.getByText("Três noites de celebração.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it("o cartão da página pública diz o valor e leva à própria inscrição e à de outra pessoa (T12)", async () => {
+    renderEvent(eventPage());
+    const card = await screen.findByRole("region", { name: "Inscrição" });
+    expect(within(card).getByTestId("registration-price")).toHaveTextContent("R$ 50,00");
+    expect(within(card).getByRole("link", { name: "Inscrever-me" })).toHaveAttribute("href", expect.stringContaining(`/register/event/${EVENT_ID}`));
+    expect(within(card).getByRole("link", { name: "Inscrever outra pessoa" })).toBeInTheDocument();
+  });
+
+  it("o gestor tem as abas Evento e Inscritos, com a aba na URL", async () => {
+    permissions = GIL;
+    respondToRpc("registration_target_summary", { data: { state: "open", occupied: 0 } });
+    respondToRpc("registrations_list", { data: [] });
+    respondToRpc("registrations_list_count", { data: 0 });
+    renderEvent(managed());
+    expect(await screen.findByRole("tab", { name: "Evento" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Inscritos" }));
+    expect(await screen.findByText("Nenhuma inscrição ainda.")).toBeInTheDocument();
+    expect(screen.getByTestId("address")).toHaveTextContent("?tab=registrations");
   });
 
   it.each([
@@ -185,7 +219,12 @@ describe("página do evento (T12)", () => {
     renderEvent(managed({ state: "cancelled", blocked: { code: "event_cancelled", message: "x" } }));
     expect(await screen.findByText("Este evento foi cancelado.")).toBeInTheDocument();
     expect(await screen.findByText("2 inscrições pagas aguardam devolução.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Inscrição" })).not.toBeInTheDocument();
     expect(within(await openMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Duplicar", "Excluir"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: "Ver as inscrições que aguardam devolução" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("registration=confirmed");
+    expect(screen.getByRole("tab", { name: "Inscritos" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("cancelar diz quantas inscrições são canceladas e quantas pagas ficam (EVT-06)", async () => {

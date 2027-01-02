@@ -27,11 +27,11 @@ export const EVENT_TEXTS = {
     notFound: "Evento não encontrado ou você não tem acesso.",
     when: "Data",
     location: "Local",
-    readMore: "Ler mais",
-    readLess: "Ler menos",
     cancelled: "Este evento foi cancelado.",
     refundDue: (count: number) =>
       count === 1 ? "1 inscrição paga aguarda devolução." : `${formatCount(count)} inscrições pagas aguardam devolução.`,
+    viewRefunds: "Ver as inscrições que aguardam devolução",
+    tabsLabel: "Partes do evento",
     edit: "Editar",
     duplicate: "Duplicar",
     cancel: "Cancelar evento",

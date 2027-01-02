@@ -4,6 +4,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import { EventForm } from "@/components/events/EventForm";
 import { EventSection } from "@/components/events/EventSection";
+import { PendingPaymentNotice } from "@/components/registration/PendingPaymentNotice";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,7 +13,7 @@ import { useListReturnFocus } from "@/hooks/use-list-return-focus";
 import { useClampPage } from "@/hooks/use-list-search-params";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { canCreateEvents } from "@/lib/access/access";
-import { MY_REGISTRATIONS_PATH } from "@/lib/enrollment/links";
+import { MY_REGISTRATIONS_PATH } from "@/lib/registration/paths";
 import { EVENTS_PAGE_SIZE, eventPath } from "@/lib/events/event";
 import { EVENT_TEXTS } from "@/lib/events/texts";
 import { parsePage } from "@/lib/pagination";
@@ -75,6 +76,8 @@ const ChurchEvents = () => {
             )}
           </div>
         </div>
+
+        <PendingPaymentNotice />
 
         <section aria-label={TEXTS.upcoming}>
           <EventSection

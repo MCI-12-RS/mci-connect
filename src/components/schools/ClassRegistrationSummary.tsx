@@ -5,7 +5,8 @@ import { LoadFailed, LoadingBlocks } from "@/components/schools/SchoolScreenPart
 import { useTargetSummary } from "@/hooks/use-target-summary";
 import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
 import type { TargetSummary } from "@/lib/enrollment/target";
-import { amountText, ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
+import { amountText } from "@/lib/enrollment/price";
+import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
 
 const TEXTS = ENROLLMENT_TEXTS.summary;
 
@@ -36,7 +37,7 @@ export function ClassRegistrationSummary({ classId }: { classId: string }) {
           <Field label={TEXTS.state}>
             <TargetStateBadge state={summary.state} />
           </Field>
-          <Field label={TEXTS.price}>{summary.amount === null ? TEXTS.noPrice : amountText(summary.amount)}</Field>
+          <Field label={TEXTS.price}>{summary.price === null ? TEXTS.noPrice : amountText(summary.price.amount)}</Field>
           <Field label={TEXTS.deadline}>{summary.lastDay && formatIsoDateBr(summary.lastDay)}</Field>
           <Field label={TEXTS.seats}>{TEXTS.seatsOf(summary.occupied, summary.capacity)}</Field>
           <Field label={TEXTS.registrations}>{registrationCounts(summary)}</Field>
