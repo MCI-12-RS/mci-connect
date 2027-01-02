@@ -1,5 +1,5 @@
 import * as S from "./escolas-support";
-import { lit, sql, type E2EEnv } from "./exclusao-support";
+import { lit, rpcsAs, sql, type E2EEnv } from "./exclusao-support";
 import { cpf } from "./inscricao-support";
 
 // Os inscritos de uma turma (INS.03, T17) sobre a massa de Escolas: pessoas com o cadastro completo e as
@@ -85,3 +85,10 @@ export const registrationOf = (env: E2EEnv, name: string, columns: string) =>
     `SELECT ${columns} FROM public.registrations r JOIN public.members m ON m.id = r.member_id
       WHERE r.class_id = ${lit(S.classId(env, CLASS))} AND m.name = ${lit(name)} ORDER BY r.created_at DESC LIMIT 1`,
   );
+
+/** Muda a situação do aluno como a Dora, pela RPC. */
+export function setStudentStatus(env: E2EEnv, who: Registrant, status: "approved" | "in_progress") {
+  const dora = sql(env, `SELECT auth_user_id FROM public.members WHERE id = ${lit(S.memberId(S.DORA))}`);
+  const enrollment = registrationOf(env, who.name, "r.enrollment_id");
+  rpcsAs(env, dora, [`public.set_enrollment_status(${lit(S.classId(env, CLASS))}, ARRAY[${lit(enrollment)}]::uuid[], ${lit(status)})`]);
+}

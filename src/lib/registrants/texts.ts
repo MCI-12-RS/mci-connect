@@ -33,6 +33,7 @@ export const REGISTRANTS_TEXTS = {
     ministry: "Ministério da célula",
     cell: "Célula informada",
     cellHint: "Escolha o ministério para ver as células dele.",
+    clearCell: "Tirar o filtro de célula",
     statusChip: (label: string) => `Inscrição: ${label}`,
     stepChip: (label: string) => `Matrícula: ${label}`,
     cellChip: (label: string) => `Célula: ${label}`,

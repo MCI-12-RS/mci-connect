@@ -108,6 +108,14 @@ describe("a lista (UX-EE-04, INS-22)", () => {
     expect(screen.getByTestId("address")).toHaveTextContent(/^\?tab=registrations$/);
   });
 
+  it("num link com a célula, o painel também a tira", async () => {
+    respond([ANA]);
+    renderTab({ url: "/?tab=registrations&cell=cccccccc-0000-4000-8000-000000000001" });
+    fireEvent.click(await screen.findByRole("button", { name: /^Filtros/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tirar o filtro de célula" }));
+    expect(screen.getByTestId("address")).toHaveTextContent(/^\?tab=registrations$/);
+  });
+
   it("a falha oferece tentar de novo", async () => {
     respondToRpc("registrations_list", { error: { code: "XX000", message: "x" } });
     respondToRpc("registrations_list_count", { data: 0 });
@@ -133,6 +141,7 @@ describe("o professor (ESC-16, UX-EE-50)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Inscrever pessoa" });
     expect(within(dialog).getByText("Esta turma é paga.")).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent("R$");
+    expect(dialog).not.toHaveTextContent("A vaga fica reservada");
   });
 
   it("depois do fim da lista, o total vem da primeira linha", async () => {
@@ -266,6 +275,22 @@ describe("inscrever pessoa (INS-28, UX-EE-47)", () => {
     expect(within(done).getByText("Inscrição feita. Falta o pagamento.")).toBeInTheDocument();
     expect(within(done).getByRole("button", { name: "Copiar link da inscrição" })).toBeInTheDocument();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("recusada, a lista atrás confere as vagas; sem permissão, avisa e fecha", async () => {
+    respond([]);
+    for (let i = 0; i < 2; i += 1) respondToRpc("person_options", { data: [{ member_id: "m1", name: "Davi Luz", in_consolidation: false, block_code: null, block_message: null }] });
+    respondToRpc("registration_submit", { error: refusal("sold_out", "Vagas esgotadas.") }, { error: { code: "42501", message: "x" } });
+    renderTab();
+    const dialog = await open();
+    fireEvent.click(await within(dialog).findByRole("radio", { name: "Davi Luz" }));
+    const before = rpc("registration_target_summary").length;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Inscrever" }));
+    expect(await within(dialog).findByText("Vagas esgotadas.")).toBeInTheDocument();
+    await waitFor(() => expect(rpc("registration_target_summary").length).toBeGreaterThan(before));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Inscrever" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
   it("com as inscrições encerradas, a mensagem no lugar do botão", async () => {

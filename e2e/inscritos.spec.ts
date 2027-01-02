@@ -100,7 +100,10 @@ test("UX-EE-22 e 50: o professor vê só o nome, o estado e a matrícula, e só 
   await expect(card(page, R.ELIS)).toContainText("Matrícula pendente");
   await expect(page.getByRole("status").filter({ hasText: "5 inscritos" })).toBeVisible();
   const html = (await page.locator("main").innerHTML()) + bodies.join("");
-  for (const secret of ["R$", "120", R.RECEIPT, R.ELIS.cpf, "Este membro já está cursando", "Inscrito por"]) expect(html).not.toContain(secret);
+  // Os nomes dos campos, e não "120": o número sozinho aparece por acaso dentro de um id.
+  for (const secret of ["R$", '"amount"', '"price"', '"member_cpf"', R.RECEIPT, R.ELIS.cpf, "Este membro já está cursando", "Inscrito por"]) {
+    expect(html.includes(secret), secret).toBe(false);
+  }
   await expect(page.getByRole("button", { name: /Aprovar|Recusar|^Ações de/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Inscrever pessoa" }).click();
@@ -137,6 +140,18 @@ test("UX-EE-27: aprovar em lote é tudo ou nada, diz quem impediu e mantém a se
   await expect(page.getByText("Matrícula aprovada.").first()).toBeVisible();
   await expect(card(page, R.BRUNO)).toContainText("Matriculado");
   expect(R.registrationOf(env, R.BRUNO.name, "r.enrollment_step, r.enrollment_id IS NOT NULL")).toBe("enrolled|t");
+});
+
+test("a inscrição do aluno aprovado não se cancela, e o bloqueio leva aos aprovados, com o foco", async ({ page }) => {
+  R.setStudentStatus(env, R.BRUNO, "approved");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await S.signIn(page, S.DORA);
+  await page.goto(tabUrl());
+  await act(page, R.BRUNO.name, "Cancelar inscrição");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ver aprovados" }).click();
+  await expect(page).toHaveURL(/tab=students&status=approved/);
+  await expect(page.getByRole("tab", { name: "Alunos" })).toBeFocused();
+  R.setStudentStatus(env, R.BRUNO, "in_progress");
 });
 
 test("UX-EE-28: recusar exige o motivo e cancela a inscrição", async ({ page }) => {

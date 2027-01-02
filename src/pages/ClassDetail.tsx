@@ -86,6 +86,13 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
   const studentsTabRef = useRef<HTMLButtonElement>(null);
   const registrationsTabRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useReturnFocus(headingRef, schoolClass);
+  // O bloqueio dentro de Inscritos some com a aba: o foco vai para Alunos depois da troca.
+  const focusStudentsTab = useRef(false);
+  useEffect(() => {
+    if (!focusStudentsTab.current || tab !== "students") return;
+    focusStudentsTab.current = false;
+    studentsTabRef.current?.focus();
+  });
   const [dialog, setDialog] = useState<ClassDialog | null>(null);
   const open = (next: ClassDialog) => (opener: HTMLElement | null) => {
     returnFocus.setOpener(opener);
@@ -214,7 +221,10 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
               isManager={isManager}
               canChange={!closed && !leaving}
               today={today}
-              onViewApproved={() => showStudents("approved")}
+              onViewApproved={() => {
+                focusStudentsTab.current = true;
+                showStudents("approved");
+              }}
             />
           </TabsContent>
         )}

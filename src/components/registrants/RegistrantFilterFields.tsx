@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { MultiChoiceFilter } from "@/components/filters/MultiChoiceFilter";
+import { Button } from "@/components/ui/button";
 import { CellPicker, MinistryPicker } from "@/components/registration/PlacePickers";
 import { ENROLLMENT_STEP_OPTIONS, type RegistrantFilters } from "@/lib/registrants/filters";
 import { REGISTRANTS_TEXTS } from "@/lib/registrants/texts";
@@ -67,6 +68,12 @@ export function RegistrantFilterFields({ kind, isManager, variant, value, onChan
             ministryId={ministry?.id ?? null}
             needsMinistryHint={TEXTS.cellHint}
           />
+          {/* Num link, só se sabe a célula: sem o ministério, o seletor fica desabilitado. */}
+          {value.cellId && !ministry && (
+            <Button type="button" variant="outline" className="h-11 lg:h-10" onClick={() => pickCell(null)}>
+              {TEXTS.clearCell}
+            </Button>
+          )}
         </>
       )}
     </>
