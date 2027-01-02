@@ -66,8 +66,8 @@ export function BulkCancelDialog({
       cancelLabel={cancelLabel}
       busyLabel={texts.busy}
       busy={write.isPending}
-      // Sem as contagens, a pessoa confirmaria sem saber o que muda.
-      disabled={!summary.data}
+      // Sem as contagens de agora (o cache pode ser de antes), a pessoa confirmaria sem saber o que muda.
+      disabled={!summary.data || summary.isFetching}
       error={action.error}
       destructive
       onConfirm={() => void confirm()}

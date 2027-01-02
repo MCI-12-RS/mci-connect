@@ -57,7 +57,7 @@ describe("campo da imagem", () => {
   it("fora do padrão, recusa com o motivo antes de enviar, ligado ao campo", async () => {
     render(<Harness />);
     choose("application/pdf");
-    expect(screen.getByRole("button", { name: "Imagem" })).toHaveAccessibleDescription(expect.stringContaining(IMAGE_TEXTS.type));
+    expect(screen.getByRole("button", { name: "Imagem Escolher imagem" })).toHaveAccessibleDescription(expect.stringContaining(IMAGE_TEXTS.type));
     size = { width: 800, height: 800 };
     choose();
     expect(await screen.findByText("A imagem precisa ter proporção 16:9. A sua tem 800×800.")).toBeInTheDocument();

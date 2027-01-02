@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { DELETION, useCreateOnce, useSchoolWrite } from "@/hooks/use-school-writes";
 import { readBulkCancel } from "@/lib/enrollment/target";
@@ -14,23 +15,41 @@ async function saveEvent(args: SaveEventArgs, signal: AbortSignal): Promise<stri
   return data;
 }
 
-/** O evento que um envio sem resposta pode ter criado. Ele começa no futuro, então está entre os próximos. */
-async function findCreatedEvent(sent: SaveEventArgs, signal: AbortSignal): Promise<string | null> {
+/** Os eventos iguais a este envio. Ele começa no futuro, então só podem estar entre os próximos. */
+async function matchingEvents(sent: SaveEventArgs, signal: AbortSignal): Promise<string[]> {
+  const ids: string[] = [];
   for (let offset = 0; ; offset += SEARCH_PAGE) {
     const { data, error } = await supabase
       .rpc("church_events_list", { _ended: false, _limit: SEARCH_PAGE, _offset: offset })
       .abortSignal(signal);
     if (error) throw error;
     const rows = data ?? [];
-    const found = rows.find((row) => isCreatedEvent(row, sent));
-    if (found) return found.id;
-    if (rows.length < SEARCH_PAGE) return null;
+    ids.push(...rows.filter((row) => isCreatedEvent(row, sent)).map((row) => row.id));
+    if (rows.length < SEARCH_PAGE) return ids;
   }
 }
 
-/** Cria ou edita o evento. Devolve o id. */
+/**
+ * Cria ou edita o evento. Devolve o id. O título pode se repetir (EVT-03), e a cópia nasce igual ao
+ * original: antes de criar, guarda os que já eram iguais, para a nova tentativa nunca tomar um deles
+ * pelo criado (GER-04).
+ */
 export function useSaveEvent() {
-  return useSchoolWrite(useCreateOnce(saveEvent, findCreatedEvent, sameEventContent), refreshAfterEventWrite);
+  /** Nulo: o envio nem chegou a sair. */
+  const before = useRef<string[] | null>(null);
+  const save = async (args: SaveEventArgs, signal: AbortSignal) => {
+    if (!args._id) {
+      before.current = null;
+      before.current = await matchingEvents(args, signal);
+    }
+    return saveEvent(args, signal);
+  };
+  const findCreated = async (sent: SaveEventArgs, signal: AbortSignal) => {
+    const known = before.current;
+    if (!known) return null;
+    return (await matchingEvents(sent, signal)).find((id) => !known.includes(id)) ?? null;
+  };
+  return useSchoolWrite(useCreateOnce(save, findCreated, sameEventContent), refreshAfterEventWrite);
 }
 
 export function useCancelEvent() {

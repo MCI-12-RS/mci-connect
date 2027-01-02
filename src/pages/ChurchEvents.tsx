@@ -41,6 +41,7 @@ const ChurchEvents = () => {
   const [endedOpen, setEndedOpen] = useState(false);
   const [endedPage, setEndedPage] = useState(1);
   const ended = useChurchEvents({ page: endedPage, ended: true, enabled: endedOpen });
+  useClampPage({ params: { page: endedPage, pageSize: EVENTS_PAGE_SIZE, search: "" }, setPage: setEndedPage }, ended);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const returnFocus = useReturnFocus(headingRef, upcoming.data);

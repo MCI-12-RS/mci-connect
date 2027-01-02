@@ -27,7 +27,7 @@ export function ImageField({ id, label, path, upload, onRemove, error }: ImageFi
   const preview = upload.sendingUrl ?? (path ? publicImageUrl(path) : null);
   return (
     <div className={FIELD_BLOCK}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label id={`${id}-label`}>{label}</Label>
       {preview && (
         <div className="relative aspect-video w-full max-w-sm overflow-hidden rounded-md border bg-muted">
           <img src={preview} alt={TEXTS.previewAlt} className="h-full w-full object-cover" />
@@ -54,6 +54,8 @@ export function ImageField({ id, label, path, upload, onRemove, error }: ImageFi
           variant="outline"
           className="h-11 md:h-10"
           aria-disabled={upload.isSending || undefined}
+          // O nome diz o campo e a ação: um `htmlFor` no rótulo esconderia "Escolher imagem".
+          aria-labelledby={`${id}-label ${id}`}
           onClick={() => !upload.isSending && inputRef.current?.click()}
           {...fieldA11yProps(id, { error: message, hint: TEXTS.hint })}
         >

@@ -19,16 +19,12 @@ const textOrNull = (value: unknown): string | null => (typeof value === "string"
 
 /** As contagens da `registration_target_summary`, para quem cuida da turma ou do evento. */
 export interface TargetSummary {
-  /** Já teve configuração gravada. */
-  configured: boolean;
   state: TargetState;
   capacity: number | null;
   occupied: number;
   lastDay: string | null;
   /** O valor de hoje; nulo sem configuração ou com a lista vencida. */
   amount: number | null;
-  amountUntil: string | null;
-  nextAmount: number | null;
   pendingPayment: number;
   confirmed: number;
   awaitingApproval: number;
@@ -45,14 +41,11 @@ export function readTargetSummary(value: unknown): TargetSummary {
   const price = isJsonObject(data.price) ? data.price : {};
   const blocked = isJsonObject(data.blocked) ? data.blocked : {};
   return {
-    configured: data.configured === true,
     state: targetState(textOrNull(blocked.code)),
     capacity: numberOrNull(data.capacity),
     occupied: countOf(data.occupied),
     lastDay: textOrNull(data.last_day),
     amount: numberOrNull(price.amount),
-    amountUntil: textOrNull(price.until),
-    nextAmount: numberOrNull(price.next_amount),
     pendingPayment: countOf(data.pending_payment),
     confirmed: countOf(data.confirmed),
     awaitingApproval: countOf(data.awaiting_approval),
