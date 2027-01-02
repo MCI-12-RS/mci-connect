@@ -8,18 +8,25 @@
 #   3. aplica as migrations (`supabase db push`);
 #   4. confere o cofre de senhas (E2.03, DT-19): falha se alguma conta tiver
 #      senha em auth.users ou se a guarda e203_guard_password_write não existir;
-#   5. apaga as Edge Functions de EDGE_FUNCTIONS_REMOVED (idempotente);
-#   6. publica as Edge Functions de EDGE_FUNCTIONS.
+#   5. cria ou repõe o bucket das imagens (supabase/storage/public-images.sql,
+#      INS.02), antes da função que grava nele;
+#   6. apaga as Edge Functions de EDGE_FUNCTIONS_REMOVED (idempotente);
+#   7. publica as Edge Functions de EDGE_FUNCTIONS.
 # Com "somente plano", só os passos 1 e 2 rodam (o passo 4 confere o estado
 # DEPOIS das migrations, e a guarda nasce numa delas). Depois rode "Deploy: promote
 # (Vercel)" para colocar o front no ar.
 #
-# Os passos 1 e 5 usam a Management API com SUPABASE_ACCESS_TOKEN. A resposta da
+# Os passos 1 e 6 usam a Management API com SUPABASE_ACCESS_TOKEN. A resposta da
 # configuração do Auth tem segredos: o corpo nunca é impresso, só o campo lido.
 #
 # Configuração no GitHub (Settings → Secrets and variables → Actions):
 #   secrets:   SUPABASE_DB_URL (pooler, com senha), SUPABASE_ACCESS_TOKEN
 #   variables: SUPABASE_PROJECT_REF
+#
+# Segredos das Edge Functions (Supabase → Edge Functions → Secrets), que este
+# workflow não define: TURNSTILE_SECRET_KEY e TURNSTILE_HOSTNAMES (os domínios da
+# página de inscrição, separados por vírgula). Sem eles, a registration-public
+# responde erro ao identificar e ao enviar (INS.02, DT-EE-20).
 #
 # A Supabase CLI lê variáveis SUPABASE_* do ambiente como configuração dela, por
 # isso a URL do banco é passada como DB_URL, e não como SUPABASE_DB_URL.
@@ -52,7 +59,7 @@ permissions:
 env:
   SUPABASE_CLI_VERSION: 2.58.5
   # Lista explícita de funções publicadas.
-  EDGE_FUNCTIONS: create-user-admin sign-in change-own-password consolidation-conclude
+  EDGE_FUNCTIONS: create-user-admin sign-in change-own-password consolidation-conclude registration-public entity-image
   # Funções apagadas do projeto a cada execução (E1.04, RN-16). Tirar uma função
   # de EDGE_FUNCTIONS não apaga a versão publicada, e um rollback do app não a
   # publica de novo. get-user-email saiu porque foi substituída pela sign-in;
@@ -171,6 +178,23 @@ jobs:
             exit 1
           fi
           echo "Cofre de senhas: auth.users sem senha e guarda ativa." >> "$GITHUB_STEP_SUMMARY"
+
+      # INS.02, DT-EE-29: o bucket público das imagens de escola e de evento, só
+      # com a configuração (não toca nos arquivos). Nenhuma política em
+      # storage.objects: uma que existisse poderia deixar listar o bucket.
+      - name: Criar o bucket das imagens
+        if: ${{ !inputs.somente_plano }}
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        shell: bash
+        run: |
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/storage/public-images.sql
+          policies=$(psql "$DB_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'")
+          if [ "$policies" != "0" ]; then
+            echo "::warning::Há $policies política(s) em storage.objects. Confira se alguma deixa listar o bucket public-images."
+          fi
+          echo "Bucket \`public-images\`: criado ou conferido." >> "$GITHUB_STEP_SUMMARY"
 
       # Idempotente: função que já não existe (404) não é erro. Qualquer outro
       # status falha o job. Roda mesmo sem "publicar_funcoes" (RN-16).
