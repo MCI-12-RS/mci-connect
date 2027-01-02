@@ -8,7 +8,7 @@ import { useTurnstile } from "@/hooks/use-turnstile";
 import { loginPathWithNext } from "@/lib/auth/next-path";
 import { normalizeDigits } from "@/lib/members/identifiers";
 import { clearCredential, readCredential, saveCredential } from "@/lib/registration/credential";
-import { closedText } from "@/lib/registration/labels";
+import { closedText, isActiveRegistration } from "@/lib/registration/labels";
 import type { RegistrationFailure } from "@/lib/registration/outcome";
 import { registrationPath, type RegistrationStep } from "@/lib/registration/paths";
 import { EMPTY_PERSON, reviewRows } from "@/lib/registration/person-form";
@@ -183,6 +183,8 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onSubmitted }: 
       const current = latestSession.current;
       if (outcome.kind !== "ok" || !outcome.data.registration || current?.credential !== credential || current.registration) return;
       const { firstName, registration } = outcome.data;
+      // A inscrição antiga, de quem está fazendo uma nova, não toma o lugar do que está aberto.
+      if (registration.id !== sentId && !isActiveRegistration(registration)) return;
       setSession({ ...current, firstName, registration, justCreated: registration.id === sentId, typedName });
       goTo("done", { replace: true });
     });
@@ -433,7 +435,8 @@ function PublicPersonSteps(props: PublicPersonStepsProps) {
             registrationId.current = crypto.randomUUID();
             return setFailure(TEXTS.failure.attemptUsed);
           }
-          if (!session.known && form.showRefusal(outcome)) return goTo("person");
+          // O aceite fica na Revisão, e não em "Seus dados".
+          if (!session.known && !outcome.fields.includes("consent") && form.showRefusal(outcome)) return goTo("person");
           return setFailure(outcome.message);
         case "challenge_failed":
           return setFailure(TEXTS.failure.challenge);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
 import { fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable } from "@/test/fake-supabase";
 import { createQueryWrapper } from "@/test/query-wrapper";
 import { classPage, CPF, CREDENTIAL, details, eventPage, OTHER_CPF, pageJson, receipt, situation, TARGET_ID } from "@/test/registration-fixtures";
@@ -73,7 +73,9 @@ afterEach(() => {
 });
 
 let currentUrl = "";
+let navigate: NavigateFunction;
 function Probe() {
+  navigate = useNavigate();
   const { pathname, search } = useLocation();
   currentUrl = pathname + search;
   return null;
@@ -327,6 +329,25 @@ describe("com a credencial guardada", () => {
     await heading("Encontro de Casais");
   });
 
+  it("nova inscrição recusada: a antiga, expirada, não toma o lugar da mensagem", async () => {
+    answer("status", status(ENDED));
+    answer("submit", { status: 422, body: { result: "refused", code: "sold_out", message: "Vagas esgotadas." } });
+    restoreAt("done");
+    await heading("Sua inscrição");
+    fireEvent.click(button("Fazer nova inscrição"));
+    await heading("Olá, Rute!");
+    fireEvent.click(button("Continuar"));
+    await heading("Revisão");
+    fireEvent.click(screen.getByRole("checkbox"));
+    const before = requests("status").length;
+    fireEvent.click(button("Confirmar inscrição"));
+    expect(await screen.findByText("Vagas esgotadas.")).toBeInTheDocument();
+    await waitFor(() => expect(requests("status")).toHaveLength(before + 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByRole("heading", { level: 1, name: "Revisão" })).toBeInTheDocument();
+    expect(screen.getByText("Vagas esgotadas.")).toBeInTheDocument();
+  });
+
   it("expirada de quem não pode mais se inscrever: sem Fazer nova inscrição (INS-27)", async () => {
     answer("identify", identified({ known: true, first_name: "Rute", registration: ENDED, blocked: { code: "age_not_allowed", message: "Idade." } }));
     open(eventPage(), "?step=check");
@@ -412,6 +433,29 @@ describe("depois de um envio recusado ou sem resposta", () => {
     open(recorded, "?step=review&who=me");
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar inscrição" }));
     await heading("Sua inscrição");
+  });
+
+  it("sem login, aceite recusado: a mensagem fica na Revisão, onde está o aceite", async () => {
+    answer("status", noRegistration);
+    answer("submit", { status: 422, body: { result: "refused", code: "consent_required", message: "Aceite o uso dos dados.", field: "consent", fields: ["consent"] } });
+    await reachReview();
+    fireEvent.click(button("Confirmar inscrição"));
+    expect(await screen.findByText("Aceite o uso dos dados.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Revisão" })).toBeInTheDocument();
+  });
+
+  it("com login, voltar depois de concluir: a conclusão, e não a Revisão de novo", async () => {
+    auth.value = SIGNED_IN;
+    respondToTable("members_view", ...Array.from({ length: 4 }, () => ({ data: [{ id: MEMBER_ID, name: "Rute Prado", gender: "F", cpf: CPF }] })));
+    respondToRpc("registration_submit", { data: { result: "ok", registration: situation() } });
+    respondToRpc("registration_page", { data: { ...pageJson(eventPage()), self: SELF } });
+    open(eventPage({ self: { ...SELF, registration: situation() } }), "?step=review&who=me");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar inscrição" }));
+    await heading("Inscrição confirmada");
+    act(() => navigate(`/register/event/${TARGET_ID}?step=review&who=me`));
+    await heading("Inscrição confirmada");
+    expect(currentUrl).toContain("step=done");
+    expect(screen.queryByRole("button", { name: "Confirmar inscrição" })).not.toBeInTheDocument();
   });
 
   it("com login, outra pessoa recusada: a releitura sem vagas mantém o que foi digitado", async () => {

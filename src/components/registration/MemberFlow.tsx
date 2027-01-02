@@ -76,8 +76,8 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
   }, [nothingDone, goTo]);
 
   // A própria inscrição que já existe vem antes do formulário (INS-27): inclusive a deste envio, se ele ficou
-  // sem resposta e foi gravado.
-  const recorded = who === "me" && !shown && (step === "data" || step === "review") && isActiveRegistration(ownRegistration) ? ownRegistration : null;
+  // sem resposta e foi gravado, e ao voltar depois de concluir.
+  const recorded = who === "me" && (step === "data" || step === "review") && isActiveRegistration(registration) ? registration : null;
   useEffect(() => {
     if (!recorded) return;
     if (recorded.id === registrationIds.current.me) {
