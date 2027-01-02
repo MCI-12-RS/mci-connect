@@ -81,11 +81,10 @@ function PersonForm({ person, onClose, onCloseAutoFocus }: DialogProps & { perso
   });
   const errors = useMemberFormErrors(form, context);
   const values = form.watch();
-  const warnings = visibleLegacyWarnings(
-    legacyWarnings(storedRuleValues(row), { sensitiveVisible, readOnly: false, today }),
-    storedRuleValues(row),
-    values,
-  );
+  const legacy = legacyWarnings(storedRuleValues(row), { sensitiveVisible: true, readOnly: false, today });
+  // Sem ver o CPF, a tela não sabe se falta um identificador; o aviso do celular vale igual.
+  if (!sensitiveVisible) delete legacy.identification;
+  const warnings = visibleLegacyWarnings(legacy, storedRuleValues(row), values);
 
   const save = useSaveConsolidationPerson();
   const busy = save.isPending;

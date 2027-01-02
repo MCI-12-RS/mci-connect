@@ -251,6 +251,12 @@ describe("editar dados (INS-22)", () => {
     for (const label of ["CPF", "Telefone", "Rua", "Líder *", "Cônjuge"]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
   });
 
+  it("sem ver o CPF, o celular antigo ilegível é avisado, mas não a falta de identificador", async () => {
+    await openEdit({ mobile_whatsapp: "98887777" });
+    expect(document.getElementById("mobile_whatsapp-warning")).not.toBeNull();
+    expect(document.getElementById("identification-warning")).toBeNull();
+  });
+
   it("com 'Ver Dados Sensíveis', também o CPF e o endereço", async () => {
     await openEdit({ sensitive_visible: true });
     expect(screen.getByLabelText("CPF")).toBeInTheDocument();
