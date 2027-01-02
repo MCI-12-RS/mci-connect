@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
 import { Lock, Pencil } from "lucide-react";
 import { DetailSection } from "@/components/cells/detail/DetailSection";
+import { Field } from "@/components/schools/ClassInfoField";
+import { ClassRegistrationSummary } from "@/components/schools/ClassRegistrationSummary";
 import { LoadFailed, LoadingBlocks } from "@/components/schools/SchoolScreenParts";
 import { Button } from "@/components/ui/button";
 import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
@@ -9,15 +10,6 @@ import { classMeeting, classPeriod, lessonProgressText } from "@/lib/schools/lab
 import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 
 const TEXTS = SCHOOLS_TEXTS.class;
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children || SCHOOLS_TEXTS.notInformed}</dd>
-    </div>
-  );
-}
 
 /** Os dados da turma (T7 e T10): período, dia e horário, local e professores. */
 export function ClassFacts({ schoolClass }: { schoolClass: ClassDetailRow }) {
@@ -77,6 +69,9 @@ export function ClassInfoTab({
           <DetailSection title={TEXTS.materials}>
             <ClassMaterials materials={schoolClass.materials} />
           </DetailSection>
+          {schoolClass.viewer_role === "manager" && schoolClass.has_registrations && (
+            <ClassRegistrationSummary classId={schoolClass.id ?? ""} />
+          )}
         </div>
         <DetailSection title={TEXTS.lessons(schoolClass.lessons_count ?? 0)}>
           {lessonsFailed && !lessons ? (

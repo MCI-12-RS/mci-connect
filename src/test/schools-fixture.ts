@@ -20,6 +20,9 @@ export const schoolRow = (overrides: Partial<SchoolDetailRow> = {}): SchoolDetai
   open_classes_count: 0,
   closed_classes_count: 0,
   certifications_count: 0,
+  image_path: null,
+  receipt_prefix: null,
+  has_open_registrations: false,
   ...overrides,
 });
 
@@ -51,6 +54,12 @@ export const classRow = (overrides: Partial<ClassDetailRow> = {}): ClassDetailRo
   failed_count: 0,
   school_locked: true,
   has_open_lesson: true,
+  registrations_enabled: false,
+  has_registrations: false,
+  is_paid: false,
+  registrations_pending_payment_count: 0,
+  registrations_awaiting_approval_count: 0,
+  registrations_pending_enrollment_count: 0,
   ...overrides,
 });
 
@@ -90,5 +99,7 @@ export const enrollmentRow = (id: string, name: string, overrides: Partial<Enrol
   fallback_class_name: null,
   fallback_approved_on: null,
   search_text: name.toLowerCase(),
+  member_in_consolidation: false,
+  is_direct: true,
   ...overrides,
 });

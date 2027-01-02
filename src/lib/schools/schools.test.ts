@@ -5,6 +5,7 @@ import {
   classFormFromRow,
   duplicateClass,
   emptyClassForm,
+  isCreatedClass,
   sameClassContent,
   toSaveClassArgs,
   validateClassForm,
@@ -61,6 +62,15 @@ describe("formulário da escola (T3)", () => {
     expect(validateSchoolForm({ ...values, primaryColor: "#1D4ED8" })).toEqual({});
   });
 
+  it("o prefixo do comprovante é opcional, de 2 a 5 letras ou números; vazio apaga, e a imagem também", () => {
+    const values = { ...emptySchoolForm(key), name: "Escola" };
+    expect(validateSchoolForm({ ...values, receiptPrefix: "A" })).toHaveProperty("receipt_prefix");
+    expect(validateSchoolForm({ ...values, receiptPrefix: "ÇA" })).toHaveProperty("receipt_prefix");
+    expect(validateSchoolForm({ ...values, receiptPrefix: "uv1" })).toEqual({});
+    expect(toSaveSchoolArgs(null, { ...values, receiptPrefix: "uv1" })).toMatchObject({ _receipt_prefix: "UV1", _image_path: "" });
+    expect(toSaveSchoolArgs(null, values)).toMatchObject({ _receipt_prefix: "" });
+  });
+
   it("recusa sem nenhuma aula", () => {
     expect(validateSchoolForm({ ...emptySchoolForm(key), name: "Escola", lessons: [] })).toHaveProperty("lessons");
   });
@@ -97,6 +107,7 @@ describe("aulas da escola", () => {
 });
 
 describe("formulário da turma (T5)", () => {
+  const facts = { today: "2027-01-10", savedUntil: [], paymentsReady: false };
   const valid = {
     ...emptyClassForm({ id: "s", name: "Escola", lessonsCount: 4 }),
     name: "2027.1",
@@ -105,24 +116,35 @@ describe("formulário da turma (T5)", () => {
     teachers: [{ id: "t1", name: "Paulo" }],
   };
   it("mostra todos os erros de uma vez (P22)", () => {
-    expect(Object.keys(validateClassForm(emptyClassForm())).sort()).toEqual(
+    expect(Object.keys(validateClassForm(emptyClassForm(), facts)).sort()).toEqual(
       ["end_date", "name", "school_id", "start_date", "teacher_ids"].sort(),
     );
-    expect(validateClassForm(valid)).toEqual({});
+    expect(validateClassForm(valid, facts)).toEqual({});
   });
   it("recusa o fim antes do início e o horário inválido", () => {
-    expect(validateClassForm({ ...valid, endDate: "2027-01-31" })).toHaveProperty("end_date");
-    expect(validateClassForm({ ...valid, meetingTime: "25:00" })).toHaveProperty("meeting_time");
+    expect(validateClassForm({ ...valid, endDate: "2027-01-31" }, facts)).toHaveProperty("end_date");
+    expect(validateClassForm({ ...valid, meetingTime: "25:00" }, facts)).toHaveProperty("meeting_time");
   });
   it("a turma lida e salva sem mexer não muda nada", () => {
     const row = classRow();
-    const args = toSaveClassArgs(row.id, classFormFromRow(row));
+    const args = toSaveClassArgs(row.id, classFormFromRow(row, null));
     expect(args).toMatchObject({ _id: row.id, _school_id: row.school_id, _teacher_ids: ["t1"], _location: null });
-    expect(sameClassContent(args, toSaveClassArgs(row.id, classFormFromRow(row)))).toBe(true);
+    expect(sameClassContent(args, toSaveClassArgs(row.id, classFormFromRow(row, null)))).toBe(true);
+  });
+  it("turma sem inscrições vai só com is_open desligado; ligada, pede como a matrícula acontece", () => {
+    expect(toSaveClassArgs(null, valid)._registration).toEqual({ is_open: false });
+    const open = { ...valid, enrollment: { ...valid.enrollment, isOpen: true } };
+    expect(Object.keys(validateClassForm(open, facts))).toEqual(["enrollment_mode"]);
+  });
+  it("a turma achada depois de uma queda vale como a enviada, sem olhar as inscrições, que a view não traz", () => {
+    const row = classRow();
+    const sent = toSaveClassArgs(null, classFormFromRow(row, null));
+    expect(isCreatedClass(row, { ...sent, _registration: { is_open: true } })).toBe(true);
+    expect(isCreatedClass(row, { ...sent, _name: "Outra" })).toBe(false);
   });
   it("duplicar não copia nome repetido, professor inativo nem período já começado sem avisar (GER-04)", () => {
     const source = classRow({ teacher_ids: ["t1", "t2"], teacher_names: ["Paulo", "Rute"], location: "Sala 3" });
-    const { values, dropped } = duplicateClass(source, { today: "2027-05-01", activeTeacherIds: new Set(["t2"]), lessonsCount: 5 });
+    const { values, dropped } = duplicateClass(source, { today: "2027-05-01", activeTeacherIds: new Set(["t2"]), lessonsCount: 5, settings: null });
     expect(values.teachers).toEqual([{ id: "t2", name: "Rute" }]);
     expect(dropped).toEqual([{ id: "t1", name: "Paulo" }]);
     expect(values.location).toBe("Sala 3");
@@ -257,7 +279,7 @@ describe("recusas do servidor", () => {
       refusal({ code: "batch_refused", items: [{ id: "m1", name: "Ana", code: "already", message: "Já está." }] }),
     );
     expect(result).toMatchObject({ kind: "refused", refusal: { items: [{ id: "m1", name: "Ana", message: "Já está." }] } });
-    const named = { code: "school_name_taken", message: "x", field: "name", items: [], names: [] };
+    const named = { code: "school_name_taken", message: "x", field: "name", index: null, items: [], names: [] };
     expect(refusalField(named, ["name"])).toBe("name");
     expect(refusalField({ ...named, field: "outro" }, ["name"])).toBeNull();
   });

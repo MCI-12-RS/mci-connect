@@ -20,8 +20,12 @@ interface ConfirmActionDialogProps {
   /** As consequências, uma por parágrafo. */
   lines: readonly string[];
   confirmLabel: string;
+  /** Padrão: "Cancelar". */
+  cancelLabel?: string;
   busyLabel: string;
   busy: boolean;
+  /** A confirmação espera (as contagens ainda carregam). */
+  disabled?: boolean;
   error: string | null;
   destructive?: boolean;
   onConfirm: () => void;
@@ -36,8 +40,10 @@ export function ConfirmActionDialog({
   title,
   lines,
   confirmLabel,
+  cancelLabel = SCHOOLS_TEXTS.cancel,
   busyLabel,
   busy,
+  disabled = false,
   error,
   destructive = false,
   onConfirm,
@@ -72,14 +78,14 @@ export function ConfirmActionDialog({
         )}
         <AlertDialogFooter className="gap-2 sm:gap-0">
           <AlertDialogCancel className={cn(DIALOG_FOOTER_BUTTON, "mt-0")} disabled={busy}>
-            {SCHOOLS_TEXTS.cancel}
+            {cancelLabel}
           </AlertDialogCancel>
           <Button
             type="button"
             variant={destructive ? "destructive" : "default"}
             className={cn(DIALOG_FOOTER_BUTTON, UNAVAILABLE_WHILE_SAVING)}
-            aria-disabled={busy || undefined}
-            onClick={busy ? undefined : onConfirm}
+            aria-disabled={busy || disabled || undefined}
+            onClick={busy || disabled ? undefined : onConfirm}
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
             {busy ? busyLabel : confirmLabel}

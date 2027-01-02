@@ -6,7 +6,8 @@ import { requestGate, requestSessionCheck } from "@/lib/auth/session-check";
 import { refreshAfterClassWrite, refreshAfterSchoolWrite } from "@/lib/query-refresh";
 import { applyEntries, planSave, savedMarks, withExpected, type AttendanceDraft, type AttendanceEntry } from "@/lib/schools/attendance";
 import type { GrantRequest } from "@/lib/schools/certifications";
-import { classFormFromRow, sameClassContent, toSaveClassArgs, type SaveClassArgs } from "@/lib/schools/class-form";
+import { isCreatedClass, sameClassContent, type SaveClassArgs } from "@/lib/schools/class-form";
+import { readBulkCancel } from "@/lib/enrollment/target";
 import { classifySchoolError, isAttendanceChanged, type SchoolWriteResult } from "@/lib/schools/errors";
 import { fetchLessonAttendance, lessonAttendanceKey } from "@/hooks/use-lesson-attendance";
 import { CLASS_DETAIL_SELECT, SCHOOL_DETAIL_SELECT, type EnrollmentRow, type EnrollmentStatus, type LessonAttendanceRow } from "@/lib/schools/fields";
@@ -60,7 +61,7 @@ export function useSchoolWrite<Args, Value>(
  * tentativa procura antes o que ela pode ter criado. Achado, a gravação vale; se a pessoa corrigiu o
  * formulário depois, as correções vão como edição. Assim a repetição nunca cria um segundo registro.
  */
-function useCreateOnce<Args extends { _id: string }>(
+export function useCreateOnce<Args extends { _id: string }>(
   save: (args: Args, signal: AbortSignal) => Promise<string>,
   findCreated: (sent: Args, signal: AbortSignal) => Promise<string | null>,
   same: (a: Args, b: Args) => boolean,
@@ -119,7 +120,7 @@ export function useSetSchoolActive() {
 }
 
 /** Excluído o registro, a recarga fica com a página, que antes volta para a lista. */
-const DELETION = { refreshOnDone: false };
+export const DELETION = { refreshOnDone: false };
 
 export function useDeleteSchool() {
   return useSchoolWrite(async (schoolId: string, signal) => {
@@ -145,8 +146,7 @@ async function findCreatedClass(sent: SaveClassArgs, signal: AbortSignal): Promi
     .abortSignal(signal)
     .maybeSingle();
   if (error) throw error;
-  const found = data && toSaveClassArgs(data.id, classFormFromRow(data));
-  return found && sameClassContent(found, sent) ? found._id : null;
+  return data && isCreatedClass(data, sent) ? data.id : null;
 }
 
 /** Cria ou edita a turma (T5). Devolve o id. */
@@ -167,6 +167,15 @@ export function useCloseClass() {
   return useSchoolWrite(async (classId: string, signal) => {
     const { error } = await supabase.rpc("close_school_class", { _class_id: classId }).abortSignal(signal);
     if (error) throw error;
+  }, refreshAfterClassWrite);
+}
+
+/** "Cancelar inscrições da turma" (T7). */
+export function useCancelClassRegistrations() {
+  return useSchoolWrite(async (classId: string, signal) => {
+    const { data, error } = await supabase.rpc("cancel_class_registrations", { _class_id: classId }).abortSignal(signal);
+    if (error) throw error;
+    return readBulkCancel(data);
   }, refreshAfterClassWrite);
 }
 

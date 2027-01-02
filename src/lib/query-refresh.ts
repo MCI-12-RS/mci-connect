@@ -42,6 +42,12 @@ export function isHierarchyQueryKey(queryKey: QueryKey): boolean {
 }
 
 /**
+ * As inscrições (INS.03): a configuração e as contagens da turma e do evento, e o que a pessoa vê na
+ * página de inscrição, no comprovante e em "Minhas inscrições".
+ */
+const REGISTRATION_QUERY_ROOTS: readonly QueryKey[] = [["registration_config"], ["registration_summary"], ["registration"]];
+
+/**
  * As telas de Escolas e Turmas (ESC.02): as escolas, as turmas (com as aulas e as presenças), os
  * alunos, as pessoas que se pode escolher e as "Escolas concluídas" do cadastro. Uma gravação em
  * qualquer uma muda as contagens ou os nomes das outras.
@@ -52,6 +58,7 @@ const SCHOOL_QUERY_ROOTS: readonly QueryKey[] = [
   ["school_enrollments"],
   ["school_people"],
   ["member_certifications"],
+  ...REGISTRATION_QUERY_ROOTS,
 ];
 
 /** Depois de toda gravação de escola, aluno, situação ou certificação. */
@@ -59,9 +66,14 @@ export function refreshAfterSchoolWrite(queryClient: QueryClient): Promise<void>
   return refreshRoots(queryClient, SCHOOL_QUERY_ROOTS);
 }
 
-/** Depois de toda inscrição: a situação, as vagas, "Minhas inscrições" e os alunos da turma. */
+/** Depois de toda inscrição: a situação, as vagas, "Minhas inscrições", os eventos e os alunos da turma. */
 export async function refreshAfterRegistrationWrite(queryClient: QueryClient): Promise<void> {
-  await Promise.all([refreshRoots(queryClient, [["registration"]]), refreshAfterSchoolWrite(queryClient)]);
+  await refreshRoots(queryClient, [["church_events"], ...SCHOOL_QUERY_ROOTS]);
+}
+
+/** Depois de toda gravação de evento, inclusive o cancelamento (T11, T12). */
+export function refreshAfterEventWrite(queryClient: QueryClient): Promise<void> {
+  return refreshRoots(queryClient, [["church_events"], ...REGISTRATION_QUERY_ROOTS]);
 }
 
 /**

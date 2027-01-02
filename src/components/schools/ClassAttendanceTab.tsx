@@ -130,7 +130,7 @@ export function ClassAttendanceTab({
             {SCHOOLS_TEXTS.students.enroll}
           </Button>
         )}
-        {enrolling && <EnrollDialog classId={schoolClass.id ?? ""} onClose={() => setEnrolling(false)} />}
+        {enrolling && <EnrollDialog isPaid={schoolClass.is_paid === true} classId={schoolClass.id ?? ""} onClose={() => setEnrolling(false)} />}
       </div>
     );
   }

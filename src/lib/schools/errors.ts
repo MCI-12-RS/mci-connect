@@ -1,4 +1,4 @@
-// A falha de uma gravação de Escolas e Turmas (ESC.02): a recusa da regra com o campo e os itens do
+// A falha de uma gravação de Escolas, Turmas e Eventos (ESC.02, INS.03): a recusa da regra com o campo e os itens do
 // lote, a falta de permissão, o registro que sumiu e a queda de conexão. Sem React.
 
 import { gateCode, isJsonObject, isPermissionDenied, parseAppError, type GateCode } from "@/lib/errors";
@@ -15,6 +15,8 @@ export interface SchoolRefusal {
   code: string;
   message: string;
   field: string | null;
+  /** A linha da lista de valores (T6); nula nas outras recusas. */
+  index: number | null;
   items: RefusedItem[];
   /** As turmas e os eventos que impedem a ação (`classes`). */
   names: string[];
@@ -47,11 +49,12 @@ function readItems(value: unknown): RefusedItem[] {
 export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
   const appError = parseAppError(error);
   if (!appError) return null;
-  const { field, items, classes } = appError.detail;
+  const { field, index, items, classes } = appError.detail;
   return {
     code: appError.code,
     message: appError.message,
     field: text(field) || null,
+    index: typeof index === "number" ? index : null,
     items: readItems(items),
     names: Array.isArray(classes) ? classes.map(text).filter(Boolean) : [],
   };
@@ -60,6 +63,7 @@ export function parseSchoolRefusal(error: unknown): SchoolRefusal | null {
 /** A certificação revogada e a pessoa que saiu de Em Consolidação (excluída ou já concluída). */
 const GONE_CODES: ReadonlySet<string> = new Set([
   "certification_not_found",
+  "event_not_found",
   "consolidation_person_not_found",
   "consolidation_already_concluded",
 ]);

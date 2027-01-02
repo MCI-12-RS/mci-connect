@@ -27,6 +27,8 @@ export const ACCESS_TEXTS = {
 /** Menu lateral (T1, UXD-13, UXD-14). */
 export const MENU_TEXTS = {
   dashboard: "Dashboard",
+  /** Eventos da igreja; `events` é a Auditoria. */
+  churchEvents: "Eventos",
   members: "Membros",
   cells: "Células",
   reports: "Relatórios",
@@ -56,6 +58,7 @@ export const OWN_DATA_TEXTS = {
 
 /** Títulos (`h1`) das telas, para o estado sem acesso manter o da rota (T12). */
 export const SCREEN_TITLES = {
+  churchEvents: "Eventos",
   members: "Membros",
   cells: "Células",
   cellReports: "Relatórios de Células",

@@ -11,7 +11,9 @@ export type PersonOptionRow = Database["public"]["Functions"]["person_options"][
 export function enrollBlockReason(person: PersonOptionRow): string | null {
   if (person.already_in_class) return TEXTS.enroll.alreadyInClass;
   if (person.teacher_of_class) return TEXTS.enroll.teacherOfClass;
+  if (person.registration_status === "pending_payment") return TEXTS.enroll.pendingPayment;
   if (person.in_progress_class_name) return TEXTS.enroll.inProgress(person.in_progress_class_name);
+  if (person.registered_elsewhere) return TEXTS.enroll.registeredElsewhere;
   if (person.missing_prerequisites?.length) return TEXTS.enroll.missing(person.missing_prerequisites);
   return null;
 }

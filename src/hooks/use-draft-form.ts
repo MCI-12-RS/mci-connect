@@ -32,7 +32,9 @@ export function useDraftForm<Values, Field extends string>({ opening, validate, 
     pendingFocus.current = null;
   });
 
-  const update = (changes: Partial<Values>, field: Field) => {
+  /** `field`: o que a pessoa mudou; a recusa do servidor nele sai. */
+  const update = (changes: Partial<Values>, field: Field | readonly Field[]) => {
+    const changed = new Set<Field>(typeof field === "string" ? [field] : field);
     const next = { ...values, ...changes };
     setValues(next);
     const fresh = validate(next);
@@ -41,7 +43,7 @@ export function useDraftForm<Values, Field extends string>({ opening, validate, 
       for (const shown of fields) {
         if (!current[shown]) continue;
         if (fromServer.current.has(shown)) {
-          if (shown === field) fromServer.current.delete(shown);
+          if (changed.has(shown)) fromServer.current.delete(shown);
           else kept[shown] = current[shown];
         } else if (fresh[shown]) kept[shown] = fresh[shown];
       }

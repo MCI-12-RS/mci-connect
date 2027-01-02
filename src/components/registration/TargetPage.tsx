@@ -8,7 +8,7 @@ import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
 import type { RegistrationPage } from "@/lib/registration/types";
 import { cn } from "@/lib/utils";
 import { RegistrationActions, RegistrationCard } from "./RegistrationCard";
-import { TargetImage } from "./TargetImage";
+import { EntityImage } from "@/components/images/EntityImage";
 
 const TEXTS = REGISTRATION_TEXTS.page;
 
@@ -43,7 +43,7 @@ export function TargetPage({ page, signedIn }: { page: RegistrationPage; signedI
   return (
     <div className="space-y-5 pb-8">
       {/* A imagem da escola é opcional; a do evento, sem ela, é a arte neutra (PAD-EE-B). */}
-      {details && (details.image_path || !isClass) && <TargetImage path={details.image_path} alt={title} />}
+      {details && (details.image_path || !isClass) && <EntityImage path={details.image_path} title={title} className="rounded-lg" />}
       {details && isClass && <SchoolColorBand primary={details.primary_color} secondary={details.secondary_color} />}
       <div className="space-y-2">
         <h1 ref={headingRef} tabIndex={-1} className="break-words text-2xl font-bold outline-none">
