@@ -110,7 +110,7 @@ export function PriceListFields({ values, errors, context, fieldId, onChange }: 
                   />
                   <FieldMessages id={fieldId(amountField)} error={errors[amountField]} />
                 </div>
-                <div className={cn(FIELD_BLOCK, "min-w-36 flex-1")}>
+                <div className={cn(FIELD_BLOCK, "min-w-40 flex-1")}>
                   <Label htmlFor={fieldId(untilField)}>{TEXTS.until}</Label>
                   <Input
                     id={fieldId(untilField)}
