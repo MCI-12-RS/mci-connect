@@ -66,9 +66,15 @@ export function refreshAfterSchoolWrite(queryClient: QueryClient): Promise<void>
   return refreshRoots(queryClient, SCHOOL_QUERY_ROOTS);
 }
 
-/** Depois de toda inscrição: a situação, as vagas, "Minhas inscrições", os eventos e os alunos da turma. */
+/** A lista "Em Consolidação" e a pessoa aberta nela (INS.03, T19). */
+const CONSOLIDATION_ROOT: QueryKey = ["consolidation"];
+
+/**
+ * Depois de toda inscrição: a situação, as vagas, "Minhas inscrições", os eventos, os alunos da turma e a
+ * lista "Em Consolidação", em que entra quem ainda não tinha cadastro.
+ */
 export async function refreshAfterRegistrationWrite(queryClient: QueryClient): Promise<void> {
-  await refreshRoots(queryClient, [["church_events"], ...SCHOOL_QUERY_ROOTS]);
+  await refreshRoots(queryClient, [["church_events"], CONSOLIDATION_ROOT, ...SCHOOL_QUERY_ROOTS]);
 }
 
 /** Depois de toda gravação de evento, inclusive o cancelamento (T11, T12). */
@@ -86,9 +92,6 @@ export async function refreshAfterClassWrite(queryClient: QueryClient): Promise<
     queryClient.invalidateQueries({ queryKey: ACCESS_ROOT }, { cancelRefetch: false }),
   ]);
 }
-
-/** A lista "Em Consolidação" e a pessoa aberta nela (INS.03, T19). */
-const CONSOLIDATION_ROOT: QueryKey = ["consolidation"];
 
 /**
  * Depois de editar ou excluir alguém Em Consolidação: o nome aparece também nos alunos e nas

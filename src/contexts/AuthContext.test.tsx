@@ -155,6 +155,40 @@ describe("AuthContext: fim da sessão do membro excluído (E2.01, RN-14, DT-20)"
     await waitFor(() => expect(localStorage.getItem(draft)).toBeNull());
   });
 
+  describe("a credencial da inscrição sem login não passa para a próxima pessoa (INS.03)", () => {
+    const KEY = "mci:registration:event:e1";
+    beforeEach(() => {
+      sessionStorage.setItem(KEY, "credencial");
+      sessionStorage.setItem("outra", "fica");
+    });
+
+    it("sai com a saída pedida", async () => {
+      renderApp();
+      (await screen.findByRole("button", { name: "Sair" })).click();
+      await waitFor(() => expect(sessionStorage.getItem(KEY)).toBeNull());
+      expect(sessionStorage.getItem("outra")).toBe("fica");
+    });
+
+    it("sai com a sessão que cai, e fica enquanto há sessão", async () => {
+      renderApp();
+      await screen.findByRole("button", { name: "Sair" });
+      expect(sessionStorage.getItem(KEY)).toBe("credencial");
+      await act(async () => {
+        mock.state.listener?.("SIGNED_OUT", null);
+      });
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("sai com o fim forçado, mesmo sem o evento SIGNED_OUT", async () => {
+      renderApp();
+      await screen.findByRole("button", { name: "Sair" });
+      mock.state.ownRead = () => Promise.resolve({ data: null, error: null });
+      mock.signOut.mockImplementationOnce(async () => ({ error: new Error("sem conexão") }) as never);
+      await act(async () => requestSessionCheck());
+      await waitFor(() => expect(sessionStorage.getItem(KEY)).toBeNull());
+    });
+  });
+
   it("queda de conexão não encerra a sessão", async () => {
     renderApp();
     await screen.findByRole("button", { name: "Sair" });

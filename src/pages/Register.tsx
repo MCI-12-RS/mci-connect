@@ -102,7 +102,7 @@ const Register = ({ kind }: { kind: RegistrationKind }) => {
     if (!sessionReady || isPending || !page) return <PageLoading />;
     if (!step) return <TargetPage page={page} signedIn={signedIn} />;
     if (signedIn && step !== "check") return <MemberFlow key={page.id} page={page} step={step} who={who} goTo={goTo} onBack={goBack} />;
-    return <PublicFlow key={page.id} page={page} step={step} goTo={goTo} onBack={goBack} signedIn={signedIn} onRegistered={() => void refetch()} />;
+    return <PublicFlow key={page.id} page={page} step={step} goTo={goTo} onBack={goBack} signedIn={signedIn} onSubmitted={() => void refetch()} />;
   };
 
   return <PublicShell>{content()}</PublicShell>;

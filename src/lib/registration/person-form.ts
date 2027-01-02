@@ -195,7 +195,7 @@ const SERVER_FIELDS: Readonly<Record<string, PersonField>> = {
   ministry_g12_id: "ministry",
   declared_guest: "ministry",
   cell_id: "cell",
-  consent_version: "authorized",
+  consent: "authorized",
 };
 
 /** Os campos da tela de uma recusa do servidor, sem repetir. */

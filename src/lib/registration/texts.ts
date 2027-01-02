@@ -17,6 +17,10 @@ export const REGISTRATION_TEXTS = {
     options: "Não foi possível carregar as opções.",
     check: "Não foi possível consultar. Verifique a conexão e tente de novo.",
     save: "Não foi possível salvar. Nada foi gravado. Verifique a conexão e tente de novo.",
+    /** Sem resposta, a inscrição pode ter sido gravada: reenviar com o mesmo identificador não cria outra (INS-14). */
+    unconfirmed: "Não foi possível confirmar o envio. Tente de novo: a inscrição não será repetida.",
+    /** O identificador já foi de outra pessoa; a tela já trocou por um novo. */
+    attemptUsed: "O envio anterior já tinha sido gravado. Para fazer esta inscrição, envie de novo.",
     receipt: "Não foi possível carregar o comprovante.",
     checkExpired: "O tempo da consulta acabou. Informe de novo o CPF e a data de nascimento.",
     challenge: "Não foi possível confirmar que você não é um robô. Tente de novo.",
