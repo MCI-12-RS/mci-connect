@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Info, Link2 } from "lucide-react";
 import { CopyLinkDialog } from "@/components/enrollment/CopyLinkDialog";
 import { FormDialog } from "@/components/form/FormDialog";
@@ -19,7 +18,6 @@ import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
 import { DELETION_TEXTS } from "@/lib/deletion/texts";
 import { priceLine } from "@/lib/enrollment/price";
 import type { TargetSummary } from "@/lib/enrollment/target";
-import { refreshAfterRegistrationWrite } from "@/lib/query-refresh";
 import { REGISTRANTS_TEXTS } from "@/lib/registrants/texts";
 import { EMPTY_PERSON, type PickedOption } from "@/lib/registration/person-form";
 import { OTHER_CONSENT_VERSION, REGISTRATION_TEXTS } from "@/lib/registration/texts";
@@ -84,7 +82,6 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
   // Um por inscrição: a nova tentativa repete o mesmo e não cria outra (INS-14).
   const registrationId = useRef(crypto.randomUUID());
   const submit = useRegistrationSubmit();
-  const queryClient = useQueryClient();
   const { lockedMinutes, lock } = useLockout();
   const link = useCopyRegistrationLink(target.kind, target.id);
 
@@ -114,8 +111,6 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
         ...(source === "existing" ? { memberId: person?.id } : { person: form.payload(), consentVersion: OTHER_CONSENT_VERSION }),
       })
       .catch(() => ({ kind: "try_again" as const }));
-    // As vagas podem ter acabado, ou o envio sem resposta foi gravado: a lista atrás do diálogo confere.
-    if (outcome.kind === "refused" || outcome.kind === "try_again") void refreshAfterRegistrationWrite(queryClient);
     switch (outcome.kind) {
       case "ok":
         if (outcome.data.status === "pending_payment") {
@@ -136,14 +131,18 @@ export function RegisterPersonDialog({ target, summary, today, onClose, onCloseA
         lock(outcome.minutes);
         return;
       case "refused":
-        if (outcome.code === "attempt_already_used") registrationId.current = crypto.randomUUID();
+        if (outcome.code === "attempt_already_used") {
+          registrationId.current = crypto.randomUUID();
+          setFailure(REGISTRATION_TEXTS.failure.attemptUsed);
+          return;
+        }
         if (source === "existing" || !form.showRefusal(outcome)) setTopMessage(outcome.message);
         return;
       case "not_found":
         setTopMessage(REGISTRATION_TEXTS.page.notFound);
         return;
       default:
-        setFailure(REGISTRATION_TEXTS.failure.save);
+        setFailure(REGISTRATION_TEXTS.failure.unconfirmed);
     }
   };
 
