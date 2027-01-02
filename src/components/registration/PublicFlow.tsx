@@ -65,7 +65,14 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
   const [notice, setNotice] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const registrationId = useRef(crypto.randomUUID());
-  const receipt = usePublicReceipt(target, session);
+  /** O passo em que a página foi aberta. */
+  const openedAt = useRef(step);
+  const receipt = usePublicReceipt(target, session, () => {
+    clearCredential(page.kind, page.id);
+    setSession(null);
+    setNotice(TEXTS.failure.checkExpired);
+    goTo("check", { replace: true });
+  });
 
   // Ao recarregar, a situação volta pela credencial: identificar de novo contaria no limite (INS-25).
   const { kind, id } = page;
@@ -77,8 +84,11 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
       if (!current) return;
       if (outcome.kind === "ok" && (outcome.data.registration || outcome.data.firstName)) {
         const { firstName, registration } = outcome.data;
-        setSession({ credential, known: true, firstName, registration, blocked: null, justCreated: false, typedName: null });
-        setRestored(true);
+        // "Consultar inscrição" aberta de novo pede de quem é, em vez de dizer só que não há inscrição.
+        if (registration || openedAt.current !== "check") {
+          setSession({ credential, known: true, firstName, registration, blocked: null, justCreated: false, typedName: null });
+          setRestored(openedAt.current === "identify");
+        }
       } else if (outcome.kind === "ok" || outcome.kind === "session_expired") clearCredential(kind, id);
       setRestoring(false);
     });
@@ -99,6 +109,12 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
     setRestored(false);
     goTo("person", { replace: true });
   }, [skipIdentify, goTo]);
+
+  // Voltar à conclusão depois de "Fazer nova inscrição": não há mais o que mostrar nela.
+  const nothingDone = step === "done" && session !== null && !session.registration;
+  useEffect(() => {
+    if (nothingDone) goTo(null, { replace: true });
+  }, [nothingDone, goTo]);
 
   const forget = () => {
     clearCredential(page.kind, page.id);
@@ -184,11 +200,11 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
         receiptName={session.typedName ?? undefined}
         justCreated={session.justCreated}
         onRestart={
-          closed
+          closed || session.blocked
             ? undefined
             : () => {
                 registrationId.current = crypto.randomUUID();
-                setSession({ ...session, registration: null, blocked: null });
+                setSession({ ...session, registration: null });
                 startRegistration();
               }
         }
@@ -287,7 +303,9 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
 }
 
 /** O comprovante de quem foi identificado, pela credencial. */
-function usePublicReceipt({ kind, id }: RegistrationTarget, session: PublicSession | null) {
+function usePublicReceipt({ kind, id }: RegistrationTarget, session: PublicSession | null, onExpired: () => void) {
+  const expired = useRef(onExpired);
+  expired.current = onExpired;
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [isLoading, setLoading] = useState(false);
   const credential = session?.credential ?? null;
@@ -303,6 +321,8 @@ function usePublicReceipt({ kind, id }: RegistrationTarget, session: PublicSessi
       if (latest.current !== number) return;
       setReceipt(outcome.kind === "ok" ? outcome.data.receipt : null);
       setLoading(false);
+      // A credencial vale uma hora: depois dela, só identificando de novo.
+      if (outcome.kind === "session_expired") expired.current();
     });
   }, [kind, id, credential, number]);
 
@@ -343,6 +363,9 @@ function PublicPersonSteps(props: PublicPersonStepsProps) {
     initial: { ...EMPTY_PERSON, cpf: identity.cpf, birth_date: identity.birthDate },
   });
   const reason = session.blocked?.message ?? closed;
+
+  // A falha é daquele envio: some ao sair da Revisão.
+  useEffect(() => setFailure(null), [step]);
 
   // Ao recarregar na Revisão, os dados digitados não existem mais: volta para preenchê-los.
   const emptyReview = step === "review" && !session.known && !refused && form.values.name === "";

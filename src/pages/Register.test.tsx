@@ -296,6 +296,60 @@ describe("sem login", () => {
   });
 });
 
+describe("com a credencial guardada", () => {
+  const ENDED = situation({ status: "expired", receipt_number: null, receipt_method: null });
+  const status = (registration: unknown, over = {}) => ({ body: { result: "ok", first_name: "Rute", registration, receipt: null, ...over } });
+  const restoreAt = (step: string) => {
+    sessionStorage.setItem(`mci:registration:event:${TARGET_ID}`, CREDENTIAL);
+    open(eventPage(), `?step=${step}`);
+  };
+
+  it("vencida no envio, depois de recarregar: volta à identificação, com o aviso", async () => {
+    answer("status", status(null));
+    answer("submit", { status: 401, body: { result: "session_expired" } });
+    restoreAt("person");
+    await heading("Olá, Rute!");
+    fireEvent.click(button("Continuar"));
+    await heading("Revisão");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(button("Confirmar inscrição"));
+    await heading("Quem é você?");
+    expect(screen.getByText(/O tempo para concluir a inscrição acabou/)).toBeInTheDocument();
+  });
+
+  it("Fazer nova inscrição e Voltar: nunca uma tela vazia", async () => {
+    answer("status", status(ENDED));
+    restoreAt("done");
+    await heading("Sua inscrição");
+    fireEvent.click(button("Fazer nova inscrição"));
+    await heading("Olá, Rute!");
+    fireEvent.click(button("Voltar"));
+    await heading("Encontro de Casais");
+  });
+
+  it("expirada de quem não pode mais se inscrever: sem Fazer nova inscrição (INS-27)", async () => {
+    answer("identify", identified({ known: true, first_name: "Rute", registration: ENDED, blocked: { code: "age_not_allowed", message: "Idade." } }));
+    open(eventPage(), "?step=check");
+    await identify();
+    await heading("Sua inscrição");
+    expect(screen.queryByRole("button", { name: "Fazer nova inscrição" })).not.toBeInTheDocument();
+  });
+
+  it("Consultar inscrição sem inscrição guardada pede de quem é", async () => {
+    answer("status", status(null));
+    restoreAt("check");
+    await heading("Consultar inscrição");
+    expect(await screen.findByLabelText("CPF")).toBeInTheDocument();
+  });
+
+  it("vencida ao ler o comprovante: pede a identificação de novo", async () => {
+    answer("status", status(situation()), { status: 401, body: { result: "session_expired" } });
+    restoreAt("done");
+    expect(await screen.findByText(/O tempo da consulta acabou/)).toBeInTheDocument();
+    expect(screen.getByLabelText("CPF")).toBeInTheDocument();
+  });
+});
+
 describe("com login", () => {
   beforeEach(() => {
     auth.value = SIGNED_IN;

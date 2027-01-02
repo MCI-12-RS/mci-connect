@@ -71,6 +71,9 @@ export function MemberFlow({ page, step, who, goTo, onBack }: MemberFlowProps) {
     if (nothingDone) goTo(null, { replace: true });
   }, [nothingDone, goTo]);
 
+  // A falha é daquele envio: some ao sair da Revisão ou trocar a pessoa.
+  useEffect(() => setFailure(null), [step, who]);
+
   const send: Send = async (request, onRefused) => {
     setFailure(null);
     const outcome = await submit

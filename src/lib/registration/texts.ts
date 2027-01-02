@@ -17,6 +17,7 @@ export const REGISTRATION_TEXTS = {
     check: "Não foi possível consultar. Verifique a conexão e tente de novo.",
     save: "Não foi possível salvar. Nada foi gravado. Verifique a conexão e tente de novo.",
     receipt: "Não foi possível carregar o comprovante.",
+    checkExpired: "O tempo da consulta acabou. Informe de novo o CPF e a data de nascimento.",
     challenge: "Não foi possível confirmar que você não é um robô. Tente de novo.",
     expired: "O tempo para concluir a inscrição acabou. Informe de novo o CPF e a data de nascimento. O que você preencheu continua aqui.",
   },
