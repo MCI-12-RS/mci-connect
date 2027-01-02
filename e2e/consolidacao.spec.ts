@@ -154,6 +154,8 @@ test("excluir sem impedimento; o selo na lista de excluídos e a volta para a li
   await row.getByRole("button", { name: `Restaurar ${C.BETO.name}` }).click();
   await expect(page.getByText("O cadastro volta para a lista Em Consolidação, com os mesmos dados.")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: /^Restaurar/ }).click();
+  // Com o diálogo aberto, a tabela sai da árvore de acessibilidade: espera ele fechar antes de conferi-la.
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: C.BETO.name })).toHaveCount(0);
   await openList(page);
   await expect(page.getByText(C.BETO.name)).toBeVisible();
