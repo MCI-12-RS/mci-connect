@@ -1,0 +1,51 @@
+{
+  "description": "INS-03, INS-04: o último dia da inscrição, o valor de um dia e o que impede salvar a lista de valores. Fonte única do pgTAP (ins01_02_cases, gerado) e do Vitest de src/lib/registrations. Em list, hoje e o prazo são os de list_context.",
+  "last_day": [
+    {"id":"class-empty","kind":"class","deadline":null,"start":"2027-05-15","end":"2027-07-30","expected":"2027-05-15"},
+    {"id":"class-set","kind":"class","deadline":"2027-05-10","start":"2027-05-15","end":"2027-07-30","expected":"2027-05-10"},
+    {"id":"class-during","kind":"class","deadline":"2027-06-10","start":"2027-05-15","end":"2027-07-30","expected":"2027-06-10"},
+    {"id":"class-capped","kind":"class","deadline":"2027-08-10","start":"2027-05-15","end":"2027-07-30","expected":"2027-07-30"},
+    {"id":"event-empty","kind":"event","deadline":null,"start":"2027-03-10","end":"2027-03-10","expected":"2027-03-10"},
+    {"id":"event-set","kind":"event","deadline":"2027-03-08","start":"2027-03-10","end":"2027-03-10","expected":"2027-03-08"},
+    {"id":"event-capped","kind":"event","deadline":"2027-03-12","start":"2027-03-10","end":"2027-03-10","expected":"2027-03-10"}
+  ],
+  "price": [
+    {"id":"first","note":"o dia do \"até\" está incluído","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"},{"amount":180,"until":null}],"today":"2027-04-10","last_day":"2027-05-10","expected":{"amount":120,"until":"2027-04-10","next_amount":150,"next_from":"2027-04-11"}},
+    {"id":"second","note":"no dia seguinte, o segundo","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"},{"amount":180,"until":null}],"today":"2027-04-11","last_day":"2027-05-10","expected":{"amount":150,"until":"2027-04-30","next_amount":180,"next_from":"2027-05-01"}},
+    {"id":"last","note":"sem data: até o prazo","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"},{"amount":180,"until":null}],"today":"2027-05-01","last_day":"2027-05-10","expected":{"amount":180,"until":null,"next_amount":null,"next_from":null}},
+    {"id":"last-day","note":"no dia do prazo","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"},{"amount":180,"until":null}],"today":"2027-05-10","last_day":"2027-05-10","expected":{"amount":180,"until":null,"next_amount":null,"next_from":null}},
+    {"id":"after-deadline","note":"depois do prazo, nenhum","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"},{"amount":180,"until":null}],"today":"2027-05-11","last_day":"2027-05-10","expected":null},
+    {"id":"single","note":"valor único","prices":[{"amount":50,"until":null}],"today":"2027-01-01","last_day":"2027-05-10","expected":{"amount":50,"until":null,"next_amount":null,"next_from":null}},
+    {"id":"free-period","note":"gratuito num período","prices":[{"amount":0,"until":"2027-02-01"},{"amount":30,"until":null}],"today":"2027-02-01","last_day":"2027-05-10","expected":{"amount":0,"until":"2027-02-01","next_amount":30,"next_from":"2027-02-02"}},
+    {"id":"ends-before","note":"a lista acaba antes do prazo: ainda vale","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"}],"today":"2027-04-30","last_day":"2027-05-10","expected":{"amount":150,"until":"2027-04-30","next_amount":null,"next_from":null}},
+    {"id":"ended","note":"a lista acabou antes do prazo","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"}],"today":"2027-05-01","last_day":"2027-05-10","expected":null},
+    {"id":"until-is-deadline","note":"o \"até\" é o prazo: não há próximo","prices":[{"amount":10,"until":"2027-05-10"},{"amount":20,"until":null}],"today":"2027-05-10","last_day":"2027-05-10","expected":{"amount":10,"until":"2027-05-10","next_amount":null,"next_from":null}},
+    {"id":"cents","note":"centavos","prices":[{"amount":99.99,"until":null}],"today":"2027-05-10","last_day":"2027-05-10","expected":{"amount":99.99,"until":null,"next_amount":null,"next_from":null}}
+  ],
+  "list_context": {"today": "2027-03-01", "last_day": "2027-05-10"},
+  "list": [
+    {"id":"ok","note":"a lista da UV","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"},{"amount":180,"until":null}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"free","note":"gratuito","prices":[{"amount":0,"until":null}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"ends-before","note":"pode acabar antes do prazo (a tela avisa)","prices":[{"amount":120,"until":"2027-04-10"},{"amount":150,"until":"2027-04-30"}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"max","note":"o maior valor","prices":[{"amount":99999.99,"until":null}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"today","note":"hoje serve","prices":[{"amount":1,"until":"2027-03-01"},{"amount":2,"until":null}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"ten","note":"10 valores","prices":[{"amount":0,"until":"2027-04-01"},{"amount":1,"until":"2027-04-02"},{"amount":2,"until":"2027-04-03"},{"amount":3,"until":"2027-04-04"},{"amount":4,"until":"2027-04-05"},{"amount":5,"until":"2027-04-06"},{"amount":6,"until":"2027-04-07"},{"amount":7,"until":"2027-04-08"},{"amount":8,"until":"2027-04-09"},{"amount":9,"until":"2027-04-10"}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"empty","note":"sem valor","prices":[],"saved":[],"code":"price_required","message":"Informe pelo menos um valor.","index":0},
+    {"id":"missing","note":"lista ausente","prices":null,"saved":[],"code":"price_required","message":"Informe pelo menos um valor.","index":0},
+    {"id":"eleven","note":"11 valores","prices":[{"amount":0,"until":"2027-04-01"},{"amount":1,"until":"2027-04-02"},{"amount":2,"until":"2027-04-03"},{"amount":3,"until":"2027-04-04"},{"amount":4,"until":"2027-04-05"},{"amount":5,"until":"2027-04-06"},{"amount":6,"until":"2027-04-07"},{"amount":7,"until":"2027-04-08"},{"amount":8,"until":"2027-04-09"},{"amount":9,"until":"2027-04-10"},{"amount":10,"until":"2027-04-11"}],"saved":[],"code":"too_many_prices","message":"Informe no máximo 10 valores.","index":10},
+    {"id":"negative","note":"negativo","prices":[{"amount":-1,"until":null}],"saved":[],"code":"price_amount_invalid","message":"Informe um valor de R$ 0,00 a R$ 99.999,99.","index":0},
+    {"id":"too-big","note":"acima do limite","prices":[{"amount":100000,"until":null}],"saved":[],"code":"price_amount_invalid","message":"Informe um valor de R$ 0,00 a R$ 99.999,99.","index":0},
+    {"id":"three-decimals","note":"três casas","prices":[{"amount":10.005,"until":null}],"saved":[],"code":"price_amount_invalid","message":"Informe um valor de R$ 0,00 a R$ 99.999,99.","index":0},
+    {"id":"text","note":"valor em texto","prices":[{"amount":"10","until":null}],"saved":[],"code":"price_amount_invalid","message":"Informe um valor de R$ 0,00 a R$ 99.999,99.","index":0},
+    {"id":"null-amount","note":"sem valor na linha","prices":[{"amount":10,"until":"2027-04-01"},{"amount":null,"until":null}],"saved":[],"code":"price_amount_invalid","message":"Informe um valor de R$ 0,00 a R$ 99.999,99.","index":1},
+    {"id":"bad-date","note":"data inexistente","prices":[{"amount":1,"until":"2027-02-30"}],"saved":[],"code":"price_until_invalid","message":"Data do valor inválida.","index":0},
+    {"id":"br-date","note":"outro formato","prices":[{"amount":1,"until":"10/04/2027"}],"saved":[],"code":"price_until_invalid","message":"Data do valor inválida.","index":0},
+    {"id":"undated-middle","note":"só o último sem data","prices":[{"amount":1,"until":null},{"amount":2,"until":"2027-04-10"}],"saved":[],"code":"price_until_required","message":"Só o último valor pode ficar sem data.","index":0},
+    {"id":"repeated","note":"datas iguais","prices":[{"amount":1,"until":"2027-04-10"},{"amount":2,"until":"2027-04-10"}],"saved":[],"code":"price_dates_order","message":"As datas dos valores precisam ser crescentes, sem repetir.","index":1},
+    {"id":"unordered","note":"fora de ordem","prices":[{"amount":1,"until":"2027-04-10"},{"amount":2,"until":"2027-04-09"}],"saved":[],"code":"price_dates_order","message":"As datas dos valores precisam ser crescentes, sem repetir.","index":1},
+    {"id":"at-deadline","note":"no prazo serve","prices":[{"amount":1,"until":"2027-05-10"}],"saved":[],"code":null,"message":null,"index":null},
+    {"id":"after-deadline","note":"depois do prazo","prices":[{"amount":1,"until":"2027-05-11"}],"saved":[],"code":"price_after_deadline","message":"A data do valor não pode passar do prazo de inscrição.","index":0},
+    {"id":"past","note":"data nova no passado","prices":[{"amount":1,"until":"2027-02-28"},{"amount":2,"until":null}],"saved":[],"code":"price_until_past","message":"A data do valor não pode estar no passado.","index":0},
+    {"id":"past-saved","note":"já estava gravada","prices":[{"amount":1,"until":"2027-02-28"},{"amount":2,"until":null}],"saved":["2027-02-28"],"code":null,"message":null,"index":null}
+  ]
+}

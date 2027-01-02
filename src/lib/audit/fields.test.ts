@@ -75,6 +75,13 @@ describe("RN-20 (c): valores legíveis", () => {
     ["school_enrollment", "status", "in_progress", "Em andamento"],
     ["school_enrollment", "status_reason", "approved", "approved"],
     ["member_certification", "source", "manual", "Concedida manualmente"],
+    ["school", "receipt_prefix", "UV", "UV"],
+    ["church_event", "starts_at", "2027-03-10T22:00:00+00:00", "10/03/2027 19:00"],
+    ["church_event", "ends_at", null, "(vazio)"],
+    ["registration", "status", "pending_payment", "Aguardando pagamento"],
+    ["registration", "enrollment_step", "awaiting_approval", "Aguardando aprovação"],
+    ["registration", "amount", 120, "R$ 120,00"],
+    ["registration", "amount", 0, "R$ 0,00"],
     ["member_certification", "enrollment_id", "T1 (Escola A)", "T1 (Escola A)"],
   ])("%s.%s = %j → %s", (entity, field, raw, expected) => {
     expect(value(entity, field, raw)).toBe(expected);

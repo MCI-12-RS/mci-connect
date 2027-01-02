@@ -139,6 +139,7 @@ describe("RoleForm (T3)", () => {
       "Células",
       "Relatórios",
       "Escolas",
+      "Eventos",
       "Consolidação",
       "Funções e auditoria",
     ]);

@@ -333,6 +333,7 @@ describe("matricular (T8, ESC-11)", () => {
     is_teacher: false,
     already_in_class: false,
     in_consolidation: false,
+    block_code: null, block_message: null, registered_elsewhere: false, registration_status: null,
     current_class_name: null,
     missing_prerequisites: [],
     last_failed_class_name: null,

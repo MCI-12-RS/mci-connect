@@ -59,6 +59,8 @@ describe("UX-18: rótulos de ação e de entidade", () => {
       "Matrícula",
       "Chamada",
       "Certificação",
+      "Evento",
+      "Inscrição",
       "Autenticação",
     ]);
   });
@@ -69,6 +71,7 @@ describe("UX-21: o autor", () => {
     expect(actorText({ actor_kind: "system", actor_label: null })).toBe("Sistema");
     expect(actorText({ actor_kind: "none", actor_label: null })).toBeNull();
     expect(actorText({ actor_kind: "member", actor_label: "Ana Souza" })).toBe("Ana Souza");
+    expect(actorText({ actor_kind: "registration_page", actor_label: "Página de inscrição" })).toBe("Página de inscrição");
   });
 });
 

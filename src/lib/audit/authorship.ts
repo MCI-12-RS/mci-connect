@@ -38,6 +38,8 @@ export function authorLabel(kind: AuthorKind | null | undefined, name: string | 
   switch (kind) {
     case "system":
       return TEXTS.system;
+    case "registration_page":
+      return TEXTS.registrationPage;
     case "legacy":
       return trimmed ? TEXTS.legacy(legacyName(trimmed)) : null;
     case "unknown":
