@@ -12,7 +12,7 @@
 //   401 { error, code: 'unauthenticated' }
 //   403 { error, code }                      forbidden e os códigos do portão
 //   413 { error, code: 'image_too_large' }   mais de 2 MB
-//   422 { error, code: 'image_type' }        não é JPEG, PNG ou WebP, está incompleta ou é animada
+//   422 { error, code: 'image_type' }        não é JPEG, PNG ou WebP, está incompleta ou é WebP animado
 //   422 { error, code, width, height }       image_ratio, image_too_small, image_too_big
 //   500 { error, code: 'server_error' }
 import { type DbError, gateErrorToHttp, HttpError } from '../../_shared/app-error.ts'
