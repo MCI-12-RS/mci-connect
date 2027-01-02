@@ -14,6 +14,7 @@ import { DuplicateClassForm } from "@/components/schools/DuplicateClassForm";
 import { EditLessonsDialog } from "@/components/schools/EditLessonsDialog";
 import { MyClass } from "@/components/schools/MyClass";
 import { ClassSituationBadge } from "@/components/schools/SchoolBadges";
+import { RegistrantsTab } from "@/components/registrants/RegistrantsTab";
 import { BackToList, LoadFailed, LoadingBlocks, RecordHeader, RecordNotFound } from "@/components/schools/SchoolScreenParts";
 import { StudentsTab } from "@/components/schools/StudentsTab";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -34,6 +35,7 @@ import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
 import { isUuid } from "@/lib/ids";
 import { requestLeave } from "@/lib/navigation/leave-guard";
 import { refreshAfterClassWrite } from "@/lib/query-refresh";
+import { ACTIVE_FILTERS, openRegistrations, pendingRegistrationFilters, type RegistrantFilters } from "@/lib/registrants/filters";
 import type { ClassDetailRow } from "@/lib/schools/fields";
 import {
   CLASSES_PATH,
@@ -52,7 +54,7 @@ import { SCHOOLS_TEXTS } from "@/lib/schools/texts";
 import { cn } from "@/lib/utils";
 
 const TEXTS = SCHOOLS_TEXTS.class;
-const TABS: readonly ClassTab[] = ["class", "students", "attendance"];
+const TABS: readonly ClassTab[] = ["class", "registrations", "students", "attendance"];
 
 type ClassDialog = "edit" | "duplicate" | "close" | "reopen" | "delete" | "lessons" | "cancel_registrations";
 
@@ -64,7 +66,7 @@ interface StaffClassProps {
   onDeleted: () => void;
 }
 
-/** A turma para o gestor e o professor (T7): as abas Turma, Alunos e Chamada. */
+/** A turma para o gestor e o professor (T7): as abas Turma, Inscritos (com inscrição pelo app), Alunos e Chamada. */
 function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassProps) {
   const classId = schoolClass.id ?? "";
   const navigate = useNavigate();
@@ -72,7 +74,9 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
   const isManager = schoolClass.viewer_role === "manager";
   const closed = schoolClass.is_closed === true;
   const canChange = isManager && !closed && !leaving;
-  const tab = readClassTab(params, isManager ? "manager" : "teacher");
+  const hasRegistrations = schoolClass.has_registrations === true;
+  const tabs = TABS.filter((option) => option !== "registrations" || hasRegistrations);
+  const tab = readClassTab(params, isManager ? "manager" : "teacher", hasRegistrations);
 
   const lessons = useClassLessons(classId);
   const students = useClassStudents(classId);
@@ -80,6 +84,7 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
 
   const headingRef = useHeadingFocus("class");
   const studentsTabRef = useRef<HTMLButtonElement>(null);
+  const registrationsTabRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useReturnFocus(headingRef, schoolClass);
   const [dialog, setDialog] = useState<ClassDialog | null>(null);
   const open = (next: ClassDialog) => (opener: HTMLElement | null) => {
@@ -95,6 +100,12 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
   const showStudents = (status: StudentFilter) => {
     returnFocus.setOpener(studentsTabRef.current);
     showTab("students", { status });
+    close();
+  };
+  /** O mesmo na aba Inscritos. */
+  const showRegistrations = (filters: RegistrantFilters) => {
+    returnFocus.setOpener(registrationsTabRef.current);
+    update((current) => openRegistrations(writeClassTab(current, "registrations"), filters));
     close();
   };
 
@@ -167,13 +178,18 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          const next = TABS.find((option) => option === value);
+          const next = tabs.find((option) => option === value);
           if (next) requestLeave(() => showTab(next));
         }}
       >
-        <TabsList aria-label={TEXTS.tabsLabel} className="grid h-auto w-full grid-cols-3 sm:max-w-md">
-          {TABS.map((option) => (
-            <TabsTrigger key={option} ref={option === "students" ? studentsTabRef : undefined} value={option} className="h-11 px-1 md:h-9">
+        <TabsList aria-label={TEXTS.tabsLabel} className={cn("grid h-auto w-full", hasRegistrations ? "grid-cols-4 sm:max-w-xl" : "grid-cols-3 sm:max-w-md")}>
+          {tabs.map((option) => (
+            <TabsTrigger
+              key={option}
+              ref={option === "students" ? studentsTabRef : option === "registrations" ? registrationsTabRef : undefined}
+              value={option}
+              className="h-11 px-1 md:h-9"
+            >
               {TEXTS.tabs[option]}
             </TabsTrigger>
           ))}
@@ -191,6 +207,17 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
             onOpenLesson={(lesson) => showTab("attendance", { lesson })}
           />
         </TabsContent>
+        {hasRegistrations && (
+          <TabsContent value="registrations" className="mt-6">
+            <RegistrantsTab
+              target={{ kind: "class", id: classId }}
+              isManager={isManager}
+              canChange={!closed && !leaving}
+              today={today}
+              onViewApproved={() => showStudents("approved")}
+            />
+          </TabsContent>
+        )}
         <TabsContent value="students" className="mt-6">
           <StudentsTab
             schoolClass={schoolClass}
@@ -225,7 +252,12 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         <EditLessonsDialog schoolClass={schoolClass} lessons={lessons.data} today={today} {...dialogProps} />
       )}
       {dialog === "close" && (
-        <CloseClassFlow schoolClass={schoolClass} onViewInProgress={() => showStudents("in_progress")} {...dialogProps} />
+        <CloseClassFlow
+          schoolClass={schoolClass}
+          onViewInProgress={() => showStudents("in_progress")}
+          onViewRegistrations={() => showRegistrations(pendingRegistrationFilters(schoolClass))}
+          {...dialogProps}
+        />
       )}
       {dialog === "reopen" && <ReopenClassFlow schoolClass={schoolClass} {...dialogProps} />}
       {dialog === "cancel_registrations" && <CancelClassRegistrationsFlow schoolClass={schoolClass} {...dialogProps} />}
@@ -236,7 +268,7 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
           onDeleted={onDeleted}
           onViewApproved={() => showStudents("approved")}
           onReopen={() => setDialog("reopen")}
-          onCancelRegistrations={() => setDialog("cancel_registrations")}
+          onViewRegistrations={() => showRegistrations(ACTIVE_FILTERS)}
           {...dialogProps}
         />
       )}
