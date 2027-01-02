@@ -55,6 +55,7 @@ export async function cleanup(env: E2EEnv) {
      SET LOCAL session_replication_role = replica;
      CREATE TEMP TABLE doomed ON COMMIT DROP AS SELECT id FROM public.church_events WHERE title LIKE 'E2E %';
      CREATE TEMP TABLE doomed_settings ON COMMIT DROP AS SELECT id FROM public.registration_settings WHERE event_id IN (SELECT id FROM doomed);
+     DELETE FROM public.receipts WHERE registration_id IN (SELECT id FROM public.registrations WHERE event_id IN (SELECT id FROM doomed));
      DELETE FROM public.registrations WHERE event_id IN (SELECT id FROM doomed);
      DELETE FROM public.registration_prices WHERE settings_id IN (SELECT id FROM doomed_settings);
      DELETE FROM public.registration_settings WHERE id IN (SELECT id FROM doomed_settings);
