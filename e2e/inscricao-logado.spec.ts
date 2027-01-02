@@ -142,6 +142,7 @@ test("WCAG 2.4.11: o foco nunca fica sob o rodapé em Meus dados e em Dados da p
     // Com os erros, o rodapé cresce.
     await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText(/^Confira os campos destacados/)).toBeVisible();
+    await I.expectFocusedFieldClear(page);
     expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(12);
     await expectNoHorizontalScroll(page);
   }

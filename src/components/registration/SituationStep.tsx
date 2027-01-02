@@ -78,10 +78,12 @@ export function SituationStep({
   const pendingEnrollment = status === "confirmed" && registration.enrollment_step === "pending" && (
     <p className="text-sm">{REGISTRATION_TEXTS.enrollmentPending}</p>
   );
+  const exempt = registration.receipt_method === "exempt" && !ended && <p className="text-sm">{TEXTS.exempt}</p>;
 
   return (
     <FlowStep title={titleOf({ justCreated, registration })} onBack={justCreated ? undefined : onBack}>
       {!showSummary && pendingEnrollment}
+      {!showSummary && exempt}
       {showSummary && (
         <section className="space-y-3 rounded-lg border bg-card p-4" data-testid="registration-situation">
           <div>
@@ -103,7 +105,7 @@ export function SituationStep({
           {status === "confirmed" && !justCreated && <p className="font-medium">{TEXTS.confirmed}</p>}
           {pendingEnrollment}
           {ended && <p className="font-medium">{status === "expired" ? TEXTS.expired : TEXTS.cancelled}</p>}
-          {registration.receipt_method === "exempt" && !ended && <p className="text-sm">{TEXTS.exempt}</p>}
+          {exempt}
           {madeBy && <p className="text-sm text-muted-foreground">{madeBy}</p>}
         </section>
       )}

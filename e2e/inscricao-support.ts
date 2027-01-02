@@ -232,6 +232,22 @@ export async function expectFocusAboveFooter(page: Page): Promise<number> {
   return seen.size;
 }
 
+/** O campo em foco agora, com a mensagem de erro dele, está inteiro acima do rodapé (que acabou de crescer). */
+export async function expectFocusedFieldClear(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const field = document.activeElement;
+        const footer = document.querySelector("[data-testid=flow-footer]");
+        const error = document.getElementById(`${field?.id}-error`);
+        if (!field || !footer || !error) return "sem campo com erro em foco";
+        const hidden = error.getBoundingClientRect().bottom - footer.getBoundingClientRect().top;
+        return field.getBoundingClientRect().top >= 0 && hidden <= 0 ? "livre" : `coberto: ${hidden}`;
+      }),
+    )
+    .toBe("livre");
+}
+
 /** As telas em que o foco é conferido: o celular de referência e o menor suportado. */
 export const SMALL_SCREENS = [
   { width: 360, height: 800 },

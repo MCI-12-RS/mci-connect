@@ -375,6 +375,13 @@ describe("o comprovante (T16)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Comprovante" })).not.toHaveFocus();
   });
 
+  it("isento: a conclusão também diz em texto (UX-EE-23)", async () => {
+    answer("status", { body: { result: "ok", first_name: "Rute", registration: situation(), receipt: receipt({ method: "exempt" }) } });
+    await confirm({ receipt_method: "exempt" });
+    await screen.findByTestId("receipt");
+    expect(screen.getByText("Isento de pagamento")).toBeInTheDocument();
+  });
+
   it("sem conseguir ler o comprovante, a conclusão mostra o resumo", async () => {
     answer("status", { status: 503, body: { result: "try_again" } });
     await confirm();

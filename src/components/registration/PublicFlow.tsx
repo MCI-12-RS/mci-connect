@@ -306,28 +306,27 @@ export function PublicFlow({ page, step, goTo, onBack, signedIn, onRegistered }:
 function usePublicReceipt({ kind, id }: RegistrationTarget, session: PublicSession | null, onExpired: () => void) {
   const expired = useRef(onExpired);
   expired.current = onExpired;
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [isLoading, setLoading] = useState(false);
+  /** A resposta do comprovante deste número; sem ela, ainda está carregando. */
+  const [answer, setAnswer] = useState<{ number: string; receipt: Receipt | null } | null>(null);
   const credential = session?.credential ?? null;
   const number = session?.registration?.receipt_number ?? null;
   const latest = useRef<string | null>(null);
 
   const load = useCallback(() => {
-    setReceipt(null);
+    setAnswer(null);
     latest.current = credential && number;
     if (!credential || !number) return;
-    setLoading(true);
     void fetchPublicStatus({ kind, id }, credential).then((outcome) => {
       if (latest.current !== number) return;
-      setReceipt(outcome.kind === "ok" ? outcome.data.receipt : null);
-      setLoading(false);
+      setAnswer({ number, receipt: outcome.kind === "ok" ? outcome.data.receipt : null });
       // A credencial vale uma hora: depois dela, só identificando de novo.
       if (outcome.kind === "session_expired") expired.current();
     });
   }, [kind, id, credential, number]);
 
   useEffect(load, [load]);
-  return { receipt, isLoading, retry: load };
+  const settled = answer?.number === number ? answer : null;
+  return { receipt: settled?.receipt ?? null, isLoading: number !== null && !settled, retry: load };
 }
 
 interface PublicPersonStepsProps {

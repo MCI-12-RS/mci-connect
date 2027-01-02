@@ -18,7 +18,10 @@ export function useFooterClearance() {
   const bodyRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
 
+  const pressing = useRef(false);
+
   const reveal = useCallback(() => {
+    if (pressing.current) return;
     const field = document.activeElement;
     const footer = footerRef.current;
     if (!field || !footer || !bodyRef.current?.contains(field)) return;
@@ -42,5 +45,18 @@ export function useFooterClearance() {
     requestAnimationFrame(reveal);
   }, [reveal]);
 
-  return { bodyRef, footerRef, onFocus };
+  /** Rolar entre o apertar e o soltar faria o clique cair em outro lugar: espera soltar. */
+  const onPointerDown = useCallback(() => {
+    pressing.current = true;
+    const release = () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      pressing.current = false;
+      requestAnimationFrame(reveal);
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+  }, [reveal]);
+
+  return { bodyRef, footerRef, onFocus, onPointerDown };
 }

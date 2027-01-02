@@ -223,6 +223,7 @@ test("WCAG 2.4.11: o foco nunca fica sob o rodapé, nem com os erros", async ({ 
     await page.getByLabel("É vinculado a uma célula?").click();
     await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText(/^Confira os campos destacados/)).toBeVisible();
+    await I.expectFocusedFieldClear(page);
     expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(6);
 
     await page.getByLabel("É vinculado a uma célula?").click();
@@ -230,7 +231,8 @@ test("WCAG 2.4.11: o foco nunca fica sob o rodapé, nem com os erros", async ({ 
     await page.getByRole("button", { name: "Confirmar inscrição" }).click();
     // O erro do aceite aparece inteiro, com o foco na caixa.
     await expect(page.getByRole("checkbox")).toBeFocused();
-    await expect(page.getByText("Para se inscrever, aceite o uso dos dados.")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Para se inscrever, aceite o uso dos dados.")).toBeVisible();
+    await I.expectFocusedFieldClear(page);
     expect(await I.expectFocusAboveFooter(page)).toBeGreaterThanOrEqual(3);
   }
 });
