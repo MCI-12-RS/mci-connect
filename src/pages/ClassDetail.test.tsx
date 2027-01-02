@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fakeQueries, fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable, type FakeError } from "@/test/fake-supabase";
-import { CLASS_ID, classRow, enrollmentRow, lessonRow, SCHOOL_ID } from "@/test/schools-fixture";
+import { CLASS_ID, classRow, enrollmentRow, lessonRow, SCHOOL_ID, schoolRow } from "@/test/schools-fixture";
 import type { ClassDetailRow, EnrollmentRow } from "@/lib/schools/fields";
 import ClassDetail from "./ClassDetail";
 
@@ -223,6 +223,27 @@ describe("motivo, lote misto e foco", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it.each(["Editar", "Duplicar"])("%s relê a turma: abre com o que outra pessoa mudou", async (action) => {
+    respondToTable("school_classes_view", { data: classRow({ location: "Sala 3" }) }, { error: { code: "XX000", message: "x" } });
+    respondClass(classRow({ location: "Auditório", materials: "Livro novo", end_date: "2027-05-30" }));
+    respondToTable("schools_view", { data: schoolRow() });
+    respondToRpc("person_options", { data: [] });
+    respondToRpc("save_school_class", { data: CLASS_ID });
+    renderClass();
+    await chooseAction("2027.1", action);
+    // A releitura falhou: nada de abrir com o que estava na tela.
+    fireEvent.click(await screen.findByRole("button", { name: /Tentar/ }));
+    const name = await screen.findByLabelText("Nome da turma *");
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Fim das aulas *")).toHaveValue("2027-05-30");
+    if (action === "Duplicar") return expect(within(dialog).getByDisplayValue("Auditório")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "2027.1 noite" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    await waitFor(() =>
+      expect(rpc("save_school_class")[0]?.args).toMatchObject({ _name: "2027.1 noite", _location: "Auditório", _materials: "Livro novo" }),
+    );
   });
 
   it("a escola travada por outra pessoa volta à gravada, com a recusa no topo", async () => {

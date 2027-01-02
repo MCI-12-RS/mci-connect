@@ -30,6 +30,8 @@ import { SchoolSelect } from "@/components/schools/SchoolSelect";
 import { TeacherSelect } from "@/components/schools/TeacherSelect";
 import { useDraftForm } from "@/hooks/use-draft-form";
 import { useClassEnrollmentConfig } from "@/hooks/use-enrollment-config";
+import { useOpeningRead } from "@/hooks/use-opening-read";
+import { useSchoolClass } from "@/hooks/use-school-classes";
 import { useSchoolFormResult } from "@/hooks/use-school-form-result";
 import { useSaveClass } from "@/hooks/use-school-writes";
 import { useServerWeeks } from "@/hooks/use-server-weeks";
@@ -72,7 +74,7 @@ export type ClassFormMode =
   | { kind: "create"; school: ClassSchoolRef | null }
   /** "Duplicar" (GER-04): o formulário de criação preenchido; nada é gravado antes de "Criar turma". */
   | { kind: "duplicate"; sourceName: string; values: ClassFormValues; notice: string | null }
-  | { kind: "edit"; schoolClass: ClassDetailRow };
+  | { kind: "edit"; classId: string };
 
 const MODES: readonly { value: EnrollmentMode; label: string }[] = [
   { value: "automatic", label: ENROLLMENT_TEXTS.modes.automatic },
@@ -81,9 +83,10 @@ const MODES: readonly { value: EnrollmentMode; label: string }[] = [
 
 const TITLES = { create: TEXTS.createTitle, duplicate: TEXTS.duplicateTitle, edit: TEXTS.editTitle } as const;
 
-function openingValues(mode: ClassFormMode, config: EnrollmentConfig | null): ClassFormValues {
-  if (mode.kind === "edit") return classFormFromRow(mode.schoolClass, config?.settings ?? null);
-  return mode.kind === "duplicate" ? mode.values : emptyClassForm(mode.school);
+function openingValues(mode: ClassFormMode, editing: ClassDetailRow | null, config: EnrollmentConfig | null): ClassFormValues {
+  if (editing) return classFormFromRow(editing, config?.settings ?? null);
+  if (mode.kind === "duplicate") return mode.values;
+  return emptyClassForm(mode.kind === "create" ? mode.school : null);
 }
 
 interface ClassFormProps {
@@ -95,41 +98,51 @@ interface ClassFormProps {
 }
 
 /**
- * O formulário da turma (T5): criar, duplicar e editar. Na edição, ele abre depois de ler a configuração
- * das inscrições: sem ela, salvar poderia trocar o que está gravado.
+ * O formulário da turma (T5): criar, duplicar e editar. Na edição, ele abre depois de reler a turma e a
+ * configuração das inscrições: sem isso, salvar poderia trocar o que está gravado.
  */
 export function ClassForm(props: ClassFormProps) {
   const { mode, onClose, onCloseAutoFocus } = props;
-  const editing = mode.kind === "edit";
-  const config = useClassEnrollmentConfig(editing ? mode.schoolClass.id : null);
-  if (editing && !config.data) {
+  const classId = mode.kind === "edit" ? mode.classId : null;
+  const classQuery = useSchoolClass(classId, { fresh: true });
+  const source = useOpeningRead(classQuery);
+  const config = useClassEnrollmentConfig(classId);
+  const editing = source.state === "ready" ? source.data : null;
+  if (classId && !(editing && config.data)) {
     return (
       <FormDialog title={TEXTS.editTitle} texts={SCHOOL_DIALOG_TEXTS} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus}>
-        {config.isError ? (
-          <LoadFailed what={ENROLLMENT_TEXTS.configWhat} onRetry={() => void config.refetch()} />
+        {config.isError || source.state === "failed" ? (
+          <LoadFailed
+            what={SCHOOLS_TEXTS.class.what}
+            onRetry={() => {
+              if (config.isError) void config.refetch();
+              if (source.state === "failed") void classQuery.refetch();
+            }}
+          />
         ) : (
           <LoadingBlocks count={4} className="h-11 w-full" />
         )}
       </FormDialog>
     );
   }
-  return <ClassFields {...props} config={config.data ?? null} />;
+  return <ClassFields {...props} editing={editing} config={config.data ?? null} />;
 }
 
 interface ClassFieldsProps extends ClassFormProps {
+  /** A turma em edição, como está gravada. */
+  editing: ClassDetailRow | null;
   /** Nula enquanto não se sabe se já dá para cobrar (na criação). */
   config: EnrollmentConfig | null;
 }
 
 /** Os campos da turma, numa gravação só, pela `save_school_class`. */
-function ClassFields({ mode, config, onClose, onCreated, onCloseAutoFocus }: ClassFieldsProps) {
+function ClassFields({ mode, editing, config, onClose, onCreated, onCloseAutoFocus }: ClassFieldsProps) {
   const formId = `${useId()}-class`;
   const { toast } = useToast();
-  const editing = mode.kind === "edit" ? mode.schoolClass : null;
   const classId = editing?.id ?? null;
   const schoolLocked = editing?.school_locked === true;
   const today = useServerWeeks().data?.today ?? null;
-  const [opening] = useState(() => openingValues(mode, config));
+  const [opening] = useState(() => openingValues(mode, editing, config));
   const enrollmentFacts = {
     today,
     savedUntil: savedUntilDates(config?.settings ?? null),

@@ -256,8 +256,8 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
         </TabsContent>
       </Tabs>
 
-      {dialog === "edit" && <ClassForm mode={{ kind: "edit", schoolClass }} {...dialogProps} />}
-      {dialog === "duplicate" && <DuplicateClassForm schoolClass={schoolClass} onCreated={openCreated} {...dialogProps} />}
+      {dialog === "edit" && <ClassForm mode={{ kind: "edit", classId }} {...dialogProps} />}
+      {dialog === "duplicate" && <DuplicateClassForm classId={classId} onCreated={openCreated} {...dialogProps} />}
       {dialog === "lessons" && lessons.data && (
         <EditLessonsDialog schoolClass={schoolClass} lessons={lessons.data} today={today} {...dialogProps} />
       )}

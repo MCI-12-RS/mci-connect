@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fakeRpcs, resetFakeSupabase, respondToRpc, respondToTable } from "@/test/fake-supabase";
-import { classRow, schoolRow } from "@/test/schools-fixture";
+import { CLASS_ID, classRow, schoolRow } from "@/test/schools-fixture";
 import { DuplicateClassForm } from "./DuplicateClassForm";
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -21,10 +21,11 @@ it("a conferência dos professores que falhou e é relida depois da recusa não 
     error: { code: "22023", message: "Recusada pelo servidor.", hint: "app_error", details: JSON.stringify({ code: "class_rule" }) },
   });
   respondToTable("schools_view", { data: schoolRow() }, { data: schoolRow() });
+  respondToTable("school_classes_view", { data: classRow({ start_date: "2027-03-01", end_date: "2027-06-01" }) });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <DuplicateClassForm
-        schoolClass={classRow({ start_date: "2027-03-01", end_date: "2027-06-01" })}
+        classId={CLASS_ID}
         onClose={() => {}}
         onCreated={() => {}}
       />

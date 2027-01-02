@@ -219,13 +219,57 @@ describe("página do evento (T12)", () => {
     renderEvent(managed({ state: "cancelled", blocked: { code: "event_cancelled", message: "x" } }));
     expect(await screen.findByText("Este evento foi cancelado.")).toBeInTheDocument();
     expect(await screen.findByText("2 inscrições pagas aguardam devolução.")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Inscrição" })).not.toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Inscrição" });
+    expect(within(card).queryByRole("link", { name: /Inscrever/ })).not.toBeInTheDocument();
+    expect(within(card).queryByTestId("registration-price")).not.toBeInTheDocument();
     expect(within(await openMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Duplicar", "Excluir"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(await screen.findByRole("button", { name: "Ver as inscrições que aguardam devolução" }));
     expect(screen.getByTestId("address")).toHaveTextContent("registration=confirmed");
     expect(screen.getByRole("tab", { name: "Inscritos" })).toHaveAttribute("aria-selected", "true");
   });
+
+  it.each([
+    ["sem inscrição, só consulta", null, ["Consultar inscrição"]],
+    ["com a que caiu junto, a situação e o comprovante", "cancelled", ["Ver comprovante", "Consultar inscrição"]],
+    ["com a paga, que espera a devolução", "confirmed", ["Ver comprovante", "Consultar inscrição"]],
+  ])("cancelado, para quem não cuida: %s (T2P)", async (_, status, links) => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "chave");
+    const registration = status && {
+      id: "r1", status, amount: 0, expires_at: null, enrollment_step: null, confirmed_at: "2027-02-01T12:00:00Z", created_at: "2027-02-01T12:00:00Z",
+      made_by: "self", receipt_number: "INS-2027-000001", receipt_method: "free",
+    };
+    renderEvent(eventPage({
+      state: "cancelled", blocked: { code: "event_cancelled", message: "x" },
+      self: { registration, enrollment_id: null, blocked: { code: "event_cancelled", message: "x" }, missing: [] },
+    }));
+    const card = await screen.findByRole("region", { name: "Inscrição" });
+    expect(screen.getAllByText("Este evento foi cancelado.")).toHaveLength(1);
+    expect(within(card).getAllByRole("link").map((link) => link.textContent)).toEqual(links);
+    expect(within(card).queryByText("Sua inscrição") !== null).toBe(status !== null);
+    vi.unstubAllEnvs();
+  });
+
+  it.each([["Editar", "Salvar alterações"], ["Duplicar", "Criar evento"]])(
+    "%s relê o evento: o que outra pessoa mudou não é desfeito",
+    async (action, submit) => {
+      permissions = GIL;
+      respondToRpc("registration_page", { data: managed() }, { error: { code: "XX000", message: "x" } });
+      renderEvent(managed({ description: "Texto de outra pessoa.", location: "Chácara" }));
+      await choose(action);
+      // A releitura falhou: nada de abrir com o que estava na tela.
+      fireEvent.click(await screen.findByRole("button", { name: /Tentar/ }));
+      const title = await screen.findByLabelText("Título *");
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByLabelText("Descrição *")).toHaveValue("Texto de outra pessoa.");
+      fireEvent.change(title, { target: { value: "Novo título" } });
+      respondToRpc("save_church_event", { data: EVENT_ID });
+      fireEvent.click(within(dialog).getByRole("button", { name: submit }));
+      await waitFor(() =>
+        expect(rpc("save_church_event")[0]?.args).toMatchObject({ _title: "Novo título", _description: "Texto de outra pessoa.", _location: "Chácara" }),
+      );
+    },
+  );
 
   it("cancelar diz quantas inscrições são canceladas e quantas pagas ficam (EVT-06)", async () => {
     permissions = GIL;

@@ -19,6 +19,8 @@ import { useEventConfig } from "@/hooks/use-church-events";
 import { useDraftForm } from "@/hooks/use-draft-form";
 import { useSaveEvent } from "@/hooks/use-event-writes";
 import { useImageUpload } from "@/hooks/use-image-upload";
+import { useOpeningRead } from "@/hooks/use-opening-read";
+import { useRegistrationPage } from "@/hooks/use-registration-page";
 import { useSchoolFormResult } from "@/hooks/use-school-form-result";
 import { useServerWeeks } from "@/hooks/use-server-weeks";
 import { useToast } from "@/hooks/use-toast";
@@ -27,7 +29,7 @@ import { formatIsoDateBr } from "@/lib/dates/sao-paulo";
 import { enrollmentErrorField, savedUntilDates } from "@/lib/enrollment/config";
 import { RECEIPT_PREFIX_TEXTS } from "@/lib/enrollment/receipt-prefix";
 import { ENROLLMENT_TEXTS } from "@/lib/enrollment/texts";
-import type { EventConfig, EventPage } from "@/lib/events/event";
+import { toEventPage, type EventConfig } from "@/lib/events/event";
 import {
   duplicateEvent,
   emptyEventForm,
@@ -48,7 +50,7 @@ const TEXTS = EVENT_TEXTS.form;
 const INPUT = "h-11 md:h-10";
 const fieldId = (field: EventFormField) => `church-event-${field}`;
 
-export type EventFormMode = { kind: "create" } | { kind: "edit" | "duplicate"; event: EventPage };
+export type EventFormMode = { kind: "create" } | { kind: "edit" | "duplicate"; eventId: string };
 
 const TITLES: Record<EventFormMode["kind"], string> = {
   create: TEXTS.createTitle,
@@ -76,25 +78,35 @@ interface Opening {
  */
 export function EventForm(props: EventFormProps) {
   const { mode, onClose, onCloseAutoFocus } = props;
-  const config = useEventConfig(mode.kind === "create" ? null : mode.event.id);
+  const sourceId = mode.kind === "create" ? null : mode.eventId;
+  const pageQuery = useRegistrationPage(sourceId ? { kind: "event", id: sourceId } : null, { withSession: true, fresh: true });
+  const source = useOpeningRead(pageQuery);
+  const config = useEventConfig(sourceId);
   const weeks = useServerWeeks();
   const [opening, setOpening] = useState<Opening | null>(() =>
     mode.kind === "create" ? { values: emptyEventForm(), config: null } : null,
   );
-  if (!opening && mode.kind !== "create" && config.data && !weeks.isPending) {
+  if (!opening && mode.kind !== "create" && source.state === "ready" && config.data && !weeks.isPending) {
+    const event = toEventPage(source.data);
     setOpening({
       config: config.data,
       values:
         mode.kind === "edit"
-          ? eventFormFromPage(mode.event, config.data)
-          : duplicateEvent(mode.event, config.data, weeks.data?.today ?? null),
+          ? eventFormFromPage(event, config.data)
+          : duplicateEvent(event, config.data, weeks.data?.today ?? null),
     });
   }
   if (!opening) {
     return (
       <FormDialog title={TITLES[mode.kind]} texts={SCHOOL_DIALOG_TEXTS} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus}>
-        {config.isError ? (
-          <LoadFailed what={EVENT_TEXTS.page.what} onRetry={() => void config.refetch()} />
+        {config.isError || source.state === "failed" ? (
+          <LoadFailed
+            what={EVENT_TEXTS.page.what}
+            onRetry={() => {
+              if (config.isError) void config.refetch();
+              if (source.state === "failed") void pageQuery.refetch();
+            }}
+          />
         ) : (
           <LoadingBlocks count={4} className="h-11 w-full" />
         )}
@@ -121,7 +133,7 @@ interface EventFieldsProps extends EventFormProps {
 function EventFields({ mode, opening, config, today, onClose, onCreated, onCloseAutoFocus }: EventFieldsProps) {
   const formId = `${useId()}-event`;
   const { toast } = useToast();
-  const eventId = mode.kind === "edit" ? mode.event.id : null;
+  const eventId = mode.kind === "edit" ? mode.eventId : null;
   const started = mode.kind === "edit" && config?.hasStarted === true;
   const facts = {
     today,
@@ -239,7 +251,7 @@ function EventFields({ mode, opening, config, today, onClose, onCreated, onClose
           <Alert role="note">
             <Info className="h-4 w-4" aria-hidden="true" />
             <AlertDescription className="break-words">
-              {mode.kind === "duplicate" ? TEXTS.copyOf(mode.event.title) : TEXTS.started}
+              {mode.kind === "duplicate" ? TEXTS.copyOf(opening.title) : TEXTS.started}
             </AlertDescription>
           </Alert>
         )}

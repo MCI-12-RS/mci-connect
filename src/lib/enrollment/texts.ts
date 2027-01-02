@@ -132,7 +132,6 @@ export const ENROLLMENT_TEXTS = {
   copyFailed: "Copie o endereço abaixo.",
   link: "Link de inscrição",
   openPage: "Abrir página de inscrição",
-  configWhat: "a configuração das inscrições",
   /** Na página da escola, o mesmo formato com a turma no nome acessível. */
   openPageLabel: (name: string) => `Abrir página de inscrição da turma ${name}`,
 } as const;

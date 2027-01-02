@@ -147,7 +147,7 @@ function EventContent({ page, refreshing, leaving, onDeleted }: EventContentProp
         </dl>
         <ReadMoreText text={event.description} />
       </div>
-      {!cancelled && !leaving && <RegistrationCard page={page} signedIn />}
+      {!leaving && <RegistrationCard page={page} signedIn closedShownAbove={cancelled} />}
     </div>
   );
 
@@ -192,7 +192,7 @@ function EventContent({ page, refreshing, leaving, onDeleted }: EventContentProp
       )}
 
       {(dialog === "edit" || dialog === "duplicate") && (
-        <EventForm mode={{ kind: dialog, event }} onCreated={(id) => navigate(eventPath(id))} {...dialogProps} />
+        <EventForm mode={{ kind: dialog, eventId: event.id }} onCreated={(id) => navigate(eventPath(id))} {...dialogProps} />
       )}
       {dialog === "cancel" && <CancelEventFlow event={event} {...dialogProps} />}
       {dialog === "delete" && (

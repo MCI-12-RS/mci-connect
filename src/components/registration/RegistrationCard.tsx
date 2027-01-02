@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ownDataMode } from "@/lib/access/access";
 import { loginPathWithNext } from "@/lib/auth/next-path";
 import { priceLine } from "@/lib/enrollment/price";
-import { audienceLines, closedText, pageState, prerequisitesLine, seatsLine, selfAction, selfProblem } from "@/lib/registration/labels";
+import { audienceLines, closedText, pageState, prerequisitesLine, seatsLine, selfAction, selfProblem, type SelfAction } from "@/lib/registration/labels";
 import { FLOW_STATE, registrationPath, type RegistrationLocation } from "@/lib/registration/paths";
 import { REGISTRATION_TEXTS } from "@/lib/registration/texts";
 import { turnstileSiteKey } from "@/lib/registration/turnstile";
@@ -19,7 +19,8 @@ const TEXTS = REGISTRATION_TEXTS.page;
 /** Quem pode, o valor de hoje e o próximo, as vagas e o prazo (T2P, UX-EE-18). */
 export function RegistrationRules({ page }: { page: RegistrationPage }) {
   const { details } = page;
-  if (!details) return null;
+  // Cancelado, o valor e as vagas não valem mais (T2P).
+  if (!details || page.state === "cancelled") return null;
   const prerequisites = prerequisitesLine(details);
   const seats = seatsLine(details, page.today);
   return (
@@ -49,10 +50,12 @@ interface RegistrationActionsProps {
   page: RegistrationPage;
   /** Com login: a própria situação no lugar de "Inscrever-me", e sem "Entrar com a minha conta". */
   signedIn: boolean;
+  /** A tela já diz, acima, por que ninguém se inscreve: o cartão não repete. */
+  closedShownAbove?: boolean;
 }
 
 /** Os botões da turma ou do evento: inscrever, consultar e, sem login, entrar (T2P, INS-27). */
-export function RegistrationActions({ page, signedIn }: RegistrationActionsProps) {
+export function RegistrationActions({ page, signedIn, closedShownAbove = false }: RegistrationActionsProps) {
   const { access } = useAuth();
   const canEdit = ownDataMode(access) === "edit";
   const closed = closedText(page);
@@ -77,7 +80,11 @@ export function RegistrationActions({ page, signedIn }: RegistrationActionsProps
   }
 
   const { self } = page;
-  const own = self ? selfAction(self, page.kind, canEdit) : "blocked";
+  // No evento cancelado, a inscrição que caiu junto também é a situação da pessoa.
+  const hasOwn = page.state === "cancelled" && !!self?.registration;
+  let own: SelfAction = "blocked";
+  if (hasOwn) own = "situation";
+  else if (self) own = selfAction(self, page.kind, canEdit);
   const problem = self && !closed ? selfProblem(self, canEdit) : null;
   return (
     <div className="space-y-3">
@@ -91,7 +98,7 @@ export function RegistrationActions({ page, signedIn }: RegistrationActionsProps
         </div>
       )}
       {own === "class" && <Notice>{REGISTRATION_TEXTS.situation.enrolledDirectly}</Notice>}
-      {closed && <Notice>{closed}</Notice>}
+      {closed && !closedShownAbove && <Notice>{closed}</Notice>}
       {own === "blocked" && problem && <Notice>{problem}</Notice>}
       {own === "situation" &&
         action(self?.registration?.receipt_number ? TEXTS.viewReceipt : TEXTS.viewRegistration, to({ step: "done" }), true)}
@@ -107,7 +114,7 @@ export function RegistrationActions({ page, signedIn }: RegistrationActionsProps
  * O cartão de inscrição da turma ou do evento (T2P, T12): as regras, o valor, as vagas, o prazo e os
  * botões, o mesmo na página pública e na página do evento. Os botões abrem o fluxo em `/register/...`.
  */
-export function RegistrationCard({ page, signedIn }: RegistrationActionsProps) {
+export function RegistrationCard({ page, signedIn, closedShownAbove }: RegistrationActionsProps) {
   return (
     <section aria-labelledby="registration-card-title" className="space-y-4 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +122,7 @@ export function RegistrationCard({ page, signedIn }: RegistrationActionsProps) {
         <TargetStateBadge state={pageState(page)} />
       </div>
       <RegistrationRules page={page} />
-      <RegistrationActions page={page} signedIn={signedIn} />
+      <RegistrationActions page={page} signedIn={signedIn} closedShownAbove={closedShownAbove} />
     </section>
   );
 }

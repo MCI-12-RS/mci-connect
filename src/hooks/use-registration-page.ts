@@ -18,14 +18,22 @@ async function fetchSessionPage({ kind, id }: RegistrationTarget): Promise<Regis
   return page;
 }
 
+interface RegistrationPageOptions {
+  withSession: boolean;
+  enabled?: boolean;
+  /** Relê ao montar, mesmo com a página no cache: o formulário de edição (`useOpeningRead`). */
+  fresh?: boolean;
+}
+
 /**
  * A turma ou o evento como a página pública o mostra (INS-24, INS-27). Com sessão, traz também a situação
  * de quem está logado (`self`). `null`: não existe ou foi excluído.
  */
-export function useRegistrationPage(target: RegistrationTarget | null, { withSession, enabled = true }: { withSession: boolean; enabled?: boolean }) {
+export function useRegistrationPage(target: RegistrationTarget | null, { withSession, enabled = true, fresh = false }: RegistrationPageOptions) {
   return useQuery({
     queryKey: [...REGISTRATION_QUERY_ROOT, "page", target?.kind, target?.id, withSession ? "session" : "public"],
     enabled: enabled && target !== null,
+    refetchOnMount: fresh ? "always" : true,
     queryFn: async (): Promise<RegistrationPage | null> => {
       if (!target) return null;
       if (withSession) return fetchSessionPage(target);

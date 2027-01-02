@@ -89,11 +89,15 @@ export function useSchoolOpenClasses(schoolId: string, { enabled = true } = {}) 
   });
 }
 
-/** Uma turma; `null` se ela não existe, foi excluída ou não é visível. */
-export function useSchoolClass(classId: string, { enabled = true } = {}) {
+/**
+ * Uma turma; `null` se ela não existe, foi excluída ou não é visível. `fresh`: relê ao montar, mesmo com a
+ * turma no cache (o formulário de edição, `useOpeningRead`).
+ */
+export function useSchoolClass(classId: string | null, { enabled = true, fresh = false } = {}) {
   return useQuery({
     queryKey: ["school_classes", "detail", classId],
-    enabled,
+    enabled: enabled && !!classId,
+    refetchOnMount: fresh ? "always" : true,
     queryFn: async (): Promise<ClassDetailRow | null> => {
       const { data, error } = await supabase
         .from("school_classes_view")
