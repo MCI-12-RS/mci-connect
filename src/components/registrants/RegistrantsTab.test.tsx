@@ -113,6 +113,7 @@ describe("a lista (UX-EE-04, INS-22)", () => {
     renderTab({ url: "/?tab=registrations&cell=cccccccc-0000-4000-8000-000000000001" });
     fireEvent.click(await screen.findByRole("button", { name: /^Filtros/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Tirar o filtro de célula" }));
+    expect(screen.getByLabelText("Ministério da célula")).toHaveFocus();
     expect(screen.getByTestId("address")).toHaveTextContent(/^\?tab=registrations$/);
   });
 

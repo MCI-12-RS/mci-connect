@@ -70,7 +70,16 @@ export function RegistrantFilterFields({ kind, isManager, variant, value, onChan
           />
           {/* Num link, só se sabe a célula: sem o ministério, o seletor fica desabilitado. */}
           {value.cellId && !ministry && (
-            <Button type="button" variant="outline" className="h-11 lg:h-10" onClick={() => pickCell(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 lg:h-10"
+              onClick={() => {
+                // O botão some: o foco segue para o seletor ao lado.
+                document.getElementById(`${id}-ministry`)?.focus();
+                pickCell(null);
+              }}
+            >
               {TEXTS.clearCell}
             </Button>
           )}
