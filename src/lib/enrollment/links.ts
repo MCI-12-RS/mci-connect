@@ -6,3 +6,6 @@ export const registrationPath = (kind: RegistrationKind, id: string): string => 
 /** O endereço inteiro, para copiar e enviar. */
 export const registrationUrl = (kind: RegistrationKind, id: string, origin: string): string =>
   `${origin}${registrationPath(kind, id)}`;
+
+/** As inscrições de quem está logado (T16). */
+export const MY_REGISTRATIONS_PATH = "/my-registrations";

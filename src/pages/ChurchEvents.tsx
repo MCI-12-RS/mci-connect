@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, Plus } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
 import { EventForm } from "@/components/events/EventForm";
@@ -12,6 +12,7 @@ import { useListReturnFocus } from "@/hooks/use-list-return-focus";
 import { useClampPage } from "@/hooks/use-list-search-params";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { canCreateEvents } from "@/lib/access/access";
+import { MY_REGISTRATIONS_PATH } from "@/lib/enrollment/links";
 import { EVENTS_PAGE_SIZE, eventPath } from "@/lib/events/event";
 import { EVENT_TEXTS } from "@/lib/events/texts";
 import { parsePage } from "@/lib/pagination";
@@ -61,12 +62,17 @@ const ChurchEvents = () => {
             </h1>
             <p className="text-sm text-muted-foreground">{TEXTS.subtitle}</p>
           </div>
-          {canCreate && (
-            <Button className="h-11 w-full sm:w-auto md:h-10" onClick={(event) => create(event.currentTarget)}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {TEXTS.create}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button asChild variant="outline" className="h-11 w-full sm:w-auto md:h-10">
+              <Link to={MY_REGISTRATIONS_PATH}>{TEXTS.myRegistrations}</Link>
             </Button>
-          )}
+            {canCreate && (
+              <Button className="h-11 w-full sm:w-auto md:h-10" onClick={(event) => create(event.currentTarget)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {TEXTS.create}
+              </Button>
+            )}
+          </div>
         </div>
 
         <section aria-label={TEXTS.upcoming}>

@@ -6,6 +6,7 @@ export const EVENT_TEXTS = {
   list: {
     title: "Eventos",
     subtitle: "Inscreva-se e acompanhe os eventos da igreja",
+    myRegistrations: "Minhas inscrições",
     create: "Criar evento",
     empty: "Nenhum evento no momento.",
     what: "os eventos",
