@@ -86,7 +86,7 @@ function StaffClass({ schoolClass, refreshing, leaving, onDeleted }: StaffClassP
   const studentsTabRef = useRef<HTMLButtonElement>(null);
   const registrationsTabRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useReturnFocus(headingRef, schoolClass);
-  // O bloqueio dentro de Inscritos some com a aba: o foco vai para Alunos depois da troca.
+  // "Ver aprovados", em Inscritos: o foco vai para a aba Alunos depois da troca.
   const focusStudentsTab = useRef(false);
   useEffect(() => {
     if (!focusStudentsTab.current || tab !== "students") return;

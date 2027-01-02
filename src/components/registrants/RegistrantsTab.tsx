@@ -136,6 +136,8 @@ export function RegistrantsTab({ target, isManager, canChange, today, onViewAppr
   };
   const onAction = (action: RegistrantAction, registrant: Registrant, opener: HTMLElement | null) =>
     open(action === "approve" ? { kind: "approve", registrants: new Map([[registrant.id, registrant.name]]), bulk: false } : { kind: action, registrant }, opener);
+  // "Ver aprovados" sai desta aba: só depois de o bloqueio fechar, senão ele ainda prenderia o foco.
+  const leavingToApproved = useRef(false);
   const dialogProps = { onClose: () => setDialog(null), onCloseAutoFocus: returnFocus.onCloseAutoFocus };
 
   const renderRows = () => {
@@ -351,7 +353,25 @@ export function RegistrantsTab({ target, isManager, canChange, today, onViewAppr
         />
       )}
       {dialog?.kind === "refuse" && <RefuseDialog registrant={dialog.registrant} {...dialogProps} />}
-      {dialog?.kind === "cancel" && <CancelRegistrationDialog registrant={dialog.registrant} onViewApproved={onViewApproved} {...dialogProps} />}
+      {dialog?.kind === "cancel" && (
+        <CancelRegistrationDialog
+          registrant={dialog.registrant}
+          onViewApproved={
+            onViewApproved &&
+            (() => {
+              leavingToApproved.current = true;
+              setDialog(null);
+            })
+          }
+          onClose={dialogProps.onClose}
+          onCloseAutoFocus={(event) => {
+            if (!leavingToApproved.current) return returnFocus.onCloseAutoFocus(event);
+            event.preventDefault();
+            leavingToApproved.current = false;
+            onViewApproved?.();
+          }}
+        />
+      )}
     </div>
   );
 }

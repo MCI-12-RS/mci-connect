@@ -204,7 +204,7 @@ describe("aprovar, recusar e cancelar (ESC-39, INS-15, UX-EE-27, UX-EE-28)", () 
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Inscrição cancelada." }));
     await chooseAction("Caio Dias", "Cancelar inscrição");
     fireEvent.click(await screen.findByRole("button", { name: "Ver aprovados" }));
-    expect(onViewApproved).toHaveBeenCalled();
+    await waitFor(() => expect(onViewApproved).toHaveBeenCalled());
     expect(rpc("registration_cancel")).toHaveLength(1);
   });
 
